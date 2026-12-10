@@ -5,6 +5,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { Box, Legend } from "./Box";
+import { WidgetFrame } from "./WidgetFrame";
 import { Md } from "./Md";
 import { btn, field } from "./ui";
 import { BOX_META, type Sheet, type SheetBlock, type Tag } from "@/lib/types";
@@ -22,17 +23,18 @@ function sessionLabel(s?: string): string | undefined {
 function matches(b: SheetBlock, q: string, filter: Filter): boolean {
   if (b.type === "box" && filter !== "all" && b.tag && b.tag !== filter) return false;
   if (!q) return true;
-  const text = b.type === "box" ? `${b.title}\n${b.md}` : b.md;
+  if (b.type === "widget" && filter !== "all" && b.tag && b.tag !== filter) return false;
+  const text = b.type === "box" ? `${b.title}\n${b.md}` : b.type === "widget" ? `${b.title}\n${b.hint ?? ""}` : b.md;
   return text.toLowerCase().includes(q);
 }
 
 /** Inline editor for one block: the title (boxes only) and its markdown text. */
 function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (title: string | undefined, md: string) => Promise<void>; onCancel: () => void }) {
-  const [title, setTitle] = useState(block.type === "box" ? block.title : "");
-  const [md, setMd] = useState(block.md);
+  const [title, setTitle] = useState(block.type === "prose" ? "" : block.title);
+  const [md, setMd] = useState(block.type === "widget" ? block.html : block.md);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const color = block.type === "box" ? BOX_META[block.box_type]?.color : "var(--muted)";
+  const color = block.type === "box" ? BOX_META[block.box_type]?.color : block.type === "widget" ? "var(--c-widget)" : "var(--muted)";
   return (
     <div className="space-y-2 rounded-xl bg-card p-3 ring-2" style={{ ["--tw-ring-color" as string]: color }}>
       {block.type === "box" && (
@@ -40,9 +42,16 @@ function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (
           {BOX_META[block.box_type]?.label}
         </div>
       )}
-      {block.type === "box" && <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="כותרת" />}
-      <textarea className={`${field} min-h-56 font-mono text-[13.5px] leading-relaxed`} dir="auto" value={md} onChange={(e) => setMd(e.target.value)} />
-      <p className="text-[12.5px] text-muted">Markdown: **מודגש**, `קוד`, ```בלוק קוד```, טבלאות עם |, ומתמטיקה בין $$...$$.</p>
+      {block.type === "widget" && (
+        <div className="text-[13px] font-semibold" style={{ color }}>
+          ▶ אינטראקטיבי (HTML)
+        </div>
+      )}
+      {block.type !== "prose" && <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="כותרת" />}
+      <textarea className={`${field} min-h-56 font-mono text-[13.5px] leading-relaxed`} dir={block.type === "widget" ? "ltr" : "auto"} value={md} onChange={(e) => setMd(e.target.value)} />
+      <p className="text-[12.5px] text-muted">
+        {block.type === "widget" ? "HTML עם JavaScript, בלי קבצים מבחוץ. נשמר כגרסה חדשה, אפשר לשחזר." : "Markdown: **מודגש**, `קוד`, ```בלוק קוד```, טבלאות עם |, ומתמטיקה בין $$...$$."}
+      </p>
       {error && <p className="text-[14px]" style={{ color: "var(--c-important)" }}>{error}</p>}
       <div className="flex gap-2">
         <button
@@ -53,7 +62,7 @@ function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (
             setBusy(true);
             setError(null);
             try {
-              await onSave(block.type === "box" ? title : undefined, md);
+              await onSave(block.type === "prose" ? undefined : title, md);
             } catch (e) {
               setError((e as Error).message);
               setBusy(false);
@@ -108,7 +117,7 @@ export function SheetView({
       }),
     [sheet, q, filter],
   );
-  const shown = sections.filter((s) => s.blocks.some(({ b }) => b.type === "box") || (!q && filter === "all"));
+  const shown = sections.filter((s) => s.blocks.some(({ b }) => b.type !== "prose") || (!q && filter === "all"));
   const filtering = !!q || filter !== "all";
 
   async function save(ref: BlockRef, title: string | undefined, md: string) {
@@ -126,16 +135,20 @@ export function SheetView({
   const renderBlock = (b: SheetBlock, ref: BlockRef, num?: string) => {
     const key = `${ref.section}:${ref.block}`;
     if (editing === key) return <BlockEditor key={key} block={b} onSave={(t, md) => save(ref, t, md)} onCancel={() => setEditing(null)} />;
+    const src = (s?: string, edited?: boolean) =>
+      s ? { label: `${sessionLabel(s)}${edited ? " · נערך ידנית" : ""}`, href: sessionLinks[s] } : edited ? { label: "נערך ידנית" } : undefined;
     const content =
       b.type === "prose" ? (
         <Md>{b.md}</Md>
+      ) : b.type === "widget" ? (
+        <WidgetFrame title={b.title} html={b.html} hint={b.hint} source={src(b.session, b.hand_edited)} />
       ) : (
         <Box
           kind={b.box_type}
           title={b.title}
           md={b.md}
           number={num}
-          source={b.session ? { label: `${sessionLabel(b.session)}${b.hand_edited ? " · נערך ידנית" : ""}`, href: sessionLinks[b.session] } : b.hand_edited ? { label: "נערך ידנית" } : undefined}
+          source={src(b.session, b.hand_edited)}
         />
       );
     if (!editMode) return <div key={key}>{content}</div>;
@@ -188,7 +201,7 @@ export function SheetView({
         <>
           <nav className="rounded-xl bg-card p-3 ring-1 ring-line">
             <div className="mb-1 text-sm font-semibold text-muted">תוכן עניינים</div>
-            <ol className="space-y-1 text-[15px]">
+            <ol className="space-y-1.5 text-[15px]">
               {sheet.glossary?.length ? (
                 <li>
                   <a href="#glossary" className="text-accent">
@@ -203,13 +216,22 @@ export function SheetView({
                   </a>
                 </li>
               ) : null}
-              {sheet.sections.map((s, i) => (
-                <li key={i}>
-                  <a href={`#sec-${i + 1}`} className="text-accent">
-                    {i + 1}. {s.title_he}
-                  </a>
-                </li>
-              ))}
+              {sheet.sections.map((s, i) => {
+                const widgets = s.blocks.filter((b) => b.type === "widget").length;
+                return (
+                  <li key={i}>
+                    <a href={`#sec-${i + 1}`} className="flex items-center gap-2 rounded-lg py-0.5 text-accent active:bg-accent-soft">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold">{i + 1}</span>
+                      <span className="min-w-0 flex-1">{s.title_he}</span>
+                      {widgets > 0 && (
+                        <span className="shrink-0 rounded-full px-2 text-[11.5px] text-white" style={{ background: "var(--c-widget)" }} title="יש כאן בלוק אינטראקטיבי">
+                          ▶ {widgets}
+                        </span>
+                      )}
+                    </a>
+                  </li>
+                );
+              })}
             </ol>
           </nav>
           <Legend />
@@ -241,14 +263,22 @@ export function SheetView({
       {shown.map((s) => (
         <details key={s.n} id={`sec-${s.n}`} open className="group scroll-mt-16">
           <summary className="flex items-center gap-2 border-b-2 border-accent/30 py-2 text-lg font-bold text-accent">
-            <span className="flex-1">
-              {s.n}. {s.title_he}
-            </span>
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-accent text-[14px] text-background">{s.n}</span>
+            <span className="flex-1">{s.title_he}</span>
             <span className="text-sm font-normal text-muted transition group-open:rotate-90">‹</span>
           </summary>
           <div className="mt-3 space-y-3">{s.blocks.map(({ b, idx, num }) => renderBlock(b, { section: s.si, block: idx }, num))}</div>
         </details>
       ))}
+      {!filtering && (
+        <a
+          href="#"
+          aria-label="לראש הדף"
+          className="fixed bottom-5 left-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-xl text-background shadow-lg active:scale-95"
+        >
+          ↑
+        </a>
+      )}
     </div>
   );
 }

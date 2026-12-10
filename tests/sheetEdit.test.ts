@@ -27,3 +27,9 @@ test("empty text or a missing block is refused", () => {
   assert.throws(() => editBlock(sheet(), { section: 0, block: 1 }, { md: "  " }));
   assert.throws(() => editBlock(sheet(), { section: 3, block: 0 }, { md: "x" }));
 });
+
+test("an interactive block is edited as HTML and keeps its other fields", () => {
+  const s: Sheet = { title: "t", sections: [{ topic: "a", title_he: "א", blocks: [{ type: "widget", title: "w", html: "<b>old</b>", hint: "h", session: "recitation-4", tag: "recitation" }] }] };
+  const out = editBlock(s, { section: 0, block: 0 }, { title: "", md: "<b>new</b>" });
+  assert.deepEqual(getBlock(out, { section: 0, block: 0 }), { type: "widget", title: "w", html: "<b>new</b>", hint: "h", session: "recitation-4", tag: "recitation", hand_edited: true });
+});

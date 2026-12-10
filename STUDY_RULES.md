@@ -1,4 +1,4 @@
-# STUDY_RULES.md - Study Notes app, rules version 1
+# STUDY_RULES.md - Study Notes app, rules version 2
 
 These rules are for any AI (Claude, Gemini) that turns Yarden's class notes into data for the Study Notes app. Follow them exactly. The app has no AI of its own: it only stores and shows what you produce.
 
@@ -16,7 +16,7 @@ Output exactly one JSON object, with nothing before or after it when the target 
 
 ```json
 {
-  "rules_version": 1,
+  "rules_version": 2,
   "made_by": "claude | gemini",
   "course": { "slug": "tachan", "name_he": "תכן", "name_en": "Design (Verilog & SystemVerilog)", "lecturer": "", "ta": "" },
   "session": {
@@ -88,6 +88,27 @@ Rules:
 - Every box carries `session` (e.g. "lecture-5", "recitation-4") and `tag` (lecture or recitation).
 - Code goes in fenced blocks inside `md`; math in LaTeX, always between $$...$$ (also inline). A single $ is plain text, because SystemVerilog uses it ($display, $strobe).
 - Shortcut: when a session only adds new sections and glossary terms (nothing existing changes), send `"cheat_sheet_append": { "glossary": [...], "sections": [...] }` instead of `cheat_sheet`; they are appended to the current sheet. The first push of a course always sends the full `cheat_sheet`.
+
+## 4b. Interactive blocks (optional, rules version 2)
+
+Besides prose and boxes, a section may hold an interactive block that the app runs in a sandboxed frame:
+
+```json
+{ "type": "widget", "title": "fork...join: when does the parent continue?", "hint": "בחר צורת join והזז את משכי הילדים",
+  "html": "<div class=\"row\">...</div><script>...</script>", "concept_key": "fork-join", "session": "recitation-4", "tag": "recitation" }
+```
+
+When to add one:
+- Only where doing beats reading: a timeline to scrub, a step-through of an algorithm, a value to change and watch the result, a check that passes or fails. 1 or 2 per session at most, and none if nothing fits.
+- It sits right after the box that explains the idea; it never replaces that box (the PDF shows only a short note for it).
+
+How to write it:
+- One self-contained snippet: HTML, an optional `<style>`, and inline `<script>`. No external files, no fetch, no storage, no `iframe`, `form`, `object` or `embed` (the app refuses them). At most 40KB.
+- It must work at 360px wide on a phone, with touch; buttons at least 36px high.
+- Use the ready styles: CSS variables `--fg --muted --line --soft --accent --good --bad --c-concept --c-intuition --c-important --c-formula --c-example --c-proof` (they switch for dark mode by themselves), classes `.card .row .muted .mono .good .bad`, `button` (add class `on` for the selected one), `input[type=range]`, `pre`.
+- The page is right-to-left Hebrew; put code, timelines and anything read left-to-right inside an element with `dir="ltr"`.
+- Labels in Hebrew, code and keywords in English. Use the source's own example and numbers.
+- `hint` is one Hebrew line saying what to try.
 
 ## 5. Questions
 

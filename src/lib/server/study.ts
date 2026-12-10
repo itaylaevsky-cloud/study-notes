@@ -2,12 +2,15 @@
 import "server-only";
 import { db, must } from "./db";
 import type { Concept, Course, Session, Sheet } from "../types";
-import { pickReview, WEAK, type Answer, type Question } from "../quiz";
+import { mastery, pickReview, WEAK, type Answer, type Question } from "../quiz";
 
 export type CourseCard = Course & {
   sessions: number;
   questions: number;
   last: Pick<Session, "id" | "kind" | "number" | "title" | "session_date"> | null;
+  mastery: ReturnType<typeof mastery>;
+  weak: number;
+  lastScore: number | null;
 };
 
 export async function listCourses(): Promise<CourseCard[]> {
@@ -15,17 +18,40 @@ export async function listCourses(): Promise<CourseCard[]> {
   const sessions = must(
     await db().from("sessions").select("id, course_id, kind, number, title, session_date, created_at").order("created_at", { ascending: false }),
   ) as Session[];
-  const questions = must(await db().from("questions").select("course_id")) as { course_id: string }[];
+  const [questions, concepts, scores, attempts] = await Promise.all([
+    db().from("questions").select("course_id"),
+    db().from("concepts").select("course_id"),
+    db().from("concept_scores").select("course_id, strength"),
+    db().from("attempts").select("course_id, score").order("taken_at", { ascending: false }).limit(200),
+  ]);
+  const qs = must(questions) as { course_id: string }[];
+  const cs = must(concepts) as { course_id: string }[];
+  const ss = must(scores) as { course_id: string; strength: number }[];
+  const as = must(attempts) as { course_id: string; score: number }[];
   return courses.map((c) => {
     const mine = sessions.filter((s) => s.course_id === c.id);
     const last = mine[0];
+    const strengths = ss.filter((x) => x.course_id === c.id).map((x) => Number(x.strength));
+    const lastAttempt = as.find((a) => a.course_id === c.id);
     return {
       ...c,
       sessions: mine.length,
-      questions: questions.filter((q) => q.course_id === c.id).length,
+      questions: qs.filter((q) => q.course_id === c.id).length,
       last: last ? { id: last.id, kind: last.kind, number: last.number, title: last.title, session_date: last.session_date } : null,
+      mastery: mastery(strengths, cs.filter((x) => x.course_id === c.id).length),
+      weak: strengths.filter((x) => x < WEAK).length,
+      lastScore: lastAttempt ? Math.round(Number(lastAttempt.score) * 100) : null,
     };
   });
+}
+
+/** Strength of every tested concept of one course, for the course page ring. */
+export async function courseMastery(courseId: string) {
+  const [scores, concepts] = await Promise.all([
+    db().from("concept_scores").select("strength").eq("course_id", courseId),
+    db().from("concepts").select("id", { count: "exact", head: true }).eq("course_id", courseId),
+  ]);
+  return mastery((must(scores) as { strength: number }[]).map((x) => Number(x.strength)), concepts.count ?? 0);
 }
 
 export async function getCourse(slug: string): Promise<Course | null> {

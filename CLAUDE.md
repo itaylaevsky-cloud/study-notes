@@ -33,6 +33,8 @@ Yarden's study app. He uploads the notes of each university lecture or recitatio
 - Tests (`/c/[slug]/test`, `?s=<session>` for one session): `src/lib/quiz.ts` picks review questions (10: ~70% from the 2 newest sessions, weak concepts up to 3x as likely) and shuffles options. A finished test goes to `study.record_attempt` (migration 003), which saves the attempt and moves each concept's strength 30% toward the result (start 0.5, weak below 0.5) in one transaction.
 - Reminder: Web Push like Recipe Book (VAPID keys made by the server, stored in `study.settings`; subscriptions in `study.push_subscriptions`; `public/sw.js` handles push only). Vercel Cron `/api/cron/daily` at 17:00 UTC sends it if no test was taken today (Israel time). Hobby cron may run any time within that hour.
 - Backup: `/api/backup/export` (Bearer `BACKUP_TOKEN`) returns all study tables as JSON; `backup/apps-script.gs` in Yarden's Drive saves it weekly. Setup in `backup/README.md`.
+- Interactive blocks: sheet block `type: "widget"` with raw HTML, run in `<iframe sandbox="allow-scripts">` with a strict CSP (`src/lib/widget.ts`, `WidgetFrame.tsx`). `checkPackage` refuses external URLs, iframes, forms and anything over 40 KB. Hand edits of a widget edit its HTML. Rules section 4b; rules are at version 2, so packages must say `"rules_version": 2`.
+- Mastery ring = average strength of tested concepts only (`quiz.ts` `mastery`). Test options are shuffled with `seeded()` from the question ids so server and phone render the same order.
 - Math in markdown is `$$...$$` only (`remark-math` with `singleDollarTextMath: false`), because SystemVerilog code uses `$display` and the like.
 
 ## Stack
@@ -58,6 +60,7 @@ npm run build
 2. App core and Import: home, course, session, cheat sheet view, Import, copy rules / AI context (done).
 3. Cheat sheets: versions and undo, hand edits, LaTeX/PDF export (done).
 4. Tests: multiple choice and show-answer questions, review tests, strength scores, daily reminder, weekly Drive backup (done).
+5. Interactive blocks and visual polish: widgets in sheets, rings, loading skeletons, Vercel region icn1 next to the database (done).
 
 ## Environment variables
 

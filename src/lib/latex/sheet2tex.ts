@@ -17,6 +17,10 @@ export type TexOptions = { courseName: string; bw?: boolean; english?: boolean }
 
 function blockTex(b: SheetBlock): string {
   if (b.type === "prose") return md2tex(b.md);
+  if (b.type === "widget") {
+    const note = `${b.hint ? b.hint + " " : ""}רכיב אינטראקטיבי: פתחו את דף הסיכום באפליקציה כדי לנסות אותו.`;
+    return [`\\begin{explainbox}{${inline2tex(b.title)}}`, `  ${inline2tex(note)}`, "\\end{explainbox}"].join("\n");
+  }
   const env = ENV[b.box_type] ?? "conceptbox";
   const opt = isLong(b.md) ? "[breakable]" : "";
   return [`\\begin{${env}}${opt}{${inline2tex(b.title)}}`, indent(md2tex(b.md)), `\\end{${env}}`].join("\n");

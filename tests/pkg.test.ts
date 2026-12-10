@@ -76,3 +76,18 @@ test("extractJson finds the object inside fences or extra text", () => {
   assert.throws(() => extractJson("no json here"), /לא נמצא/);
   assert.throws(() => extractJson("{bad json}"), /לא תקין/);
 });
+
+test("interactive blocks are counted, and unsafe or empty ones refused", () => {
+  const p = good() as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  p.cheat_sheet_append.sections[0].blocks = [
+    { type: "widget", title: "fork", html: "<button>go</button><script>1</script>" },
+  ];
+  const ok = checkPackage(p, 1);
+  assert.equal(ok.ok, true);
+  if (ok.ok) assert.equal(ok.summary.widgets, 1);
+  p.cheat_sheet_append.sections[0].blocks.push({ type: "widget", title: "bad", html: '<script src="https://evil.example/x.js"></script>' });
+  p.cheat_sheet_append.sections[0].blocks.push({ type: "widget", title: "empty", html: "" });
+  const bad = checkPackage(p, 1);
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.equal(bad.errors.length, 2);
+});

@@ -46,3 +46,69 @@ export function formatDate(d: string | null): string {
   const [y, m, day] = d.slice(0, 10).split("-");
   return `${Number(day)}.${Number(m)}.${y}`;
 }
+
+const TONE = { good: "var(--good)", mid: "var(--c-concept)", bad: "var(--c-important)" } as const;
+
+/** Round progress ring (pure SVG, works in server components). */
+export function Ring({
+  percent,
+  size = 56,
+  stroke = 6,
+  tone = "good",
+  label,
+  sub,
+}: {
+  percent: number;
+  size?: number;
+  stroke?: number;
+  tone?: keyof typeof TONE;
+  label?: string;
+  sub?: string;
+}) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(100, percent));
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }} role="img" aria-label={`${p}%`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--accent-soft)" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={TONE[tone]}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - p / 100)}
+          className="ring-arc"
+          style={{ ["--ring-c" as string]: c }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+        <span className="font-bold" style={{ fontSize: size * 0.26, color: TONE[tone] }}>
+          {label ?? `${p}%`}
+        </span>
+        {sub && <span className="mt-0.5 text-muted" style={{ fontSize: Math.max(10, size * 0.13) }}>{sub}</span>}
+      </div>
+    </div>
+  );
+}
+
+/** Grey placeholder block shown while a screen loads. */
+export function Skeleton({ className = "" }: { className?: string }) {
+  return <div className={`skeleton rounded-2xl ${className}`} />;
+}
+
+/** Small rounded label, e.g. "12 שאלות". */
+export function Chip({ children, color }: { children: ReactNode; color?: string }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[12.5px] font-medium"
+      style={{ background: `color-mix(in srgb, ${color ?? "var(--accent)"} 12%, transparent)`, color: color ?? "var(--accent)" }}
+    >
+      {children}
+    </span>
+  );
+}

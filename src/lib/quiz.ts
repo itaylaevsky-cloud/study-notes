@@ -81,3 +81,37 @@ export function percent(answers: Answer[]): number {
   if (!answers.length) return 0;
   return Math.round((100 * answers.filter((a) => a.correct).length) / answers.length);
 }
+
+/**
+ * How well a course is known, for the progress ring. Only concepts that were tested count
+ * (an untested concept is unknown, not "half known"). Returns null when nothing was tested yet.
+ */
+export function mastery(strengths: number[], totalConcepts: number): { percent: number; tested: number; total: number } | null {
+  if (strengths.length === 0) return null;
+  const avg = strengths.reduce((a, b) => a + Number(b), 0) / strengths.length;
+  return { percent: Math.round(avg * 100), tested: strengths.length, total: Math.max(totalConcepts, strengths.length) };
+}
+
+/** Colour band for a 0-100 score: green from 70, orange from 50, red below. */
+export function scoreTone(p: number): "good" | "mid" | "bad" {
+  return p >= 70 ? "good" : p >= 50 ? "mid" : "bad";
+}
+
+/**
+ * A repeatable "random" generator from a text seed (mulberry32 over a string hash).
+ * The test screen uses it so the server and the phone shuffle options the same way.
+ */
+export function seeded(seed: string): () => number {
+  let h = 1779033703 ^ seed.length;
+  for (let i = 0; i < seed.length; i++) {
+    h = Math.imul(h ^ seed.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  let a = h >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

@@ -4,9 +4,9 @@ Hebrew study app: course cheat sheets and practice tests, filled by Claude or Ge
 
 ## Screens
 
-- `/` courses
-- `/c/[slug]` a course: cheat sheet, sessions, "copy context for AI"
-- `/c/[slug]/sheet` the cheat sheet (legend, contents, glossary, filter lecture / recitation, search, edit mode); `?v=N` shows an older version
+- `/` greeting, "not tested today" banner, courses with a mastery ring
+- `/c/[slug]` a course: mastery ring, recent test bars, cheat sheet and test tiles, weak topics, sessions, "copy context for AI"
+- `/c/[slug]/sheet` the cheat sheet (legend, contents, glossary, filter lecture / recitation, search, edit mode, interactive blocks); `?v=N` shows an older version
 - `/c/[slug]/versions` every version, view or restore (undo)
 - `/c/[slug]/export` LaTeX in Itay's style: open in Overleaf for a PDF, or download the .tex (colour or grayscale)
 - `/s/[id]` one session: summary, what was learned, full transcript
@@ -26,3 +26,7 @@ Hebrew study app: course cheat sheets and practice tests, filled by Claude or Ge
 - `GET/POST/DELETE /api/push` reminder subscription (`POST ?test=1` sends a test notification)
 - `GET /api/cron/daily` evening reminder (Vercel Cron)
 - `GET /api/backup/export` all study data as JSON, for the weekly Drive backup (`backup/README.md`)
+
+## Interactive blocks
+
+A sheet block can be `{ "type": "widget", "title", "html", "hint"? }`: a small self-contained HTML page (a stepper, a slider, a click-to-try timeline) that the AI writes. It runs in a sandboxed iframe (`src/components/WidgetFrame.tsx`, `src/lib/widget.ts`): scripts only, no network, no forms, no outside files, at most 40 KB. The page gets theme variables (`--bg --fg --accent --c-*`, light and dark) and the frame resizes to its content. The LaTeX export prints the title as a note box. Rules for writing them: section "4b" of `STUDY_RULES.md`.

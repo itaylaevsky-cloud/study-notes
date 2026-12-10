@@ -6,12 +6,24 @@ export type BoxType = (typeof BOX_TYPES)[number];
 export type Tag = "lecture" | "recitation";
 
 export type SheetBlock =
-  | { type: "prose"; md: string }
+  | { type: "prose"; md: string; hand_edited?: boolean }
   | {
       type: "box";
       box_type: BoxType;
       title: string;
       md: string;
+      concept_key?: string;
+      session?: string;
+      tag?: Tag;
+      hand_edited?: boolean;
+    }
+  | {
+      /** An interactive block: self-contained HTML + inline JS, shown in a sandboxed frame (src/lib/widget.ts). */
+      type: "widget";
+      title: string;
+      html: string;
+      /** One line: what to do with it ("move gnt and watch the assertion"). */
+      hint?: string;
       concept_key?: string;
       session?: string;
       tag?: Tag;

@@ -74,3 +74,23 @@ test("percent", () => {
     67,
   );
 });
+
+test("mastery counts only tested concepts", async () => {
+  const { mastery, scoreTone } = await import("../src/lib/quiz");
+  assert.equal(mastery([], 10), null);
+  assert.deepEqual(mastery([0.5, 1, 0.3], 10), { percent: 60, tested: 3, total: 10 });
+  assert.deepEqual(mastery([0.8], 0), { percent: 80, tested: 1, total: 1 });
+  assert.equal(scoreTone(70), "good");
+  assert.equal(scoreTone(69), "mid");
+  assert.equal(scoreTone(49), "bad");
+});
+
+test("seeded shuffle is repeatable", async () => {
+  const { seeded, optionOrder } = await import("../src/lib/quiz");
+  assert.deepEqual(optionOrder(4, seeded("abc")), optionOrder(4, seeded("abc")));
+  const r = seeded("x");
+  for (let k = 0; k < 100; k++) {
+    const v = r();
+    assert.ok(v >= 0 && v < 1);
+  }
+});

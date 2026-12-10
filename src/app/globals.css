@@ -15,6 +15,8 @@
   --c-formula: #1f5fbf;
   --c-example: #7d3c98;
   --c-proof: #5d6d7e;
+  --c-widget: #0f6e56;
+  --good: #2e8b57;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -26,6 +28,15 @@
     --card: #19202a;
     --muted: #9aa8b6;
     --line: #2a3442;
+    /* Itay's box colours, a little brighter so they read on a dark page. */
+    --c-concept: #e8843a;
+    --c-intuition: #3fa56c;
+    --c-important: #d9544a;
+    --c-formula: #4a83d9;
+    --c-example: #9a5cb8;
+    --c-proof: #7d8d9e;
+    --c-widget: #2a9479;
+    --good: #3fa56c;
   }
 }
 
@@ -53,6 +64,7 @@ body {
   border: 1px solid var(--c);
   border-radius: 6px;
   background: color-mix(in srgb, var(--c) 6%, var(--card));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
   overflow: hidden;
 }
 .sbox > .sbox-title {
@@ -72,6 +84,7 @@ body {
 .sbox[data-kind="formula"] { --c: var(--c-formula); }
 .sbox[data-kind="example"] { --c: var(--c-example); }
 .sbox[data-kind="proof"] { --c: var(--c-proof); }
+.sbox[data-kind="widget"] { --c: var(--c-widget); }
 
 /* ---------- Markdown ---------- */
 .md {
@@ -121,3 +134,19 @@ body {
 
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
+
+/* ---------- Motion (kept short; turned off for people who ask for less motion) ---------- */
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pulse-bg { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+@keyframes ring-in { from { stroke-dashoffset: var(--ring-c); } }
+@keyframes pop { 0% { transform: scale(0.96); } 60% { transform: scale(1.02); } 100% { transform: none; } }
+main { animation: rise 0.22s ease-out; }
+.rise { animation: rise 0.25s ease-out both; }
+.pop { animation: pop 0.25s ease-out; }
+.ring-arc { animation: ring-in 0.7s ease-out; transition: stroke-dashoffset 0.5s; }
+.skeleton { background: var(--accent-soft); animation: pulse-bg 1.2s ease-in-out infinite; }
+.lift { transition: transform 0.12s, box-shadow 0.12s; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
+.lift:active { transform: scale(0.985); }
+@media (prefers-reduced-motion: reduce) {
+  main, .rise, .pop, .ring-arc, .skeleton { animation: none; }
+}

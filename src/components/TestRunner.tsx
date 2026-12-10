@@ -6,14 +6,18 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Md } from "./Md";
-import { btn, card } from "./ui";
-import { optionOrder, percent, type Answer, type Question } from "@/lib/quiz";
-import { BOX_META } from "@/lib/types";
+import { Ring, btn, card } from "./ui";
+import { optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
-const GOOD = "#2E8B57";
-const BAD = BOX_META.important.color;
+const GOOD = "var(--good)";
+const BAD = "var(--c-important)";
+const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו"];
+
+function verdict(p: number): string {
+  return p >= 90 ? "מצוין!" : p >= 70 ? "יפה מאוד" : p >= 50 ? "בדרך הנכונה" : "שווה לחזור על החומר";
+}
 
 export function TestRunner({
   slug,
@@ -30,7 +34,12 @@ export function TestRunner({
   concepts: Concepts;
   againHref: string;
 }) {
-  const orders = useMemo(() => questions.map((q) => (q.kind === "mcq" && q.options ? optionOrder(q.options.length) : [])), [questions]);
+  // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
+  // The review test already picks and orders questions randomly on the server, so this still varies.
+  const orders = useMemo(() => {
+    const rand = seeded(questions.map((q) => q.id).join(","));
+    return questions.map((q) => (q.kind === "mcq" && q.options ? optionOrder(q.options.length, rand) : []));
+  }, [questions]);
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [chosen, setChosen] = useState<number | null>(null); // original option index
@@ -70,13 +79,19 @@ export function TestRunner({
     const wrong = questions.filter((qq, k) => !answers[k]?.correct);
     return (
       <div className="space-y-4">
-        <div className={`${card} p-5 text-center`}>
+        <div className={`${card} pop flex flex-col items-center p-5 text-center`}>
           <div className="text-[15px] text-muted">{title}</div>
-          <div className="mt-1 text-5xl font-bold" style={{ color: score >= 70 ? GOOD : score >= 50 ? BOX_META.concept.color : BAD }}>
-            {score}%
+          <div className="mt-3">
+            <Ring percent={score} tone={scoreTone(score)} size={132} stroke={11} />
           </div>
+          <div className="mt-3 text-xl font-bold">{verdict(score)}</div>
           <div className="mt-1 text-[15px]">
             {answers.filter((a) => a.correct).length} מתוך {answers.length} נכונות
+          </div>
+          <div className="mt-3 flex gap-1" aria-hidden>
+            {answers.map((a, k) => (
+              <span key={k} className="h-2 w-5 rounded-full" style={{ background: a.correct ? GOOD : BAD }} />
+            ))}
           </div>
           <div className="mt-2 text-[13px] text-muted">
             {saved === "saving" ? "שומר..." : saved === "yes" ? "נשמר. הנושאים החלשים מתעדכנים." : saved === "error" ? "השמירה נכשלה (התוצאה לא נספרה)" : ""}
@@ -141,18 +156,27 @@ export function TestRunner({
           </span>
           <span>{q.kind === "mcq" ? "אמריקאית" : "פתוחה"}</span>
         </div>
-        <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-accent-soft">
-          <div className="h-full bg-accent transition-all" style={{ width: `${((i + (answered ? 1 : 0)) / questions.length) * 100}%` }} />
+        <div className="mt-2 flex gap-1" aria-hidden>
+          {questions.map((_, k) => {
+            const a = answers[k];
+            return (
+              <span
+                key={k}
+                className="h-1.5 flex-1 rounded-full transition-colors"
+                style={{ background: a ? (a.correct ? GOOD : BAD) : k === i ? "var(--accent)" : "var(--accent-soft)" }}
+              />
+            );
+          })}
         </div>
       </div>
 
-      <div className={`${card} p-4`}>
+      <div key={`q${i}`} className={`${card} rise p-4`}>
         <Md>{q.question_md}</Md>
       </div>
 
       {q.kind === "mcq" && q.options && q.correct_index !== null ? (
-        <div className="space-y-2">
-          {order.map((orig) => {
+        <div key={`o${i}`} className="rise space-y-2">
+          {order.map((orig, pos) => {
             const isRight = orig === q.correct_index;
             const isChosen = orig === chosen;
             const style =
@@ -172,15 +196,25 @@ export function TestRunner({
                   setChosen(orig);
                   answer(isRight);
                 }}
-                className={`${card} block w-full p-3 text-start active:bg-accent-soft`}
+                className={`${card} flex w-full items-start gap-3 p-3 text-start transition active:scale-[0.99] active:bg-accent-soft ${isChosen ? "pop" : ""}`}
                 style={style}
               >
-                <Md>{q.options![orig]}</Md>
+                <span
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[14px] font-bold"
+                  style={
+                    chosen !== null && (isRight || isChosen)
+                      ? { background: isRight ? GOOD : BAD, color: "#fff" }
+                      : { background: "var(--accent-soft)", color: "var(--accent)" }
+                  }
+                >
+                  {chosen !== null && isRight ? "✓" : chosen !== null && isChosen ? "✗" : LETTERS[pos]}
+                </span>
+                <Md className="min-w-0 flex-1">{q.options![orig]}</Md>
               </button>
             );
           })}
           {chosen !== null && (
-            <div className={`${card} p-4`}>
+            <div className={`${card} rise p-4`} style={{ borderInlineStart: `4px solid ${chosen === q.correct_index ? GOOD : BAD}` }}>
               <div className="mb-1 font-bold" style={{ color: chosen === q.correct_index ? GOOD : BAD }}>
                 {chosen === q.correct_index ? "נכון!" : "לא נכון"}
               </div>

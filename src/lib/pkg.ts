@@ -2,6 +2,7 @@
 // Plain module, no server imports, so it can be tested. The database function study.push_package
 // checks again; this gives friendlier Hebrew messages first.
 import { BOX_TYPES } from "./types";
+import { widgetProblem } from "./widget";
 
 export type PkgSummary = {
   course: string;
@@ -13,6 +14,7 @@ export type PkgSummary = {
   open: number;
   sheet: "full" | "append";
   sections: number;
+  widgets: number;
   rulesVersion: number;
 };
 
@@ -81,6 +83,18 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
     sections = Array.isArray(s) ? s.length : 0;
   } else errors.push("חסר cheat_sheet או cheat_sheet_append");
 
+  // Interactive blocks: checked here so a bad one never reaches the sheet.
+  const sheetPart = (isObj(pkg.cheat_sheet) ? pkg.cheat_sheet : isObj(pkg.cheat_sheet_append) ? pkg.cheat_sheet_append : {}) as Record<string, unknown>;
+  let widgets = 0;
+  for (const sec of Array.isArray(sheetPart.sections) ? sheetPart.sections : []) {
+    for (const b of isObj(sec) && Array.isArray(sec.blocks) ? sec.blocks : []) {
+      if (!isObj(b) || b.type !== "widget") continue;
+      widgets++;
+      const problem = !str(b.title) ? "חסרה כותרת" : widgetProblem(b.html);
+      if (problem) errors.push(`רכיב אינטראקטיבי "${String(b.title ?? "")}": ${problem}`);
+    }
+  }
+
   const questions = Array.isArray(pkg.questions) ? pkg.questions : [];
   let mcq = 0;
   let open = 0;
@@ -123,6 +137,7 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
       open,
       sheet: sheet!,
       sections,
+      widgets,
       rulesVersion: Number(pkg.rules_version),
     },
   };

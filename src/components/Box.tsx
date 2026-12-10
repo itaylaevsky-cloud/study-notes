@@ -56,6 +56,12 @@ export function Legend() {
             <span className="text-muted">{BOX_META[k].desc}</span>
           </div>
         ))}
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 rounded px-2 py-0.5 text-[12px] font-bold text-white" style={{ background: "var(--c-widget)" }}>
+            ▶ אינטראקטיבי
+          </span>
+          <span className="text-muted">לגעת ולנסות</span>
+        </div>
       </div>
     </div>
   );

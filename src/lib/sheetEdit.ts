@@ -17,8 +17,12 @@ export function editBlock(sheet: Sheet, ref: BlockRef, change: { title?: string;
   if (!list || !old) throw new Error("block not found");
   const md = change.md.trim();
   if (!md) throw new Error("empty text");
+  const title = (change.title ?? ("title" in old ? old.title : "")).trim();
   list[ref.block] =
-    old.type === "box" ? { ...old, title: (change.title ?? old.title).trim() || old.title, md, hand_edited: true } : { type: "prose", md };
-  if (old.type === "prose") (list[ref.block] as SheetBlock & { hand_edited?: boolean }).hand_edited = true;
+    old.type === "box"
+      ? { ...old, title: title || old.title, md, hand_edited: true }
+      : old.type === "widget"
+        ? { ...old, title: title || old.title, html: change.md, hand_edited: true }
+        : { type: "prose", md, hand_edited: true };
   return copy;
 }
