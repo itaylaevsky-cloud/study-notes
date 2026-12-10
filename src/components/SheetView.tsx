@@ -1,12 +1,14 @@
 "use client";
 
 // The course cheat sheet: legend, contents, glossary, refresher, then one section per topic.
-// Filter by lecture / recitation, search, and open or close sections.
-import { useMemo, useState } from "react";
+// Filter by lecture / recitation, search, open or close sections, and (edit mode) fix any block by hand.
+import { useRouter } from "next/navigation";
+import { useMemo, useState, type ReactNode } from "react";
 import { Box, Legend } from "./Box";
 import { Md } from "./Md";
-import { field } from "./ui";
+import { btn, field } from "./ui";
 import { BOX_META, type Sheet, type SheetBlock, type Tag } from "@/lib/types";
+import type { BlockRef } from "@/lib/sheetEdit";
 
 type Filter = "all" | Tag;
 
@@ -24,9 +26,70 @@ function matches(b: SheetBlock, q: string, filter: Filter): boolean {
   return text.toLowerCase().includes(q);
 }
 
-export function SheetView({ sheet, sessionLinks }: { sheet: Sheet; sessionLinks: Record<string, string> }) {
+/** Inline editor for one block: the title (boxes only) and its markdown text. */
+function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (title: string | undefined, md: string) => Promise<void>; onCancel: () => void }) {
+  const [title, setTitle] = useState(block.type === "box" ? block.title : "");
+  const [md, setMd] = useState(block.md);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const color = block.type === "box" ? BOX_META[block.box_type]?.color : "var(--muted)";
+  return (
+    <div className="space-y-2 rounded-xl bg-card p-3 ring-2" style={{ ["--tw-ring-color" as string]: color }}>
+      {block.type === "box" && (
+        <div className="text-[13px] font-semibold" style={{ color }}>
+          {BOX_META[block.box_type]?.label}
+        </div>
+      )}
+      {block.type === "box" && <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="כותרת" />}
+      <textarea className={`${field} min-h-56 font-mono text-[13.5px] leading-relaxed`} dir="auto" value={md} onChange={(e) => setMd(e.target.value)} />
+      <p className="text-[12.5px] text-muted">Markdown: **מודגש**, `קוד`, ```בלוק קוד```, טבלאות עם |, ומתמטיקה בין $$...$$.</p>
+      {error && <p className="text-[14px]" style={{ color: "var(--c-important)" }}>{error}</p>}
+      <div className="flex gap-2">
+        <button
+          type="button"
+          className={`${btn.primary} flex-1`}
+          disabled={busy || !md.trim()}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              await onSave(block.type === "box" ? title : undefined, md);
+            } catch (e) {
+              setError((e as Error).message);
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "שומר..." : "שמור"}
+        </button>
+        <button type="button" className={btn.ghost} onClick={onCancel} disabled={busy}>
+          ביטול
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function SheetView({
+  sheet,
+  sessionLinks,
+  slug,
+  version,
+  editable = false,
+  toolbar,
+}: {
+  sheet: Sheet;
+  sessionLinks: Record<string, string>;
+  slug?: string;
+  version?: number;
+  editable?: boolean;
+  toolbar?: ReactNode;
+}) {
+  const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [editMode, setEditMode] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
 
   const sections = useMemo(
@@ -34,34 +97,71 @@ export function SheetView({ sheet, sessionLinks }: { sheet: Sheet; sessionLinks:
       sheet.sections.map((s, i) => {
         // Number concept / formula / example boxes within each section, each type separately (2.1, 2.2...).
         const counters: Record<string, number> = {};
-        const blocks = s.blocks.map((b) => {
-          if (b.type !== "box" || !BOX_META[b.box_type]?.numbered) return { b, num: undefined };
+        const blocks = s.blocks.map((b, idx) => {
+          if (b.type !== "box" || !BOX_META[b.box_type]?.numbered) return { b, idx, num: undefined };
           counters[b.box_type] = (counters[b.box_type] ?? 0) + 1;
-          return { b, num: `${i + 1}.${counters[b.box_type]}` };
+          return { b, idx, num: `${i + 1}.${counters[b.box_type]}` };
         });
-        return { ...s, n: i + 1, blocks: blocks.filter(({ b }) => matches(b, q, filter)) };
+        return { ...s, si: i, n: i + 1, blocks: blocks.filter(({ b }) => matches(b, q, filter)) };
       }),
     [sheet, q, filter],
   );
   const shown = sections.filter((s) => s.blocks.some(({ b }) => b.type === "box") || (!q && filter === "all"));
   const filtering = !!q || filter !== "all";
 
-  const renderBlock = (b: SheetBlock, key: string, num?: string) =>
-    b.type === "prose" ? (
-      <Md key={key}>{b.md}</Md>
-    ) : (
-      <Box
-        key={key}
-        kind={b.box_type}
-        title={b.title}
-        md={b.md}
-        number={num}
-        source={b.session ? { label: sessionLabel(b.session)!, href: sessionLinks[b.session] } : undefined}
-      />
+  async function save(ref: BlockRef, title: string | undefined, md: string) {
+    const res = await fetch(`/api/sheet/${slug}/edit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ baseVersion: version, ...ref, title, md }),
+    });
+    const a = await res.json();
+    if (!res.ok) throw new Error(a.error ?? "השמירה נכשלה");
+    setEditing(null);
+    router.refresh();
+  }
+
+  const renderBlock = (b: SheetBlock, ref: BlockRef, num?: string) => {
+    const key = `${ref.section}:${ref.block}`;
+    if (editing === key) return <BlockEditor key={key} block={b} onSave={(t, md) => save(ref, t, md)} onCancel={() => setEditing(null)} />;
+    const content =
+      b.type === "prose" ? (
+        <Md>{b.md}</Md>
+      ) : (
+        <Box
+          kind={b.box_type}
+          title={b.title}
+          md={b.md}
+          number={num}
+          source={b.session ? { label: `${sessionLabel(b.session)}${b.hand_edited ? " · נערך ידנית" : ""}`, href: sessionLinks[b.session] } : b.hand_edited ? { label: "נערך ידנית" } : undefined}
+        />
+      );
+    if (!editMode) return <div key={key}>{content}</div>;
+    return (
+      <div key={key} className="relative">
+        {content}
+        <button
+          type="button"
+          onClick={() => setEditing(key)}
+          aria-label="עריכה"
+          className="absolute -top-2 left-2 flex h-9 w-9 items-center justify-center rounded-full bg-card text-[17px] shadow ring-1 ring-line active:bg-accent-soft"
+        >
+          ✎
+        </button>
+      </div>
     );
+  };
 
   return (
     <div className="space-y-4">
+      {toolbar}
+      {editable && slug && (
+        <button type="button" onClick={() => { setEditMode((m) => !m); setEditing(null); }} className={`${editMode ? btn.primary : btn.soft} w-full !py-2.5`}>
+          {editMode ? "סיום עריכה" : "עריכת הדף"}
+        </button>
+      )}
+      {editMode && <p className="text-[14px] text-muted">לחץ על ✎ ליד קופסה או פסקה. כל שמירה היא גרסה חדשה, ו-Claude ו-Gemini ישאירו את מה שערכת.</p>}
+
       <div className="flex rounded-2xl bg-accent-soft p-1 text-[15px]">
         {(
           [
@@ -129,7 +229,7 @@ export function SheetView({ sheet, sessionLinks }: { sheet: Sheet; sessionLinks:
           {sheet.refresher?.length ? (
             <section id="refresher" className="space-y-3">
               <h2 className="text-lg font-bold text-accent">תזכורת: יסודות</h2>
-              {sheet.refresher.map((b, i) => renderBlock(b, `r${i}`))}
+              {sheet.refresher.map((b, i) => renderBlock(b, { section: -1, block: i }))}
             </section>
           ) : null}
         </>
@@ -144,7 +244,7 @@ export function SheetView({ sheet, sessionLinks }: { sheet: Sheet; sessionLinks:
             </span>
             <span className="text-sm font-normal text-muted transition group-open:rotate-90">‹</span>
           </summary>
-          <div className="mt-3 space-y-3">{s.blocks.map(({ b, num }, j) => renderBlock(b, `${s.n}-${j}`, num))}</div>
+          <div className="mt-3 space-y-3">{s.blocks.map(({ b, idx, num }) => renderBlock(b, { section: s.si, block: idx }, num))}</div>
         </details>
       ))}
     </div>

@@ -28,6 +28,8 @@ Yarden's study app. He uploads the notes of each university lecture or recitatio
 - Tables: `rules`, `courses`, `sessions`, `concepts`, `cheat_sheets` (versioned JSON), `questions`, `attempts`, `concept_scores`. Schema in `supabase/migrations/`.
 - RLS is on with no policies; only the server (secret key, `service_role`) reads and writes. The `study` schema must be in Supabase's Data API "Exposed schemas" for supabase-js to reach it.
 - Every push goes through the database function `study.push_package(pkg jsonb)`: one transaction, rejects bad packages. The Import screen (`/api/import`) calls the same function after checking the package with `src/lib/pkg.ts`.
+- Cheat sheet versions: every change is a new row in `cheat_sheets` (never updated in place). Hand edits (`/api/sheet/[slug]/edit`, made_by `yarden`) mark the block `hand_edited: true`; the rules tell the AI to keep those blocks when merging. Undo (`/restore`) copies an old version as a new one (made_by `restore-N`). Saves refuse with 409 if a newer version appeared meanwhile.
+- LaTeX export (`src/lib/latex/`): `preamble.ts` is Itay's preamble verbatim (author macros say Yarden Raz; code font added in section 7). `md2tex.ts` turns the AI's markdown into LaTeX, `sheet2tex.ts` builds the document in his fixed order. Tested by compiling with LuaLaTeX (needs `texlive-luatex`). Known right-to-left rule: a plain-text word starting with `$` is wrapped in `\en{}`, or the `$` lands on the wrong side in Hebrew lines. The export screen opens the file in Overleaf (free, LuaLaTeX) or downloads it.
 - Math in markdown is `$$...$$` only (`remark-math` with `singleDollarTextMath: false`), because SystemVerilog code uses `$display` and the like.
 
 ## Stack
@@ -50,8 +52,8 @@ npm run build
 ## Phases
 
 1. Database, rules, skill (done: Lessons 4 and 5 of תכן pushed from Claude).
-2. App core and Import: home, course, session, cheat sheet view, Import, copy rules / AI context (this commit).
-3. Cheat sheets: versions and undo, hand edits, LaTeX/PDF export.
+2. App core and Import: home, course, session, cheat sheet view, Import, copy rules / AI context (done).
+3. Cheat sheets: versions and undo, hand edits, LaTeX/PDF export (done).
 4. Tests: multiple choice and show-answer questions, review tests, strength scores, daily reminder, weekly Drive backup.
 
 ## Environment variables

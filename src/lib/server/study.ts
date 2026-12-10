@@ -113,3 +113,43 @@ export type PushResult = { course: string; session: string; concepts: number; qu
 export async function pushPackage(pkg: unknown): Promise<PushResult> {
   return must(await db().rpc("push_package", { pkg })) as PushResult;
 }
+
+// ---------- Cheat sheet versions (phase 3) ----------
+
+export type SheetVersion = { version: number; made_by: string; hand_edited: boolean; created_at: string; sections: number; boxes: number };
+
+export async function listSheetVersions(courseId: string): Promise<SheetVersion[]> {
+  const rows = must(
+    await db().from("cheat_sheets").select("version, made_by, hand_edited, created_at, content").eq("course_id", courseId).order("version", { ascending: false }),
+  ) as { version: number; made_by: string; hand_edited: boolean; created_at: string; content: Sheet }[];
+  return rows.map((r) => ({
+    version: r.version,
+    made_by: r.made_by,
+    hand_edited: r.hand_edited,
+    created_at: r.created_at,
+    sections: r.content.sections?.length ?? 0,
+    boxes: (r.content.sections ?? []).reduce((n, s) => n + s.blocks.filter((b) => b.type === "box").length, 0),
+  }));
+}
+
+export async function getSheetVersion(courseId: string, version: number): Promise<{ version: number; content: Sheet; created_at: string } | null> {
+  const rows = must(
+    await db().from("cheat_sheets").select("version, content, created_at").eq("course_id", courseId).eq("version", version).limit(1),
+  ) as { version: number; content: Sheet; created_at: string }[];
+  return rows[0] ?? null;
+}
+
+export class SheetConflictError extends Error {}
+
+/** Save a new version on top of `baseVersion`. Refuses if someone (an AI push) saved a newer one meanwhile. */
+export async function saveSheetVersion(courseId: string, baseVersion: number, content: Sheet, madeBy: string, handEdited: boolean): Promise<number> {
+  const latest = await latestSheet(courseId);
+  if ((latest?.version ?? 0) !== baseVersion) throw new SheetConflictError("הדף השתנה בינתיים (כנראה נוסף מפגש חדש). רענן ונסה שוב.");
+  const version = baseVersion + 1;
+  const res = await db().from("cheat_sheets").insert({ course_id: courseId, version, content, made_by: madeBy, hand_edited: handEdited });
+  if (res.error) {
+    if (/duplicate key/i.test(res.error.message)) throw new SheetConflictError("הדף השתנה בינתיים. רענן ונסה שוב.");
+    must(res);
+  }
+  return version;
+}
