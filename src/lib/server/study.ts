@@ -2,6 +2,7 @@
 import "server-only";
 import { db, must } from "./db";
 import type { Concept, Course, Session, Sheet } from "../types";
+import { pickReview, WEAK, type Answer, type Question } from "../quiz";
 
 export type CourseCard = Course & {
   sessions: number;
@@ -152,4 +153,71 @@ export async function saveSheetVersion(courseId: string, baseVersion: number, co
     must(res);
   }
   return version;
+}
+
+// ---------- Tests (phase 4) ----------
+
+
+const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md";
+
+export async function sessionQuestions(sessionId: string): Promise<Question[]> {
+  return must(
+    await db().from("questions").select(QUESTION_COLS).eq("session_id", sessionId).eq("in_session_test", true).order("created_at"),
+  ) as Question[];
+}
+
+/** A review test: 10 questions, mostly from the 2 newest sessions, more of the weak concepts. */
+export async function reviewQuestions(courseId: string, n = 10): Promise<Question[]> {
+  const [questions, scores, sessions] = await Promise.all([
+    db().from("questions").select(QUESTION_COLS).eq("course_id", courseId),
+    db().from("concept_scores").select("concept_key, strength").eq("course_id", courseId),
+    db().from("sessions").select("id, session_date, created_at").eq("course_id", courseId),
+  ]);
+  const qs = must(questions) as Question[];
+  const strength = Object.fromEntries((must(scores) as { concept_key: string; strength: number }[]).map((s) => [s.concept_key, Number(s.strength)]));
+  const newest = (must(sessions) as { id: string; session_date: string | null; created_at: string }[])
+    .sort((a, b) => (b.session_date ?? b.created_at).localeCompare(a.session_date ?? a.created_at) || b.created_at.localeCompare(a.created_at))
+    .slice(0, 2)
+    .map((s) => s.id);
+  return pickReview(qs, strength, newest, n);
+}
+
+export async function conceptTitles(courseId: string): Promise<Record<string, { title: string; topic: string }>> {
+  const rows = must(await db().from("concepts").select("key, title, topic").eq("course_id", courseId)) as { key: string; title: string; topic: string }[];
+  return Object.fromEntries(rows.map((r) => [r.key, { title: r.title, topic: r.topic }]));
+}
+
+export type WeakConcept = { key: string; title: string; strength: number; seen: number };
+
+export async function weakConcepts(courseId: string): Promise<WeakConcept[]> {
+  const [scores, titles] = await Promise.all([
+    db().from("concept_scores").select("concept_key, strength, seen").eq("course_id", courseId).lt("strength", WEAK).order("strength"),
+    conceptTitles(courseId),
+  ]);
+  return (must(scores) as { concept_key: string; strength: number; seen: number }[]).map((s) => ({
+    key: s.concept_key,
+    title: titles[s.concept_key]?.title ?? s.concept_key,
+    strength: Number(s.strength),
+    seen: s.seen,
+  }));
+}
+
+export async function recentAttempts(courseId: string, n = 5): Promise<{ test_kind: string; score: number; taken_at: string }[]> {
+  return must(
+    await db().from("attempts").select("test_kind, score, taken_at").eq("course_id", courseId).order("taken_at", { ascending: false }).limit(n),
+  ) as { test_kind: string; score: number; taken_at: string }[];
+}
+
+export async function recordAttempt(courseId: string, kind: "session" | "review" | "exam", answers: Answer[]): Promise<{ correct: number; total: number }> {
+  return must(await db().rpc("record_attempt", { p_course: courseId, p_kind: kind, p_answers: answers })) as { correct: number; total: number };
+}
+
+/** True when there is something to review and no test was taken today (Israel time). */
+export async function reviewDue(): Promise<boolean> {
+  const q = await db().from("questions").select("id", { count: "exact", head: true });
+  if (!q.count) return false;
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
+  const last = must(await db().from("attempts").select("taken_at").order("taken_at", { ascending: false }).limit(1)) as { taken_at: string }[];
+  if (!last[0]) return true;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(last[0].taken_at)) !== today;
 }

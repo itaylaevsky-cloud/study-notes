@@ -8,9 +8,9 @@ import { getCourse, getSheetVersion, latestSheet, listSessions } from "@/lib/ser
 
 export const dynamic = "force-dynamic";
 
-export default async function SheetPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string }> }) {
+export default async function SheetPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string; q?: string }> }) {
   const { slug } = await params;
-  const { v } = await searchParams;
+  const { v, q } = await searchParams;
   let data;
   try {
     const course = await getCourse(slug);
@@ -52,6 +52,7 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
           slug={course.slug}
           version={shown.version}
           editable={!old}
+          initialQuery={q}
           toolbar={
             <div className="flex gap-2 text-[14px]">
               <Link href={`/c/${course.slug}/versions`} className={`${btn.ghost} flex-1 !py-2.5`}>

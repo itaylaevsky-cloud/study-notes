@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { TopBar, card, formatDate } from "@/components/ui";
+import Link from "next/link";
+import { TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { Box } from "@/components/Box";
 import { Md } from "@/components/Md";
@@ -39,6 +40,12 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         <div className={`${card} mt-4 p-4`}>
           <Md>{s.summary}</Md>
         </div>
+      )}
+
+      {questions > 0 && (
+        <Link href={`/c/${course.slug}/test?s=${s.id}`} className={`${btn.primary} mt-4 w-full`}>
+          מבחן על המפגש
+        </Link>
       )}
 
       {concepts.length > 0 && (

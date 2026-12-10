@@ -77,6 +77,7 @@ export function SheetView({
   version,
   editable = false,
   toolbar,
+  initialQuery = "",
 }: {
   sheet: Sheet;
   sessionLinks: Record<string, string>;
@@ -84,10 +85,11 @@ export function SheetView({
   version?: number;
   editable?: boolean;
   toolbar?: ReactNode;
+  initialQuery?: string;
 }) {
   const router = useRouter();
   const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const q = query.trim().toLowerCase();

@@ -30,6 +30,9 @@ Yarden's study app. He uploads the notes of each university lecture or recitatio
 - Every push goes through the database function `study.push_package(pkg jsonb)`: one transaction, rejects bad packages. The Import screen (`/api/import`) calls the same function after checking the package with `src/lib/pkg.ts`.
 - Cheat sheet versions: every change is a new row in `cheat_sheets` (never updated in place). Hand edits (`/api/sheet/[slug]/edit`, made_by `yarden`) mark the block `hand_edited: true`; the rules tell the AI to keep those blocks when merging. Undo (`/restore`) copies an old version as a new one (made_by `restore-N`). Saves refuse with 409 if a newer version appeared meanwhile.
 - LaTeX export (`src/lib/latex/`): `preamble.ts` is Itay's preamble verbatim (author macros say Yarden Raz; code font added in section 7). `md2tex.ts` turns the AI's markdown into LaTeX, `sheet2tex.ts` builds the document in his fixed order. Tested by compiling with LuaLaTeX (needs `texlive-luatex`). Known right-to-left rule: a plain-text word starting with `$` is wrapped in `\en{}`, or the `$` lands on the wrong side in Hebrew lines. The export screen opens the file in Overleaf (free, LuaLaTeX) or downloads it.
+- Tests (`/c/[slug]/test`, `?s=<session>` for one session): `src/lib/quiz.ts` picks review questions (10: ~70% from the 2 newest sessions, weak concepts up to 3x as likely) and shuffles options. A finished test goes to `study.record_attempt` (migration 003), which saves the attempt and moves each concept's strength 30% toward the result (start 0.5, weak below 0.5) in one transaction.
+- Reminder: Web Push like Recipe Book (VAPID keys made by the server, stored in `study.settings`; subscriptions in `study.push_subscriptions`; `public/sw.js` handles push only). Vercel Cron `/api/cron/daily` at 17:00 UTC sends it if no test was taken today (Israel time). Hobby cron may run any time within that hour.
+- Backup: `/api/backup/export` (Bearer `BACKUP_TOKEN`) returns all study tables as JSON; `backup/apps-script.gs` in Yarden's Drive saves it weekly. Setup in `backup/README.md`.
 - Math in markdown is `$$...$$` only (`remark-math` with `singleDollarTextMath: false`), because SystemVerilog code uses `$display` and the like.
 
 ## Stack
@@ -54,8 +57,8 @@ npm run build
 1. Database, rules, skill (done: Lessons 4 and 5 of תכן pushed from Claude).
 2. App core and Import: home, course, session, cheat sheet view, Import, copy rules / AI context (done).
 3. Cheat sheets: versions and undo, hand edits, LaTeX/PDF export (done).
-4. Tests: multiple choice and show-answer questions, review tests, strength scores, daily reminder, weekly Drive backup.
+4. Tests: multiple choice and show-answer questions, review tests, strength scores, daily reminder, weekly Drive backup (done).
 
 ## Environment variables
 
-`SUPABASE_URL` and `SUPABASE_SECRET_KEY` (the same values as the recipe-book Vercel project).
+`SUPABASE_URL` and `SUPABASE_SECRET_KEY` (the same values as the recipe-book Vercel project) are required. Optional: `BACKUP_TOKEN` (weekly Drive backup), `CRON_SECRET` (protects the daily cron).

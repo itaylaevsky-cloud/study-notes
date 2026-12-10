@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { CopyButton } from "@/components/CopyButton";
-import { getCourse, latestSheet, listSessions, questionCounts } from "@/lib/server/study";
+import { getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
 import { kindLabel, type Session } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +14,14 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   try {
     const course = await getCourse(slug);
     if (!course) notFound();
-    const [sessions, sheet, counts] = await Promise.all([listSessions(course.id), latestSheet(course.id), questionCounts(course.id)]);
-    data = { course, sessions, sheet, counts };
+    const [sessions, sheet, counts, weak, attempts] = await Promise.all([
+      listSessions(course.id),
+      latestSheet(course.id),
+      questionCounts(course.id),
+      weakConcepts(course.id),
+      recentAttempts(course.id),
+    ]);
+    data = { course, sessions, sheet, counts, weak, attempts };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
@@ -25,7 +31,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </main>
     );
   }
-  const { course, sessions, sheet, counts } = data;
+  const { course, sessions, sheet, counts, weak, attempts } = data;
   const groups: [string, Session[]][] = [
     ["הרצאות", sessions.filter((s) => s.kind === "lecture")],
     ["תרגולים", sessions.filter((s) => s.kind === "recitation")],
@@ -50,8 +56,34 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       <div className={`${card} mt-3 p-4`}>
         <div className="text-lg font-bold text-accent">מבחנים</div>
         <div className="mt-1 text-[14px] text-muted">
-          {counts.mcq} שאלות אמריקאיות · {counts.open} שאלות פתוחות. מסך המבחנים יגיע בשלב 4.
+          {counts.mcq} שאלות אמריקאיות · {counts.open} שאלות פתוחות
+          {attempts.length ? ` · אחרונים: ${attempts.map((a) => `${Math.round(Number(a.score) * 100)}%`).join(", ")}` : ""}
         </div>
+        {counts.mcq + counts.open > 0 && (
+          <Link href={`/c/${course.slug}/test`} className={`${btn.primary} mt-3 w-full`}>
+            מבחן חזרה (10 שאלות)
+          </Link>
+        )}
+        {weak.length > 0 && (
+          <div className="mt-3">
+            <div className="text-[14px] font-semibold" style={{ color: "var(--c-important)" }}>
+              נושאים חלשים ({weak.length})
+            </div>
+            <ul className="mt-1 space-y-1 text-[14px]">
+              {weak.slice(0, 6).map((w) => (
+                <li key={w.key} className="flex items-center gap-2">
+                  <span className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-accent-soft">
+                    <span className="block h-full" style={{ width: `${Math.round(w.strength * 100)}%`, background: "var(--c-important)" }} />
+                  </span>
+                  <Link href={`/c/${course.slug}/sheet?q=${encodeURIComponent(w.title)}`} className="truncate underline">
+                    {w.title}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1 text-[12.5px] text-muted">מבחן החזרה שואל עליהם יותר.</p>
+          </div>
+        )}
       </div>
 
       {groups.map(([label, list]) =>
