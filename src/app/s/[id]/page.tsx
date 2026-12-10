@@ -1,0 +1,64 @@
+import { notFound } from "next/navigation";
+import { TopBar, card, formatDate } from "@/components/ui";
+import { SetupNeeded } from "@/components/SetupNeeded";
+import { Box } from "@/components/Box";
+import { Md } from "@/components/Md";
+import { getSession } from "@/lib/server/study";
+import { kindLabel } from "@/lib/types";
+
+export const dynamic = "force-dynamic";
+
+export default async function SessionPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  let data;
+  try {
+    data = await getSession(id);
+    if (!data) notFound();
+  } catch (e) {
+    if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
+    return (
+      <main>
+        <TopBar back="/" title="מפגש" />
+        <SetupNeeded error={e} />
+      </main>
+    );
+  }
+  const { session: s, course, concepts, questions } = data;
+  return (
+    <main>
+      <TopBar back={`/c/${course.slug}`} title={`${kindLabel(s.kind)} ${s.number}`} />
+      <h1 className="text-xl font-bold text-accent" dir="auto">
+        {s.title}
+      </h1>
+      <p className="mt-1 text-[14px] text-muted">
+        {course.name_he}
+        {s.session_date ? ` · ${formatDate(s.session_date)}` : ""} · נוצר ב-{s.made_by === "gemini" ? "Gemini" : "Claude"} · {questions} שאלות
+      </p>
+
+      {s.summary && (
+        <div className={`${card} mt-4 p-4`}>
+          <Md>{s.summary}</Md>
+        </div>
+      )}
+
+      {concepts.length > 0 && (
+        <section className="mt-6 space-y-3">
+          <h2 className="text-lg font-bold text-accent">מה נלמד ({concepts.length})</h2>
+          {concepts.map((c) => (
+            <Box key={c.key} kind={c.box_type} title={c.title} md={c.body_md} />
+          ))}
+        </section>
+      )}
+
+      {s.transcript_md && (
+        <details className={`${card} mt-6 p-4`}>
+          <summary className="font-bold text-accent">התמליל המלא של החומר</summary>
+          <Md dir="auto" className="mt-3">
+            {s.transcript_md}
+          </Md>
+          {s.source_files?.length ? <p className="mt-3 text-[12.5px] text-muted" dir="ltr">{s.source_files.join(", ")}</p> : null}
+        </details>
+      )}
+    </main>
+  );
+}

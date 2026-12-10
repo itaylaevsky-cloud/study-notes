@@ -1,0 +1,115 @@
+// All reads and writes of the study schema. The AI writes most data; the app mostly reads.
+import "server-only";
+import { db, must } from "./db";
+import type { Concept, Course, Session, Sheet } from "../types";
+
+export type CourseCard = Course & {
+  sessions: number;
+  questions: number;
+  last: Pick<Session, "id" | "kind" | "number" | "title" | "session_date"> | null;
+};
+
+export async function listCourses(): Promise<CourseCard[]> {
+  const courses = must(await db().from("courses").select("id, slug, name_he, name_en, lecturer, ta").order("created_at")) as Course[];
+  const sessions = must(
+    await db().from("sessions").select("id, course_id, kind, number, title, session_date, created_at").order("created_at", { ascending: false }),
+  ) as Session[];
+  const questions = must(await db().from("questions").select("course_id")) as { course_id: string }[];
+  return courses.map((c) => {
+    const mine = sessions.filter((s) => s.course_id === c.id);
+    const last = mine[0];
+    return {
+      ...c,
+      sessions: mine.length,
+      questions: questions.filter((q) => q.course_id === c.id).length,
+      last: last ? { id: last.id, kind: last.kind, number: last.number, title: last.title, session_date: last.session_date } : null,
+    };
+  });
+}
+
+export async function getCourse(slug: string): Promise<Course | null> {
+  const rows = must(await db().from("courses").select("id, slug, name_he, name_en, lecturer, ta").eq("slug", slug).limit(1)) as Course[];
+  return rows[0] ?? null;
+}
+
+export async function listSessions(courseId: string): Promise<Session[]> {
+  return must(
+    await db()
+      .from("sessions")
+      .select("id, course_id, kind, number, title, session_date, summary, made_by, rules_version, created_at")
+      .eq("course_id", courseId)
+      .order("kind")
+      .order("number"),
+  ) as Session[];
+}
+
+export async function getSession(id: string): Promise<{ session: Session; course: Course; concepts: Concept[]; questions: number } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const rows = must(await db().from("sessions").select("*").eq("id", id).limit(1)) as Session[];
+  const session = rows[0];
+  if (!session) return null;
+  const course = (must(await db().from("courses").select("id, slug, name_he, name_en, lecturer, ta").eq("id", session.course_id).limit(1)) as Course[])[0];
+  const concepts = must(
+    await db().from("concepts").select("key, topic, title, body_md, box_type, source_session, tag").eq("source_session", id).order("created_at"),
+  ) as Concept[];
+  const q = await db().from("questions").select("id", { count: "exact", head: true }).eq("session_id", id);
+  return { session, course, concepts, questions: q.count ?? 0 };
+}
+
+export async function latestSheet(courseId: string): Promise<{ version: number; content: Sheet; created_at: string } | null> {
+  const rows = must(
+    await db().from("cheat_sheets").select("version, content, created_at").eq("course_id", courseId).order("version", { ascending: false }).limit(1),
+  ) as { version: number; content: Sheet; created_at: string }[];
+  return rows[0] ?? null;
+}
+
+export async function questionCounts(courseId: string): Promise<{ mcq: number; open: number }> {
+  const rows = must(await db().from("questions").select("kind").eq("course_id", courseId)) as { kind: string }[];
+  return { mcq: rows.filter((r) => r.kind === "mcq").length, open: rows.filter((r) => r.kind === "open").length };
+}
+
+export async function getRules(): Promise<{ version: number; content_md: string; updated_at: string } | null> {
+  const rows = must(await db().from("rules").select("version, content_md, updated_at").eq("id", 1).limit(1)) as {
+    version: number;
+    content_md: string;
+    updated_at: string;
+  }[];
+  return rows[0] ?? null;
+}
+
+/** Everything an AI needs to add the next session of a course (pasted into Gemini by Yarden). */
+export async function aiContext(slug: string): Promise<string | null> {
+  const course = await getCourse(slug);
+  if (!course) return null;
+  const [sessions, sheet, rules] = await Promise.all([listSessions(course.id), latestSheet(course.id), getRules()]);
+  const concepts = must(await db().from("concepts").select("key, topic, title").eq("course_id", course.id).order("created_at")) as {
+    key: string;
+    topic: string;
+    title: string;
+  }[];
+  const weak = must(
+    await db().from("concept_scores").select("concept_key, strength").eq("course_id", course.id).lt("strength", 0.5).order("strength"),
+  ) as { concept_key: string; strength: number }[];
+  const ctx = {
+    rules_version: rules?.version ?? 1,
+    course: { slug: course.slug, name_he: course.name_he, name_en: course.name_en, lecturer: course.lecturer, ta: course.ta },
+    sessions_already_pushed: sessions.map((s) => `${s.kind}-${s.number}: ${s.title}`),
+    existing_concept_keys: concepts.map((c) => `${c.key} (${c.topic}): ${c.title}`),
+    weak_concepts: weak.map((w) => w.concept_key),
+    current_cheat_sheet_version: sheet?.version ?? 0,
+    current_cheat_sheet: sheet?.content ?? null,
+  };
+  return [
+    `Context for the Study Notes app, course "${course.name_he}". Follow STUDY_RULES.md (rules version ${ctx.rules_version}).`,
+    "Return ONE session package as JSON and nothing else.",
+    "If the new session only adds sections and glossary terms, use cheat_sheet_append; if it changes existing boxes, send the full merged cheat_sheet.",
+    "",
+    JSON.stringify(ctx, null, 1),
+  ].join("\n");
+}
+
+export type PushResult = { course: string; session: string; concepts: number; questions: number; cheat_sheet_version: number };
+
+export async function pushPackage(pkg: unknown): Promise<PushResult> {
+  return must(await db().rpc("push_package", { pkg })) as PushResult;
+}
