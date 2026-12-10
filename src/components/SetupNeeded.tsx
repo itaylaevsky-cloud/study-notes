@@ -10,6 +10,13 @@ export function SetupNeeded({ error }: { error: unknown }) {
       </Notice>
     );
   }
+  if (/invalid api key|no api key|jwt/i.test(error instanceof Error ? error.message : String(error))) {
+    return (
+      <Notice tone="error" title="Supabase לא מקבל את המפתח">
+        ב-Supabase, בפרויקט recipe-book: Project Settings, ואז API Keys. להעתיק את ה-Secret key (מתחיל ב-sb_secret_). ב-Vercel, בפרויקט study-notes: Settings, ואז Environment Variables, להדביק אותו ב-SUPABASE_SECRET_KEY בלי רווחים, ולבדוק ש-SUPABASE_URL הוא https://yxtesbwgahogecdfxrrs.supabase.co. בסוף: Deployments, ואז Redeploy.
+      </Notice>
+    );
+  }
   if (isSchemaNotExposed(error)) {
     return (
       <Notice tone="error" title="צריך לפתוח את הסכמה study ב-Supabase">
