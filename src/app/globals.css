@@ -19,8 +19,11 @@
   --good: #2e8b57;
 }
 
+:root { --on-accent: #ffffff; color-scheme: light; }
+
+/* Dark: by the phone's setting, unless the app is set to light; or always, when set to dark. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --background: #11161d;
     --foreground: #e6eaf0;
     --accent: #8fb0dc;
@@ -37,7 +40,29 @@
     --c-proof: #7d8d9e;
     --c-widget: #2a9479;
     --good: #3fa56c;
+    --on-accent: #11161d;
+    color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+    --background: #11161d;
+    --foreground: #e6eaf0;
+    --accent: #8fb0dc;
+    --accent-soft: #1f2a38;
+    --card: #19202a;
+    --muted: #9aa8b6;
+    --line: #2a3442;
+    /* Itay's box colours, a little brighter so they read on a dark page. */
+    --c-concept: #e8843a;
+    --c-intuition: #3fa56c;
+    --c-important: #d9544a;
+    --c-formula: #4a83d9;
+    --c-example: #9a5cb8;
+    --c-proof: #7d8d9e;
+    --c-widget: #2a9479;
+    --good: #3fa56c;
+    --on-accent: #11161d;
+    color-scheme: dark;
 }
 
 @theme inline {
@@ -89,8 +114,8 @@ body {
 /* ---------- Markdown ---------- */
 .md {
   font-size: 16px;
-  line-height: 1.65;
-  overflow-wrap: anywhere;
+  line-height: 1.7;
+  overflow-wrap: break-word;
 }
 .md > * + * { margin-top: 0.6em; }
 .md h1 { font-size: 1.35em; font-weight: 700; color: var(--accent); margin-top: 1.2em; }
@@ -125,12 +150,61 @@ body {
   line-height: 1.5;
 }
 .md pre code { background: none; padding: 0; font-size: inherit; }
-.md .table-wrap { overflow-x: auto; }
-.md table { border-collapse: collapse; font-size: 14.5px; min-width: 100%; }
-.md th, .md td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: start; vertical-align: top; }
-.md th { font-weight: 700; border-bottom: 2px solid color-mix(in srgb, var(--foreground) 25%, transparent); }
-.md .katex-display { overflow-x: auto; overflow-y: hidden; direction: ltr; }
-.md .katex { direction: ltr; unicode-bidi: isolate; }
+/* Tables scroll sideways instead of splitting Hebrew words ("מצ ב"); formulas in cells stay whole. */
+.md .table-wrap {
+  overflow-x: auto;
+  margin-inline: -2px;
+  /* Shadows at the edges show that the table scrolls sideways (they move with the content). */
+  background:
+    linear-gradient(to left, var(--card) 40%, transparent) right / 24px 100% no-repeat local,
+    linear-gradient(to right, var(--card) 40%, transparent) left / 24px 100% no-repeat local,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.18), transparent) right / 10px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.18), transparent) left / 10px 100% no-repeat scroll;
+}
+.md table { border-collapse: collapse; font-size: 14.5px; width: max-content; min-width: 100%; }
+.md th, .md td {
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px;
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+.md th { font-weight: 700; white-space: nowrap; border-bottom: 2px solid color-mix(in srgb, var(--foreground) 25%, transparent); }
+
+/* Math. Every formula reads left to right and never breaks across lines: a long one scrolls.
+   A formula on its own line is a tinted block; a formula inside a sentence gets a light chip,
+   so it is always clear where it starts and ends in right-to-left text. */
+.katex { direction: ltr; unicode-bidi: isolate; }
+.md .katex-display {
+  margin: 0.55em 0;
+  padding: 0.5em 0.8em;
+  overflow-x: auto;
+  overflow-y: hidden;
+  direction: ltr;
+  text-align: center;
+  background: color-mix(in srgb, var(--c-formula) 7%, var(--card));
+  border-left: 3px solid color-mix(in srgb, var(--c-formula) 55%, transparent);
+  border-radius: 6px;
+}
+.md .katex-display > .katex { white-space: nowrap; }
+@media (max-width: 480px) { .md .katex-display > .katex { font-size: 1.08em; } }
+.md :not(.katex-display) > .katex,
+.md-inline .katex {
+  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  vertical-align: middle;
+  padding: 0.12em 0.3em;
+  margin-inline: 0.1em;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--c-formula) 9%, transparent);
+}
+.md td .katex, .md th .katex { max-width: none; overflow: visible; }
+.sbox-title .md-inline .katex,
+.text-white .md-inline .katex { background: rgb(255 255 255 / 0.18); color: inherit; }
 
 details > summary { list-style: none; cursor: pointer; }
 details > summary::-webkit-details-marker { display: none; }
@@ -140,7 +214,8 @@ details > summary::-webkit-details-marker { display: none; }
 @keyframes pulse-bg { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 @keyframes ring-in { from { stroke-dashoffset: var(--ring-c); } }
 @keyframes pop { 0% { transform: scale(0.96); } 60% { transform: scale(1.02); } 100% { transform: none; } }
-main { animation: rise 0.22s ease-out; }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px) scale(0.995); } to { opacity: 1; transform: none; } }
+main { animation: page-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .rise { animation: rise 0.25s ease-out both; }
 .pop { animation: pop 0.25s ease-out; }
 .ring-arc { animation: ring-in 0.7s ease-out; transition: stroke-dashoffset 0.5s; }
@@ -149,4 +224,16 @@ main { animation: rise 0.22s ease-out; }
 .lift:active { transform: scale(0.985); }
 @media (prefers-reduced-motion: reduce) {
   main, .rise, .pop, .ring-arc, .skeleton { animation: none; }
+}
+/* Animations switched off in the app's display settings. */
+[data-motion="off"] *, [data-motion="off"] *::before, [data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* Sheet boxes fade in as they scroll into view (browsers that support scroll-driven animation). */
+@supports (animation-timeline: view()) {
+  .sbox, .sheet-fig { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
 }

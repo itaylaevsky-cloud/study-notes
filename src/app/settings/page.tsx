@@ -2,6 +2,7 @@ import { TopBar, btn, card, formatDate } from "@/components/ui";
 import { CopyButton } from "@/components/CopyButton";
 import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
+import { DisplaySettings } from "@/components/DisplaySettings";
 import { getRules } from "@/lib/server/study";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,11 @@ export default async function SettingsPage() {
     <main>
       <TopBar back="/" title="הגדרות" />
       <section className={`${card} p-4`}>
+        <div className="mb-3 text-lg font-bold text-accent">תצוגה</div>
+        <DisplaySettings />
+      </section>
+
+      <section className={`${card} mt-4 p-4`}>
         <div className="text-lg font-bold text-accent">כללי הסיכום (STUDY_RULES.md)</div>
         <p className="mt-1 text-[14px] text-muted">
           {rules ? `גרסה ${rules.version} · עודכנו ${formatDate(rules.updated_at)}` : "אין כללים במסד הנתונים"}

@@ -36,6 +36,10 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Mastery ring = average strength of tested concepts only (`quiz.ts` `mastery`). Test options are shuffled with `seeded()` from the question ids so server and phone render the same order.
 - Figures: sheet block `type: "figure"` (`figure_id`, `caption`). Images live in `study.figures` (bytea, png/jpeg/svg, max 800KB), inserted by Claude with SQL before the push; served by `/api/fig/[id]` (SVG with a script-blocking CSP). Rules section 4c.
 - PDF: the PDF page (`/c/[slug]/pdf`) POSTs `/api/pdf/[slug]`, which dispatches `.github/workflows/compile-pdf.yml` (GITHUB_TOKEN in Vercel). The Action runs `scripts/build-pdf.ts`: sheet2tex + figures, LuaLaTeX twice, pdftoppm pages, upload to Storage `pdfs/<course_id>/v<version>/`, state in `study.pdfs`. The repo is public, so the script never prints content. The app shows page images and a PDF download via 2-minute signed links.
+- Figure upload: `POST /api/fig/upload?course=<slug>&source=...` with `Authorization: Bearer <token>` and the raw image as body; the token's SHA-256 is `study.settings` key `figure_upload_token`. Faster than SQL inserts, needs the app domain allowed in Claude's network settings.
+- PDF versions: the Action builds colour (`doc.pdf`, `page-N.jpg`) and grayscale print mode (`bw-doc.pdf`, `bw-page-N.jpg`, `pages_bw`); `?bw=1` on the file route.
+- Display settings (`src/lib/prefs.ts`, settings screen): theme system/light/dark as `data-theme` on `<html>`, animations on/off as `data-motion`, default PDF colour. Per device in localStorage; an inline script applies them before paint.
+- Math display (`src/lib/mathBlocks.ts`): a paragraph of only formulas renders as display math, split at top-level `\qquad`; inline math is a non-breaking chip; titles use `MdInline`.
 - Password: `src/proxy.ts` + `src/lib/auth.ts`. Cookie holds a SHA-256 of APP_PASSWORD. Open paths: login, app files, `/api/cron/*`, `/api/backup/export`. No APP_PASSWORD = open app.
 - Math in markdown is `$$...$$` only (`remark-math` with `singleDollarTextMath: false`), because SystemVerilog code uses `$display` and the like.
 
@@ -64,6 +68,7 @@ npm run build
 4. Tests: multiple choice and show-answer questions, review tests, strength scores, daily reminder, weekly Drive backup (done).
 5. Interactive blocks and visual polish (done in the original).
 6. Itay's fork: password gate, figures, PDF via GitHub Actions (done).
+7. Display: math layout, display settings, grayscale PDF, figure upload endpoint (done).
 
 ## Environment variables
 

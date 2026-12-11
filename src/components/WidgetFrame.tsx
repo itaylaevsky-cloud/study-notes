@@ -3,13 +3,16 @@
 // An interactive block: its own page in a sandboxed iframe (see src/lib/widget.ts for the safety rules).
 // Grows to the height the block reports, so there is never a scroll bar inside the page.
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { MdInline } from "./Md";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { widgetDoc } from "@/lib/widget";
+import { effectiveTheme, subscribePrefs } from "@/lib/prefs";
 
 export function WidgetFrame({ title, html, hint, source }: { title: string; html: string; hint?: string; source?: { label: string; href?: string } }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(160);
-  const doc = useMemo(() => widgetDoc(html), [html]);
+  const theme = useSyncExternalStore(subscribePrefs, effectiveTheme, () => null);
+  const doc = useMemo(() => widgetDoc(html, theme ?? undefined), [html, theme]);
 
   useEffect(() => {
     function onMessage(e: MessageEvent) {
@@ -25,7 +28,7 @@ export function WidgetFrame({ title, html, hint, source }: { title: string; html
     <section className="sbox" data-kind="widget">
       <div className="sbox-title flex items-center gap-2">
         <span aria-hidden="true">▶</span>
-        <span>אינטראקטיבי: {title}</span>
+        <span>אינטראקטיבי: <MdInline>{title}</MdInline></span>
       </div>
       <div className="sbox-body">
         {hint && <p className="mb-2 text-[14px] text-muted">{hint}</p>}

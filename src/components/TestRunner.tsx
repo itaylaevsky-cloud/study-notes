@@ -4,6 +4,7 @@
 // explanation. Open question: think first, then "show answer", then mark yourself.
 // At the end the result is saved (strength per concept) and the mistakes are listed.
 import Link from "next/link";
+import { MdInline } from "./Md";
 import { useMemo, useState } from "react";
 import { Md } from "./Md";
 import { Ring, btn, card } from "./ui";
@@ -121,7 +122,7 @@ export function TestRunner({
                     {qq.explanation_md ? <Md className="text-[15px]">{qq.explanation_md}</Md> : null}
                     {c && (
                       <Link href={`/c/${slug}/sheet?q=${encodeURIComponent(c.title)}`} className="inline-block text-[14px] text-accent underline">
-                        בדף הסיכום: {c.title}
+                        בדף הסיכום: <MdInline>{c.title}</MdInline>
                       </Link>
                     )}
                   </div>

@@ -1,6 +1,6 @@
 // Builds the PDF of one course's latest cheat sheet. Runs in the GitHub Action (.github/workflows/compile-pdf.yml):
 // reads the sheet and its figures from Supabase, writes the .tex in Itay's style, compiles it twice
-// with LuaLaTeX, renders every page to a JPEG, and uploads doc.pdf + page images to the private
+// with LuaLaTeX (in colour and in grayscale print mode), renders every page to a JPEG, and uploads doc.pdf + page images to the private
 // Storage bucket "pdfs". Status and errors go to study.pdfs, which the app reads.
 //
 // The repo is public, so the Action log is public too: this script never prints sheet content or
@@ -9,7 +9,7 @@
 //   SUPABASE_URL=... SUPABASE_SECRET_KEY=... SLUG=feedback-systems npx tsx scripts/build-pdf.ts
 //   LOCAL_SHEET=sheet.json OUT_DIR=out npx tsx scripts/build-pdf.ts      (compile only, no database)
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -40,7 +40,7 @@ function latexErrors(log: string): string {
   return (out.length ? out : lines.slice(-30)).join("\n").slice(0, 4000);
 }
 
-export function compile(sheet: Sheet, courseName: string, figures: Map<string, Figure>, dir: string): Built {
+export function compile(sheet: Sheet, courseName: string, figures: Map<string, Figure>, dir: string, bw = false): Built {
   const files = new Map<string, string>();
   for (const [id, f] of figures) {
     if (f.mime === "image/svg+xml") {
@@ -53,7 +53,7 @@ export function compile(sheet: Sheet, courseName: string, figures: Map<string, F
       files.set(id, `fig-${id}.${ext}`);
     }
   }
-  writeFileSync(join(dir, "doc.tex"), sheet2tex(sheet, { courseName, figureFile: (id) => files.get(id) }));
+  writeFileSync(join(dir, "doc.tex"), sheet2tex(sheet, { courseName, bw, figureFile: (id) => files.get(id) }));
   for (let pass = 0; pass < 2; pass++) {
     try {
       run("lualatex", ["-interaction=nonstopmode", "-halt-on-error", "doc.tex"], dir);
@@ -65,7 +65,8 @@ export function compile(sheet: Sheet, courseName: string, figures: Map<string, F
       throw new Error("LaTeX failed:\n" + latexErrors(log));
     }
   }
-  run("pdftoppm", ["-r", "150", "-jpeg", "-jpegopt", "quality=82", "doc.pdf", "page"], dir);
+  for (const f of readdirSync(dir)) if (/^page-\d+\.jpg$/.test(f)) rmSync(join(dir, f));
+  run("pdftoppm", ["-r", "150", "-jpeg", "-jpegopt", "quality=82", ...(bw ? ["-gray"] : []), "doc.pdf", "page"], dir);
   const pageFiles = readdirSync(dir)
     .filter((f) => /^page-\d+\.jpg$/.test(f))
     .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
@@ -85,12 +86,15 @@ async function main() {
         if (m) figs.set(m[1], { mime: m[2] === "png" ? "image/png" : m[2] === "jpg" ? "image/jpeg" : "image/svg+xml", bytes: readFileSync(join(figDir, f)) });
       }
     }
-    const built = compile(sheet, "Local test", figs, dir);
     const out = process.env.OUT_DIR ?? "out";
     mkdirSync(out, { recursive: true });
-    writeFileSync(join(out, "doc.pdf"), built.pdf);
-    built.pages.forEach((p, i) => writeFileSync(join(out, `page-${i + 1}.jpg`), p));
-    console.log(`ok: ${built.pages.length} pages in ${out}`);
+    for (const bw of [false, true]) {
+      const built = compile(sheet, "Local test", figs, dir, bw);
+      const pre = bw ? "bw-" : "";
+      writeFileSync(join(out, `${pre}doc.pdf`), built.pdf);
+      built.pages.forEach((p, i) => writeFileSync(join(out, `${pre}page-${i + 1}.jpg`), p));
+      console.log(`ok${bw ? " (bw)" : ""}: ${built.pages.length} pages in ${out}`);
+    }
     return;
   }
 
@@ -131,6 +135,7 @@ async function main() {
 
     const courseName = course.name_en ? `${course.name_he} (${course.name_en})` : course.name_he;
     const built = compile(sheetRow.content as Sheet, courseName, figs, dir);
+    const builtBw = compile(sheetRow.content as Sheet, courseName, figs, dir, true);
 
     // Replace whatever was stored for this course before.
     const { data: old } = await sb.storage.from(BUCKET).list(course.id);
@@ -146,9 +151,18 @@ async function main() {
     };
     await up("doc.pdf", built.pdf, "application/pdf");
     for (let i = 0; i < built.pages.length; i++) await up(`page-${i + 1}.jpg`, built.pages[i], "image/jpeg");
+    await up("bw-doc.pdf", builtBw.pdf, "application/pdf");
+    for (let i = 0; i < builtBw.pages.length; i++) await up(`bw-page-${i + 1}.jpg`, builtBw.pages[i], "image/jpeg");
 
-    await setStatus({ sheet_version: sheetRow.version, status: "done", pages: built.pages.length, error: null, finished_at: new Date().toISOString() });
-    console.log(`ok: ${built.pages.length} pages, ${figs.size} figures`);
+    await setStatus({
+      sheet_version: sheetRow.version,
+      status: "done",
+      pages: built.pages.length,
+      pages_bw: builtBw.pages.length,
+      error: null,
+      finished_at: new Date().toISOString(),
+    });
+    console.log(`ok: ${built.pages.length} + ${builtBw.pages.length} pages, ${figs.size} figures`);
   } catch (e) {
     await setStatus({ status: "failed", error: (e as Error).message.slice(0, 4000), finished_at: new Date().toISOString() });
     console.log("failed (details are in the app)");

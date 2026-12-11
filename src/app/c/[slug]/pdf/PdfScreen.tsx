@@ -2,7 +2,8 @@
 
 // The cheat sheet as a PDF, built by the GitHub Action. Pages are shown as images (they work in every
 // phone browser, with pinch zoom); the PDF file itself is one tap away. While a build runs, poll.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { readPrefs, subscribePrefs } from "@/lib/prefs";
 import { btn, card } from "@/components/ui";
 import type { PdfStatus } from "@/lib/server/study";
 
@@ -15,11 +16,17 @@ export function PdfScreen({ slug, latestVersion, initial }: { slug: string; late
   const [error, setError] = useState<string | null>(null);
   const [showError, setShowError] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const defaultBw = useSyncExternalStore(subscribePrefs, () => readPrefs().pdf === "bw", () => false);
+  const [choice, setChoice] = useState<boolean | null>(null);
 
   const running = !!st && (st.status === "queued" || st.status === "running") && now - new Date(st.requested_at).getTime() < STUCK_MS;
   const stuck = !!st && (st.status === "queued" || st.status === "running") && !running;
   const done = st?.status === "done" && !!st.pages;
   const outdated = done && st!.sheet_version < latest;
+  const hasBw = done && !!st!.pages_bw;
+  const bw = hasBw && (choice ?? defaultBw);
+  const pageCount = done ? (bw ? st!.pages_bw! : st!.pages!) : 0;
+  const q = bw ? "&bw=1" : "";
 
   const refresh = useCallback(async () => {
     const res = await fetch(`/api/pdf/${slug}`, { cache: "no-store" });
@@ -109,15 +116,36 @@ export function PdfScreen({ slug, latestVersion, initial }: { slug: string; late
 
       {done && (
         <>
-          <a href={`/api/pdf/${slug}/file?download=1`} className={`${btn.ghost} w-full`}>
-            הורד את קובץ ה-PDF
+          {hasBw ? (
+            <div className="flex rounded-xl bg-accent-soft p-1" role="radiogroup" aria-label="גרסה">
+              {[
+                { v: false, label: "צבעוני" },
+                { v: true, label: "שחור-לבן להדפסה" },
+              ].map((o) => (
+                <button
+                  key={String(o.v)}
+                  type="button"
+                  role="radio"
+                  aria-checked={bw === o.v}
+                  onClick={() => setChoice(o.v)}
+                  className={`flex-1 rounded-lg py-2 text-[15px] font-semibold transition ${bw === o.v ? "bg-card text-accent shadow-sm" : "text-muted"}`}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13.5px] text-muted">גרסת השחור-לבן תיווצר בקומפילציה הבאה.</p>
+          )}
+          <a href={`/api/pdf/${slug}/file?download=1${q}`} className={`${btn.ghost} w-full`}>
+            {bw ? "הורד PDF בשחור-לבן" : "הורד את קובץ ה-PDF"}
           </a>
           <div className="space-y-3">
-            {Array.from({ length: st!.pages! }, (_, i) => (
+            {Array.from({ length: pageCount }, (_, i) => (
               // eslint-disable-next-line @next/next/no-img-element -- page images from our own signed route
               <img
-                key={`${st!.sheet_version}-${i}`}
-                src={`/api/pdf/${slug}/file?page=${i + 1}&v=${st!.sheet_version}`}
+                key={`${st!.sheet_version}-${bw}-${i}`}
+                src={`/api/pdf/${slug}/file?page=${i + 1}&v=${st!.sheet_version}${q}`}
                 alt={`עמוד ${i + 1}`}
                 loading={i < 2 ? "eager" : "lazy"}
                 className="w-full rounded-lg bg-white shadow ring-1 ring-line"

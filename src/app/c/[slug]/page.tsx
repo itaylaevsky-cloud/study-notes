@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MdInline } from "@/components/Md";
 import { notFound } from "next/navigation";
 import { Chip, Ring, TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
@@ -106,7 +107,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
                     <span className="block h-full" style={{ width: `${Math.round(w.strength * 100)}%`, background: "var(--c-important)" }} />
                   </span>
                   <Link href={`/c/${course.slug}/sheet?q=${encodeURIComponent(w.title)}`} className="truncate underline">
-                    {w.title}
+                    <MdInline>{w.title}</MdInline>
                   </Link>
                 </li>
               ))}

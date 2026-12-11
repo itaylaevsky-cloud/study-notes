@@ -267,6 +267,7 @@ export type PdfStatus = {
   sheet_version: number;
   status: "queued" | "running" | "done" | "failed";
   pages: number | null;
+  pages_bw: number | null;
   error: string | null;
   requested_at: string;
   finished_at: string | null;
@@ -274,7 +275,7 @@ export type PdfStatus = {
 
 export async function getPdfStatus(courseId: string): Promise<PdfStatus | null> {
   return must(
-    await db().from("pdfs").select("sheet_version, status, pages, error, requested_at, finished_at").eq("course_id", courseId).maybeSingle(),
+    await db().from("pdfs").select("sheet_version, status, pages, pages_bw, error, requested_at, finished_at").eq("course_id", courseId).maybeSingle(),
   ) as PdfStatus | null;
 }
 

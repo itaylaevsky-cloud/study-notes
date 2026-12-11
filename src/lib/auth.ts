@@ -23,7 +23,7 @@ export function sameToken(a: string | undefined, b: string): boolean {
 }
 
 /** Paths that stay open: the login itself, files the browser fetches for the installed app, and the
- *  two server-to-server routes that carry their own secret (cron, backup). */
+ *  server-to-server routes that carry their own secret (cron, backup, figure upload). */
 export function isPublicPath(path: string): boolean {
   return (
     path === "/login" ||
@@ -35,6 +35,7 @@ export function isPublicPath(path: string): boolean {
     path.startsWith("/icons/") ||
     path.startsWith("/_next/") ||
     path.startsWith("/api/cron/") ||
-    path === "/api/backup/export"
+    path === "/api/backup/export" ||
+    path === "/api/fig/upload"
   );
 }

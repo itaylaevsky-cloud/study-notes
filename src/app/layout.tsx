@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Sans_Hebrew } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+import { PREFS_SCRIPT } from "@/lib/prefs";
 
 // Itay's summaries use Noto Sans Hebrew for text; self-hosted by Next.js at build time.
 const hebrew = Noto_Sans_Hebrew({ variable: "--font-noto-hebrew", subsets: ["hebrew", "latin"] });
@@ -20,7 +21,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="he" dir="rtl" className={`${hebrew.variable} ${latin.variable} h-full antialiased`}>
+    <html lang="he" dir="rtl" className={`${hebrew.variable} ${latin.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Applies the saved theme and motion setting before the first paint (no flash). */}
+        <script dangerouslySetInnerHTML={{ __html: PREFS_SCRIPT }} />
+      </head>
       <body className="min-h-full">
         <div className="mx-auto max-w-2xl px-4 pb-16">{children}</div>
       </body>

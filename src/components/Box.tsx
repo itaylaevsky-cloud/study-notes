@@ -1,7 +1,7 @@
 // One content box, in the style of Itay Laevsky's latex-study-summary: a coloured title bar with the
 // box type and number ("מושג 2.1: ..."), a lightly tinted body.
 import Link from "next/link";
-import { Md } from "./Md";
+import { Md, MdInline } from "./Md";
 import { BOX_META, type BoxType } from "@/lib/types";
 
 export function Box({
@@ -22,7 +22,7 @@ export function Box({
     <section className="sbox" data-kind={kind}>
       <div className="sbox-title">
         {meta.label}
-        {number ? ` ${number}` : ""}: {title}
+        {number ? ` ${number}` : ""}: <MdInline>{title}</MdInline>
       </div>
       <div className="sbox-body">
         <Md>{md}</Md>
