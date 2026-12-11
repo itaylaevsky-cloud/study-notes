@@ -42,7 +42,7 @@ export async function notifyAll(msg: { title: string; body: string; url: string;
     const subs = must(await db().from("push_subscriptions").select("endpoint, p256dh, auth")) as { endpoint: string; p256dh: string; auth: string }[];
     if (!subs.length) return 0;
     const keys = await vapid();
-    webpush.setVapidDetails("https://github.com/yardenraz1-debug/study-notes", keys.publicKey, keys.privateKey);
+    webpush.setVapidDetails("https://github.com/itaylaevsky-cloud/study-notes", keys.publicKey, keys.privateKey);
     let sent = 0;
     await Promise.all(
       subs.map(async (s) => {

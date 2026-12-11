@@ -104,7 +104,7 @@ export async function getRules(): Promise<{ version: number; content_md: string;
   return rows[0] ?? null;
 }
 
-/** Everything an AI needs to add the next session of a course (pasted into Gemini by Yarden). */
+/** Everything an AI needs to add the next session of a course (pasted into Gemini by the user). */
 export async function aiContext(slug: string): Promise<string | null> {
   const course = await getCourse(slug);
   if (!course) return null;

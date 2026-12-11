@@ -41,7 +41,7 @@ test("long boxes may split across pages", () => {
   assert.equal(isLong("x".repeat(1500)), true);
 });
 
-test("a sheet becomes a full document with Yarden's footer and the chosen switches", () => {
+test("a sheet becomes a full document with the owner's footer and the chosen switches", () => {
   const sheet: Sheet = {
     title: "דף סיכום: תכן",
     glossary: [{ he: "מבחן (Testbench)", en: "Testbench", def: "קוד שבודק" }],
@@ -60,8 +60,8 @@ test("a sheet becomes a full document with Yarden's footer and the chosen switch
   const tex = sheet2tex(sheet, { courseName: "תכן", bw: true });
   assert.match(tex, /\\printbwtrue/);
   assert.match(tex, /\\hebrewtrue/);
-  assert.match(tex, /\\SummaryAuthorHe\}\{ירדן רז\}/);
-  assert.doesNotMatch(tex, /איתי לאבסקי/);
+  assert.match(tex, /\\SummaryAuthorHe\}\{איתי לאבסקי\}/);
+  assert.doesNotMatch(tex, /ירדן/);
   assert.match(tex, /\\term\{מבחן \(Testbench\)\}\{Testbench\}\{קוד שבודק\}/);
   assert.match(tex, /\\section\{תור האירועים\}/);
   assert.match(tex, /\\begin\{explainbox\}\{למה יש סדר\}/);

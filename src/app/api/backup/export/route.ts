@@ -1,4 +1,4 @@
-// Weekly backup source for the Apps Script in backup/ (it saves this JSON into Yarden's Google Drive).
+// Weekly backup source for the Apps Script in backup/ (it saves this JSON into the owner's Google Drive).
 // Needs BACKUP_TOKEN in Vercel; the script sends it as a Bearer token.
 import { db, must } from "@/lib/server/db";
 

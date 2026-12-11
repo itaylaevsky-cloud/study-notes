@@ -34,7 +34,7 @@ export default async function Home() {
 
       {!error && (
         <div className="mt-1 mb-4">
-          <div className="text-2xl font-bold">{greeting()}, ירדן</div>
+          <div className="text-2xl font-bold">{greeting()}, איתי</div>
           <div className="text-[14px] text-muted">{today}</div>
         </div>
       )}
