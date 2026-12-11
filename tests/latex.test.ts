@@ -70,3 +70,17 @@ test("a sheet becomes a full document with the owner's footer and the chosen swi
   assert.ok(body.indexOf("\\tableofcontents") < body.indexOf("\\legend") && body.indexOf("\\legend") < body.indexOf("\\begin{termlist}"));
   assert.ok(tex.trimEnd().endsWith("\\end{document}"));
 });
+
+test("a figure becomes sumfigure + includegraphics when its file exists, a note otherwise", () => {
+  const sheet: Sheet = {
+    title: "t",
+    sections: [{ topic: "x", title_he: "ס", blocks: [
+      { type: "figure", figure_id: "a", caption: "מעגל" },
+      { type: "figure", figure_id: "b", caption: "חסר" },
+    ] }],
+  };
+  const tex = sheet2tex(sheet, { courseName: "c", figureFile: (id) => (id === "a" ? "fig-a.png" : undefined) });
+  assert.match(tex, /\\begin\{sumfigure\}\{מעגל\}\n  \\includegraphics\[[^\]]*\]\{fig-a\.png\}\n\\end\{sumfigure\}/);
+  assert.doesNotMatch(tex, /fig-b/);
+  assert.match(tex, /חסר/);
+});

@@ -15,12 +15,14 @@ export type PkgSummary = {
   sheet: "full" | "append";
   sections: number;
   widgets: number;
+  figures: number;
   rulesVersion: number;
 };
 
 export type PkgCheck = { ok: true; pkg: Record<string, unknown>; summary: PkgSummary; warnings: string[] } | { ok: false; errors: string[] };
 
 const DASHES = /[–—]/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Pull the JSON object out of what was pasted (Gemini sometimes wraps it in ```json fences or adds text around it). */
 export function extractJson(text: string): unknown {
@@ -86,6 +88,18 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
   // Interactive blocks: checked here so a bad one never reaches the sheet.
   const sheetPart = (isObj(pkg.cheat_sheet) ? pkg.cheat_sheet : isObj(pkg.cheat_sheet_append) ? pkg.cheat_sheet_append : {}) as Record<string, unknown>;
   let widgets = 0;
+  let figures = 0;
+  const allBlocks = [
+    ...(Array.isArray(sheetPart.refresher) ? sheetPart.refresher : []),
+    ...(Array.isArray(sheetPart.sections) ? sheetPart.sections : []).flatMap((sec) => (isObj(sec) && Array.isArray(sec.blocks) ? sec.blocks : [])),
+  ];
+  for (const b of allBlocks) {
+    if (isObj(b) && b.type === "figure") {
+      figures++;
+      if (!UUID.test(String(b.figure_id ?? ""))) errors.push(`איור "${String(b.caption ?? "")}": figure_id חייב להיות מזהה (uuid) של שורה ב-study.figures`);
+      if (!str(b.caption)) errors.push(`איור ${figures}: חסר כיתוב (caption)`);
+    }
+  }
   for (const sec of Array.isArray(sheetPart.sections) ? sheetPart.sections : []) {
     for (const b of isObj(sec) && Array.isArray(sec.blocks) ? sec.blocks : []) {
       if (!isObj(b) || b.type !== "widget") continue;
@@ -138,6 +152,7 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
       sheet: sheet!,
       sections,
       widgets,
+      figures,
       rulesVersion: Number(pkg.rules_version),
     },
   };

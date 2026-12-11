@@ -28,6 +28,16 @@ export type SheetBlock =
       session?: string;
       tag?: Tag;
       hand_edited?: boolean;
+    }
+  | {
+      /** A drawing: an image stored in study.figures (cropped from the source, or redrawn as SVG). */
+      type: "figure";
+      figure_id: string;
+      caption: string;
+      concept_key?: string;
+      session?: string;
+      tag?: Tag;
+      hand_edited?: boolean;
     };
 
 export type SheetSection = { topic: string; title_he: string; blocks: SheetBlock[] };

@@ -58,8 +58,8 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
               <Link href={`/c/${course.slug}/versions`} className={`${btn.ghost} flex-1 !py-2.5`}>
                 גרסאות ({latest?.version})
               </Link>
-              <Link href={`/c/${course.slug}/export${old ? `?v=${old.version}` : ""}`} className={`${btn.ghost} flex-1 !py-2.5`}>
-                PDF / LaTeX
+              <Link href={`/c/${course.slug}/pdf`} className={`${btn.ghost} flex-1 !py-2.5`}>
+                PDF
               </Link>
             </div>
           }

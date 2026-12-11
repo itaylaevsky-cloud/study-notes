@@ -1,0 +1,49 @@
+# Builds the PDF of one course's cheat sheet. Started by the app (POST /api/pdf/<slug>) through the
+# GitHub API, never by a push. Needs two repository secrets: SUPABASE_URL and SUPABASE_SECRET_KEY.
+# The repo is public, so this log is public: the script prints only counts, never sheet content.
+name: compile-pdf
+
+on:
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: Course slug
+        required: true
+        type: string
+
+concurrency:
+  group: pdf-${{ inputs.slug }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install LaTeX (LuaLaTeX, Hebrew, TikZ, tcolorbox, Noto fonts)
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: texlive-luatex texlive-latex-recommended texlive-latex-extra texlive-pictures texlive-lang-other texlive-fonts-recommended lmodern fonts-noto-core librsvg2-bin poppler-utils
+          version: 1
+
+      - name: Refresh the LuaTeX font list
+        run: luaotfload-tool --update --force > /dev/null 2>&1 || true
+
+      - run: npm ci --ignore-scripts --no-audit --no-fund > /dev/null
+
+      - name: Build and upload the PDF
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          SLUG: ${{ inputs.slug }}
+        run: npx tsx scripts/build-pdf.ts

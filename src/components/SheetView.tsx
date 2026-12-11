@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState, type ReactNode } from "react";
 import { Box, Legend } from "./Box";
 import { WidgetFrame } from "./WidgetFrame";
+import { FigureView } from "./FigureView";
 import { Md } from "./Md";
 import { btn, field } from "./ui";
 import { BOX_META, type Sheet, type SheetBlock, type Tag } from "@/lib/types";
@@ -23,15 +24,16 @@ function sessionLabel(s?: string): string | undefined {
 function matches(b: SheetBlock, q: string, filter: Filter): boolean {
   if (b.type === "box" && filter !== "all" && b.tag && b.tag !== filter) return false;
   if (!q) return true;
-  if (b.type === "widget" && filter !== "all" && b.tag && b.tag !== filter) return false;
-  const text = b.type === "box" ? `${b.title}\n${b.md}` : b.type === "widget" ? `${b.title}\n${b.hint ?? ""}` : b.md;
+  if ((b.type === "widget" || b.type === "figure") && filter !== "all" && b.tag && b.tag !== filter) return false;
+  const text =
+    b.type === "box" ? `${b.title}\n${b.md}` : b.type === "widget" ? `${b.title}\n${b.hint ?? ""}` : b.type === "figure" ? b.caption : b.md;
   return text.toLowerCase().includes(q);
 }
 
 /** Inline editor for one block: the title (boxes only) and its markdown text. */
 function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (title: string | undefined, md: string) => Promise<void>; onCancel: () => void }) {
-  const [title, setTitle] = useState(block.type === "prose" ? "" : block.title);
-  const [md, setMd] = useState(block.type === "widget" ? block.html : block.md);
+  const [title, setTitle] = useState(block.type === "box" || block.type === "widget" ? block.title : "");
+  const [md, setMd] = useState(block.type === "widget" ? block.html : block.type === "figure" ? block.caption : block.md);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const color = block.type === "box" ? BOX_META[block.box_type]?.color : block.type === "widget" ? "var(--c-widget)" : "var(--muted)";
@@ -47,10 +49,15 @@ function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (
           ▶ אינטראקטיבי (HTML)
         </div>
       )}
-      {block.type !== "prose" && <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="כותרת" />}
+      {block.type === "figure" && <div className="text-[13px] font-semibold text-muted">כיתוב האיור</div>}
+      {(block.type === "box" || block.type === "widget") && <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="כותרת" />}
       <textarea className={`${field} min-h-56 font-mono text-[13.5px] leading-relaxed`} dir={block.type === "widget" ? "ltr" : "auto"} value={md} onChange={(e) => setMd(e.target.value)} />
       <p className="text-[12.5px] text-muted">
-        {block.type === "widget" ? "HTML עם JavaScript, בלי קבצים מבחוץ. נשמר כגרסה חדשה, אפשר לשחזר." : "Markdown: **מודגש**, `קוד`, ```בלוק קוד```, טבלאות עם |, ומתמטיקה בין $$...$$."}
+        {block.type === "widget"
+          ? "HTML עם JavaScript, בלי קבצים מבחוץ. נשמר כגרסה חדשה, אפשר לשחזר."
+          : block.type === "figure"
+            ? "רק הכיתוב נערך כאן. את התמונה עצמה מחליפים דרך Claude."
+            : "Markdown: **מודגש**, `קוד`, ```בלוק קוד```, טבלאות עם |, ומתמטיקה בין $$...$$."}
       </p>
       {error && <p className="text-[14px]" style={{ color: "var(--c-important)" }}>{error}</p>}
       <div className="flex gap-2">
@@ -62,7 +69,7 @@ function BlockEditor({ block, onSave, onCancel }: { block: SheetBlock; onSave: (
             setBusy(true);
             setError(null);
             try {
-              await onSave(block.type === "prose" ? undefined : title, md);
+              await onSave(block.type === "box" || block.type === "widget" ? title : undefined, md);
             } catch (e) {
               setError((e as Error).message);
               setBusy(false);
@@ -102,20 +109,27 @@ export function SheetView({
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const q = query.trim().toLowerCase();
+  const figureNumbers = useMemo(() => {
+    const m = new Map<SheetBlock, number>();
+    for (const b of [...(sheet.refresher ?? []), ...sheet.sections.flatMap((s) => s.blocks)]) if (b.type === "figure") m.set(b, m.size + 1);
+    return m;
+  }, [sheet]);
 
   const sections = useMemo(
     () =>
       sheet.sections.map((s, i) => {
         // Number concept / formula / example boxes within each section, each type separately (2.1, 2.2...).
+        // Figures are numbered through the whole sheet, like sumfigure in the PDF.
         const counters: Record<string, number> = {};
         const blocks = s.blocks.map((b, idx) => {
+          if (b.type === "figure") return { b, idx, num: String(figureNumbers.get(b) ?? "") };
           if (b.type !== "box" || !BOX_META[b.box_type]?.numbered) return { b, idx, num: undefined };
           counters[b.box_type] = (counters[b.box_type] ?? 0) + 1;
           return { b, idx, num: `${i + 1}.${counters[b.box_type]}` };
         });
         return { ...s, si: i, n: i + 1, blocks: blocks.filter(({ b }) => matches(b, q, filter)) };
       }),
-    [sheet, q, filter],
+    [sheet, q, filter, figureNumbers],
   );
   const shown = sections.filter((s) => s.blocks.some(({ b }) => b.type !== "prose") || (!q && filter === "all"));
   const filtering = !!q || filter !== "all";
@@ -140,6 +154,8 @@ export function SheetView({
     const content =
       b.type === "prose" ? (
         <Md>{b.md}</Md>
+      ) : b.type === "figure" ? (
+        <FigureView id={b.figure_id} caption={b.caption} number={num ?? String(figureNumbers.get(b) ?? "")} source={src(b.session, b.hand_edited)} />
       ) : b.type === "widget" ? (
         <WidgetFrame title={b.title} html={b.html} hint={b.hint} source={src(b.session, b.hand_edited)} />
       ) : (

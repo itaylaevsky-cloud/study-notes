@@ -1,12 +1,12 @@
-# STUDY_RULES.md - Study Notes app, rules version 2
+# STUDY_RULES.md - Study Notes app, rules version 3
 
-These rules are for any AI (Claude, Gemini) that turns Yarden's class notes into data for the Study Notes app. Follow them exactly. The app has no AI of its own: it only stores and shows what you produce.
+These rules are for any AI (Claude, Gemini) that turns the user's class notes into data for the Study Notes app. Follow them exactly. The app has no AI of its own: it only stores and shows what you produce.
 
 ## 1. What you receive
 
 - Notes from one session: slides (PDF), typed notes, or photos of handwritten pages.
 - The course and the session: lecture or recitation (תרגול), and its number.
-- Context: the course's current cheat sheet and weak concepts (Claude reads them from the database; Gemini gets them pasted in by Yarden).
+- Context: the course's current cheat sheet and weak concepts (Claude reads them from the database; Gemini gets them pasted in by the user).
 
 Read all the material fully before writing anything.
 
@@ -16,7 +16,7 @@ Output exactly one JSON object, with nothing before or after it when the target 
 
 ```json
 {
-  "rules_version": 2,
+  "rules_version": 3,
   "made_by": "claude | gemini",
   "course": { "slug": "tachan", "name_he": "תכן", "name_en": "Design (Verilog & SystemVerilog)", "lecturer": "", "ta": "" },
   "session": {
@@ -89,7 +89,7 @@ Rules:
 - Code goes in fenced blocks inside `md`; math in LaTeX, always between $$...$$ (also inline). A single $ is plain text, because SystemVerilog uses it ($display, $strobe).
 - Shortcut: when a session only adds new sections and glossary terms (nothing existing changes), send `"cheat_sheet_append": { "glossary": [...], "sections": [...] }` instead of `cheat_sheet`; they are appended to the current sheet. The first push of a course always sends the full `cheat_sheet`.
 
-## 4b. Interactive blocks (optional, rules version 2)
+## 4b. Interactive blocks (optional)
 
 Besides prose and boxes, a section may hold an interactive block that the app runs in a sandboxed frame:
 
@@ -110,6 +110,27 @@ How to write it:
 - Labels in Hebrew, code and keywords in English. Use the source's own example and numbers.
 - `hint` is one Hebrew line saying what to try.
 
+## 4c. Figures (drawings from the source)
+
+The source's drawings belong in the sheet: circuits, block diagrams, Bode / Nyquist / root-locus plots, timing diagrams, layouts, state machines. A summary that only describes such a drawing in words is missing its main content.
+
+A figure block:
+
+```json
+{ "type": "figure", "figure_id": "<uuid from study.figures>", "caption": "מעגל המשוב של תרגיל 2, מתוך השקפים (עמוד 14)",
+  "concept_key": "...", "session": "lecture-3", "tag": "lecture" }
+```
+
+How to make one (Claude only; Gemini skips figures):
+- **Crop** when the drawing is clear and complex (a full circuit, a printed plot): render the page (`pdftoppm -r 200 -png`), crop tightly around the drawing with a small white margin, and save it as PNG at most ~1400px wide. Photos of handwriting: crop, straighten, and raise contrast; JPEG is fine for those.
+- **Redraw as SVG** when the source drawing is blurry, handwritten, crowded or partly cut, and the drawing is simple enough to redraw faithfully (a block diagram, a simple circuit, a state machine). Use the box palette colours, black lines, labels in plain English or math letters, white background, a `viewBox`, no scripts, no external fonts or links.
+- Never invent a drawing that is not in the source, and never change its values. A plotted curve that the source only sketches goes through the real function (compute the points).
+- Store it first, then reference it. One SQL insert per figure, at most 800KB each:
+  `insert into study.figures (course_slug, mime, data, source) values ('<slug>', 'image/png', decode('<base64>', 'base64'), '<file, page>') returning id;`
+  For SVG use `mime = 'image/svg+xml'` and `convert_to($svg$<svg ...>...</svg>$svg$, 'UTF8')` as data.
+- Place the block right after the text or box that talks about the drawing; the caption says what it shows and where it came from. Hebrew caption, math between $$...$$.
+- 1 to 6 figures per session is typical; add every drawing the student must be able to read or draw, skip decorative ones (logos, photos of the lecturer).
+
 ## 5. Questions
 
 Per session: 6 to 8 questions for the session test, plus 5 to 10 extra for the bank (`in_session_test: false`).
@@ -129,11 +150,12 @@ Per session: 6 to 8 questions for the session test, plus 5 to 10 extra for the b
 
 ## 6. Database rules (Claude only)
 
-- Write only to the `study` schema. Never read, write or alter anything in `public`, `auth` or `storage`: those belong to the Recipe Book app.
+- Write only to the `study` schema. Never read, write or alter anything in `public`, `auth` or `storage` (Supabase system schemas).
 - Push with `select study.push_package('<package json>'::jsonb);` It does the whole push in one transaction (course, session, concepts by key, a new cheat sheet version, questions) and rejects a package that breaks these rules.
-- Never delete sessions, concepts, attempts or scores. Never change `study.rules` unless Yarden asks.
+- Store figures in `study.figures` before the push (section 4c); never update or delete a stored figure, insert a new one instead.
+- Never delete sessions, concepts, attempts or scores. Never change `study.rules` unless the user asks.
 - Read `study.concept_scores` (strength below 0.5 = weak) before writing questions.
 
-## 7. Reply to Yarden
+## 7. Reply to the user
 
 After the push, reply in a few lines: what was added, how many questions, anything unreadable or contradictory in the source.

@@ -91,3 +91,19 @@ test("interactive blocks are counted, and unsafe or empty ones refused", () => {
   assert.equal(bad.ok, false);
   if (!bad.ok) assert.equal(bad.errors.length, 2);
 });
+
+test("figure blocks need a uuid and a caption, and are counted", () => {
+  const p = good();
+  p.cheat_sheet_append.sections[0].blocks = [
+    { type: "figure", figure_id: "0b6f6a4e-3c1d-4e0a-9a51-2f4b8d1c7e90", caption: "מעגל משוב" },
+  ] as never[];
+  const r = checkPackage(p, 1);
+  assert.equal(r.ok, true);
+  if (r.ok) assert.equal(r.summary.figures, 1);
+
+  const bad = good();
+  bad.cheat_sheet_append.sections[0].blocks = [{ type: "figure", figure_id: "fig-1", caption: "" }] as never[];
+  const r2 = checkPackage(bad, 1);
+  assert.equal(r2.ok, false);
+  if (!r2.ok) assert.equal(r2.errors.length, 2);
+});

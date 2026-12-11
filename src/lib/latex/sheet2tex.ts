@@ -13,10 +13,25 @@ const ENV: Record<BoxType, string> = {
   proof: "proofbox",
 };
 
-export type TexOptions = { courseName: string; bw?: boolean; english?: boolean };
+export type TexOptions = {
+  courseName: string;
+  bw?: boolean;
+  english?: boolean;
+  /** File name (next to the .tex) of each figure that was downloaded; figures without one get a note. */
+  figureFile?: (id: string) => string | undefined;
+};
 
-function blockTex(b: SheetBlock): string {
+function blockTex(b: SheetBlock, o: TexOptions): string {
   if (b.type === "prose") return md2tex(b.md);
+  if (b.type === "figure") {
+    const file = o.figureFile?.(b.figure_id);
+    if (!file) return md2tex(`*איור: ${b.caption}*`);
+    return [
+      `\\begin{sumfigure}{${inline2tex(b.caption)}}`,
+      `  \\includegraphics[width=0.85\\linewidth, height=0.42\\textheight, keepaspectratio]{${file}}`,
+      "\\end{sumfigure}",
+    ].join("\n");
+  }
   if (b.type === "widget") {
     const note = `${b.hint ? b.hint + " " : ""}רכיב אינטראקטיבי: פתחו את דף הסיכום באפליקציה כדי לנסות אותו.`;
     return [`\\begin{explainbox}{${inline2tex(b.title)}}`, `  ${inline2tex(note)}`, "\\end{explainbox}"].join("\n");
@@ -59,11 +74,11 @@ export function sheet2tex(sheet: Sheet, o: TexOptions): string {
   }
   if (sheet.refresher?.length) {
     out.push("% ---------- תזכורת: יסודות ----------", "\\section{תזכורת: יסודות}", "");
-    for (const b of sheet.refresher) out.push(blockTex(b), "");
+    for (const b of sheet.refresher) out.push(blockTex(b, o), "");
   }
   sheet.sections.forEach((s, i) => {
     out.push(`% ---------- ${i + 1}. ${s.title_he.replace(/\n/g, " ")} ----------`, `\\section{${inline2tex(s.title_he)}}`, "");
-    for (const b of s.blocks) out.push(blockTex(b), "");
+    for (const b of s.blocks) out.push(blockTex(b, o), "");
   });
   out.push("\\end{document}", "");
   return out.join("\n");

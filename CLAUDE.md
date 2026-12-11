@@ -6,17 +6,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 # Study Notes (סיכומים)
 
-Yarden's study app. He uploads the notes of each university lecture or recitation to Claude (or Gemini). The AI writes a transcript, a cheat sheet in the style of Itay Laevsky's latex-study-summary skill, and practice questions, and pushes them into the database. **The app has no AI of its own: it only holds, shows and runs what the AI pushed.**
+Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of each university lecture or recitation to Claude (or Gemini). The AI writes a transcript, a cheat sheet in the style of Itay Laevsky's latex-study-summary skill, and practice questions, and pushes them into the database. **The app has no AI of its own: it only holds, shows and runs what the AI pushed.**
 
-- Repo: yardenraz1-debug/study-notes
-- Design doc: "Study Notes App - Design" (https://claude.ai/artifact/UCaqrSRERoxRbegSmYuy5M)
+- Repo: itaylaevsky-cloud/study-notes (fork of yardenraz1-debug/study-notes). Live at https://study-notes-tau.vercel.app
 - The rules every AI follows: `STUDY_RULES.md`, stored in the database (table `study.rules`). The copy in this repo is for reading; the database copy is the one that counts.
 
 ## Rules
 
-- UI is Hebrew, right-to-left. Yarden uses an Android phone; the app is an installable web app (PWA).
+- UI is Hebrew, right-to-left. Personal use only, behind one password (APP_PASSWORD); the app is an installable web app (PWA).
 - Free plans only. Nothing paid beyond Google Drive and Claude. Ask before adding any service that could cost money.
-- Never ask Yarden to paste keys, passwords or secrets into the chat. Walk him through entering them in Vercel or Supabase himself.
+- Never ask Itay to paste keys, passwords or secrets into the chat. Walk him through entering them in Vercel or Supabase himself.
 - Work one phase at a time. At the end of each phase, stop and explain how to test it on his phone.
 - Run type check, lint, tests and build before every commit.
 - Write explanations in plain, simple language. Never use en or em dashes; use only the plain hyphen "-".
@@ -24,17 +23,20 @@ Yarden's study app. He uploads the notes of each university lecture or recitatio
 
 ## Data
 
-- Supabase free plan allows 2 projects and both are used, so this app lives in the **Recipe Book** project (`recipe-book`, id `yxtesbwgahogecdfxrrs`) as a separate schema `study`. **Never touch the `public`, `auth` or `storage` schemas**: they belong to Recipe Book.
+- Supabase project `study-notes`, id `zfyzdxhmjahqubqljqwb` (Frankfurt, Vercel region fra1). App data lives in schema `study`; the only other thing used is the private Storage bucket `pdfs`.
 - Tables: `rules`, `courses`, `sessions`, `concepts`, `cheat_sheets` (versioned JSON), `questions`, `attempts`, `concept_scores`. Schema in `supabase/migrations/`.
 - RLS is on with no policies; only the server (secret key, `service_role`) reads and writes. The `study` schema must be in Supabase's Data API "Exposed schemas" for supabase-js to reach it.
 - Every push goes through the database function `study.push_package(pkg jsonb)`: one transaction, rejects bad packages. The Import screen (`/api/import`) calls the same function after checking the package with `src/lib/pkg.ts`.
-- Cheat sheet versions: every change is a new row in `cheat_sheets` (never updated in place). Hand edits (`/api/sheet/[slug]/edit`, made_by `yarden`) mark the block `hand_edited: true`; the rules tell the AI to keep those blocks when merging. Undo (`/restore`) copies an old version as a new one (made_by `restore-N`). Saves refuse with 409 if a newer version appeared meanwhile.
-- LaTeX export (`src/lib/latex/`): `preamble.ts` is Itay's preamble verbatim (author macros say Yarden Raz; code font added in section 7). `md2tex.ts` turns the AI's markdown into LaTeX, `sheet2tex.ts` builds the document in his fixed order. Tested by compiling with LuaLaTeX (needs `texlive-luatex`). Known right-to-left rule: a plain-text word starting with `$` is wrapped in `\en{}`, or the `$` lands on the wrong side in Hebrew lines. The export screen opens the file in Overleaf (free, LuaLaTeX) or downloads it.
+- Cheat sheet versions: every change is a new row in `cheat_sheets` (never updated in place). Hand edits (`/api/sheet/[slug]/edit`, made_by `yarden`, kept from the original app) mark the block `hand_edited: true`; the rules tell the AI to keep those blocks when merging. Undo (`/restore`) copies an old version as a new one (made_by `restore-N`). Saves refuse with 409 if a newer version appeared meanwhile.
+- LaTeX export (`src/lib/latex/`): `preamble.ts` is Itay's preamble verbatim (author macros say Itay Laevsky; footer and code font added in section 7). `md2tex.ts` turns the AI's markdown into LaTeX, `sheet2tex.ts` builds the document in his fixed order. Tested by compiling with LuaLaTeX (needs `texlive-luatex`). Known right-to-left rule: a plain-text word starting with `$` is wrapped in `\en{}`, or the `$` lands on the wrong side in Hebrew lines. The .tex never reaches the browser: the PDF is built by the GitHub Action (see PDF below).
 - Tests (`/c/[slug]/test`, `?s=<session>` for one session): `src/lib/quiz.ts` picks review questions (10: ~70% from the 2 newest sessions, weak concepts up to 3x as likely) and shuffles options. A finished test goes to `study.record_attempt` (migration 003), which saves the attempt and moves each concept's strength 30% toward the result (start 0.5, weak below 0.5) in one transaction.
 - Reminder: Web Push like Recipe Book (VAPID keys made by the server, stored in `study.settings`; subscriptions in `study.push_subscriptions`; `public/sw.js` handles push only). Vercel Cron `/api/cron/daily` at 17:00 UTC sends it if no test was taken today (Israel time). Hobby cron may run any time within that hour.
-- Backup: `/api/backup/export` (Bearer `BACKUP_TOKEN`) returns all study tables as JSON; `backup/apps-script.gs` in Yarden's Drive saves it weekly. Setup in `backup/README.md`.
-- Interactive blocks: sheet block `type: "widget"` with raw HTML, run in `<iframe sandbox="allow-scripts">` with a strict CSP (`src/lib/widget.ts`, `WidgetFrame.tsx`). `checkPackage` refuses external URLs, iframes, forms and anything over 40 KB. Hand edits of a widget edit its HTML. Rules section 4b; rules are at version 2, so packages must say `"rules_version": 2`.
+- Backup: `/api/backup/export` (Bearer `BACKUP_TOKEN`) returns all study tables as JSON; `backup/apps-script.gs` in the owner's Drive saves it weekly. Setup in `backup/README.md`.
+- Interactive blocks: sheet block `type: "widget"` with raw HTML, run in `<iframe sandbox="allow-scripts">` with a strict CSP (`src/lib/widget.ts`, `WidgetFrame.tsx`). `checkPackage` refuses external URLs, iframes, forms and anything over 40 KB. Hand edits of a widget edit its HTML. Rules section 4b. Rules are at version 3, so packages must say `"rules_version": 3`.
 - Mastery ring = average strength of tested concepts only (`quiz.ts` `mastery`). Test options are shuffled with `seeded()` from the question ids so server and phone render the same order.
+- Figures: sheet block `type: "figure"` (`figure_id`, `caption`). Images live in `study.figures` (bytea, png/jpeg/svg, max 800KB), inserted by Claude with SQL before the push; served by `/api/fig/[id]` (SVG with a script-blocking CSP). Rules section 4c.
+- PDF: the PDF page (`/c/[slug]/pdf`) POSTs `/api/pdf/[slug]`, which dispatches `.github/workflows/compile-pdf.yml` (GITHUB_TOKEN in Vercel). The Action runs `scripts/build-pdf.ts`: sheet2tex + figures, LuaLaTeX twice, pdftoppm pages, upload to Storage `pdfs/<course_id>/v<version>/`, state in `study.pdfs`. The repo is public, so the script never prints content. The app shows page images and a PDF download via 2-minute signed links.
+- Password: `src/proxy.ts` + `src/lib/auth.ts`. Cookie holds a SHA-256 of APP_PASSWORD. Open paths: login, app files, `/api/cron/*`, `/api/backup/export`. No APP_PASSWORD = open app.
 - Math in markdown is `$$...$$` only (`remark-math` with `singleDollarTextMath: false`), because SystemVerilog code uses `$display` and the like.
 
 ## Stack
@@ -60,8 +62,9 @@ npm run build
 2. App core and Import: home, course, session, cheat sheet view, Import, copy rules / AI context (done).
 3. Cheat sheets: versions and undo, hand edits, LaTeX/PDF export (done).
 4. Tests: multiple choice and show-answer questions, review tests, strength scores, daily reminder, weekly Drive backup (done).
-5. Interactive blocks and visual polish: widgets in sheets, rings, loading skeletons, Vercel region icn1 next to the database (done).
+5. Interactive blocks and visual polish (done in the original).
+6. Itay's fork: password gate, figures, PDF via GitHub Actions (done).
 
 ## Environment variables
 
-`SUPABASE_URL` and `SUPABASE_SECRET_KEY` (the same values as the recipe-book Vercel project) are required. Optional: `BACKUP_TOKEN` (weekly Drive backup), `CRON_SECRET` (protects the daily cron).
+Vercel: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `APP_PASSWORD`, `GITHUB_TOKEN` (fine-grained, this repo, Actions read and write). GitHub repository secrets for the Action: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`. Optional in Vercel: `BACKUP_TOKEN` (weekly Drive backup), `CRON_SECRET` (protects the daily cron).

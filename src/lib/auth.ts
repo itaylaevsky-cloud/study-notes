@@ -1,0 +1,40 @@
+// One shared password for the whole app (APP_PASSWORD in Vercel). The cookie holds a hash of the
+// password, never the password itself; changing the password logs every device out.
+// Runs in the proxy and in route handlers, so only Web APIs here.
+
+export const AUTH_COOKIE = "sn_auth";
+
+export function authEnabled(): boolean {
+  return !!process.env.APP_PASSWORD?.trim();
+}
+
+export async function authToken(password: string): Promise<string> {
+  const data = new TextEncoder().encode(`study-notes:${password.trim()}`);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Constant-time-ish string compare (both are hex hashes of the same length). */
+export function sameToken(a: string | undefined, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Paths that stay open: the login itself, files the browser fetches for the installed app, and the
+ *  two server-to-server routes that carry their own secret (cron, backup). */
+export function isPublicPath(path: string): boolean {
+  return (
+    path === "/login" ||
+    path === "/api/login" ||
+    path === "/manifest.webmanifest" ||
+    path === "/sw.js" ||
+    path === "/icon.png" ||
+    path === "/apple-icon.png" ||
+    path.startsWith("/icons/") ||
+    path.startsWith("/_next/") ||
+    path.startsWith("/api/cron/") ||
+    path === "/api/backup/export"
+  );
+}

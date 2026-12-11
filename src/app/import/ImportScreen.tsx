@@ -112,7 +112,7 @@ export function ImportScreen() {
           <div className="text-[15px] text-muted">
             {answer.summary.concepts} מושגים · {answer.summary.mcq} אמריקאיות · {answer.summary.open} פתוחות ·{" "}
             {answer.summary.sheet === "full" ? `דף סיכום מלא (${answer.summary.sections} פרקים)` : `${answer.summary.sections} פרקים חדשים לדף הסיכום`}
-            {answer.summary.widgets ? ` · ${answer.summary.widgets} רכיבים אינטראקטיביים` : ""} · נוצר ב-
+            {answer.summary.widgets ? ` · ${answer.summary.widgets} רכיבים אינטראקטיביים` : ""}{answer.summary.figures ? ` · ${answer.summary.figures} איורים` : ""} · נוצר ב-
             {answer.summary.madeBy === "gemini" ? "Gemini" : "Claude"}
           </div>
           {answer.warnings?.length ? (

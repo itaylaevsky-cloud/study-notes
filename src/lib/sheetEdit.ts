@@ -23,6 +23,8 @@ export function editBlock(sheet: Sheet, ref: BlockRef, change: { title?: string;
       ? { ...old, title: title || old.title, md, hand_edited: true }
       : old.type === "widget"
         ? { ...old, title: title || old.title, html: change.md, hand_edited: true }
-        : { type: "prose", md, hand_edited: true };
+        : old.type === "figure"
+          ? { ...old, caption: md, hand_edited: true }
+          : { type: "prose", md, hand_edited: true };
   return copy;
 }

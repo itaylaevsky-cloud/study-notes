@@ -247,3 +247,50 @@ export async function reviewDue(): Promise<boolean> {
   if (!last[0]) return true;
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(last[0].taken_at)) !== today;
 }
+
+// ---------- Figures (drawings in the sheet) ----------
+
+/** Postgres bytea comes back from PostgREST as "\x89504e47..." (hex). */
+export function byteaToBuffer(v: unknown): Buffer {
+  const s = String(v ?? "");
+  return s.startsWith("\\x") ? Buffer.from(s.slice(2), "hex") : Buffer.from(s, "base64");
+}
+
+export async function getFigure(id: string): Promise<{ mime: string; bytes: Buffer } | null> {
+  const row = must(await db().from("figures").select("mime, data").eq("id", id).maybeSingle()) as { mime: string; data: unknown } | null;
+  return row ? { mime: row.mime, bytes: byteaToBuffer(row.data) } : null;
+}
+
+// ---------- PDF of the cheat sheet (built by the GitHub Action, see scripts/build-pdf.ts) ----------
+
+export type PdfStatus = {
+  sheet_version: number;
+  status: "queued" | "running" | "done" | "failed";
+  pages: number | null;
+  error: string | null;
+  requested_at: string;
+  finished_at: string | null;
+};
+
+export async function getPdfStatus(courseId: string): Promise<PdfStatus | null> {
+  return must(
+    await db().from("pdfs").select("sheet_version, status, pages, error, requested_at, finished_at").eq("course_id", courseId).maybeSingle(),
+  ) as PdfStatus | null;
+}
+
+export async function setPdfStatus(courseId: string, fields: Partial<PdfStatus>): Promise<void> {
+  must(await db().from("pdfs").upsert({ course_id: courseId, ...fields }, { onConflict: "course_id" }));
+}
+
+export const PDF_BUCKET = "pdfs";
+
+/** Where the Action stores the files of one sheet version. */
+export function pdfPath(courseId: string, version: number, file: string): string {
+  return `${courseId}/v${version}/${file}`;
+}
+
+export async function signedPdfUrl(path: string, download?: string): Promise<string> {
+  const { data, error } = await db().storage.from(PDF_BUCKET).createSignedUrl(path, 120, download ? { download } : undefined);
+  if (error || !data) throw new Error(error?.message ?? "no signed url");
+  return data.signedUrl;
+}
