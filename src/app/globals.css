@@ -343,3 +343,5 @@ html { scroll-behavior: smooth; }
 }
 @keyframes hero-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 :root[data-app="student"] .lift { box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--wave-1) 25%, transparent); }
+/* An inline formula and the text touching it never split across lines, see src/lib/mathGlue.ts */
+.math-glue { white-space: nowrap; }

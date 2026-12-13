@@ -6,6 +6,7 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { remarkMathBlocks } from "@/lib/mathBlocks";
+import { rehypeMathGlue } from "@/lib/mathGlue";
 
 const MATH = [remarkMath, { singleDollarTextMath: false }] as [typeof remarkMath, { singleDollarTextMath: boolean }];
 
@@ -14,7 +15,7 @@ export function Md({ children, className = "", dir }: { children: string; classN
     <div className={`md ${className}`} dir={dir}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm, MATH, remarkMathBlocks]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeKatex, rehypeMathGlue]}
         components={{
           table: ({ children }) => (
             <div className="table-wrap">
@@ -42,7 +43,7 @@ export function MdInline({ children, className = "" }: { children: string; class
     <span className={`md-inline ${className}`}>
       <ReactMarkdown
         remarkPlugins={[MATH]}
-        rehypePlugins={[rehypeKatex]}
+        rehypePlugins={[rehypeKatex, rehypeMathGlue]}
         components={{ p: ({ children }) => <>{children}</> }}
       >
         {children}
