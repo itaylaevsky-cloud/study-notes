@@ -237,3 +237,77 @@ html { scroll-behavior: smooth; }
 @supports (animation-timeline: view()) {
   .sbox, .sheet-fig { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 30%; }
 }
+
+/* ---------- Student app (data-app="student"): its own palette and a moving-wave background ---------- */
+/* Violet with teal, so students can tell it apart from Itay's own app. Box colours stay as in his summaries. */
+:root[data-app="student"] {
+  --background: #f7f5fc;
+  --foreground: #1d1a2e;
+  --accent: #4a2fa3;
+  --accent-soft: #ebe6f8;
+  --card: #ffffff;
+  --muted: #6a6585;
+  --line: #e4dff1;
+  --on-accent: #ffffff;
+  --wave-1: #6d4ae0;
+  --wave-2: #0f9f8f;
+  --wave-3: #e07a2e;
+  --hero-from: #4a2fa3;
+  --hero-to: #0f8f82;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-app="student"]:not([data-theme="light"]) {
+    --background: #110e1b;
+    --foreground: #ebe8f5;
+    --accent: #b6a2f5;
+    --accent-soft: #251d3d;
+    --card: #1a1528;
+    --muted: #a29bbd;
+    --line: #2f2747;
+    --on-accent: #110e1b;
+    --wave-1: #a58cff;
+    --wave-2: #34c7b4;
+    --wave-3: #f0a060;
+    --hero-from: #3b2586;
+    --hero-to: #0c6f66;
+  }
+}
+:root[data-app="student"][data-theme="dark"] {
+  --background: #110e1b;
+  --foreground: #ebe8f5;
+  --accent: #b6a2f5;
+  --accent-soft: #251d3d;
+  --card: #1a1528;
+  --muted: #a29bbd;
+  --line: #2f2747;
+  --on-accent: #110e1b;
+  --wave-1: #a58cff;
+  --wave-2: #34c7b4;
+  --wave-3: #f0a060;
+  --hero-from: #3b2586;
+  --hero-to: #0c6f66;
+}
+.math-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--wave-1) 14%, transparent), transparent 45%),
+    radial-gradient(circle at 92% 88%, color-mix(in srgb, var(--wave-2) 12%, transparent), transparent 50%);
+}
+.math-backdrop svg { width: 100%; height: 100%; display: block; }
+.math-backdrop .wave { animation: wave-slide linear infinite; will-change: transform; }
+@keyframes wave-slide { from { transform: translateX(0); } to { transform: translateX(var(--wave-shift)); } }
+@media (prefers-reduced-motion: reduce) { .math-backdrop .wave { animation: none; } }
+/* Course banner in the student app: a gradient card with a small wave that keeps moving. */
+.student-hero {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(135deg, var(--hero-from), var(--hero-to));
+}
+.student-hero .hero-wave { position: absolute; inset: auto 0 0 0; height: 56px; opacity: 0.35; }
+.student-hero .hero-wave path { animation: wave-slide 9s linear infinite; --wave-shift: -120px; }
+@media (prefers-reduced-motion: reduce) { .student-hero .hero-wave path { animation: none; } }

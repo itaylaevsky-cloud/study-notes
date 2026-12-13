@@ -55,7 +55,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         )}
       </TopBar>
       {student ? (
-        <StudentCourseHeader slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
+        <StudentCourseHeader title={course.name_he} slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
       ) : (
       <div className={`${card} rise mt-1 flex items-center gap-4 p-4`}>
         <div className="min-w-0 flex-1">

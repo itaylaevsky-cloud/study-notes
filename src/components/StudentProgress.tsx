@@ -20,7 +20,10 @@ function useProgress(slug: string): Progress {
   );
 }
 
-export function StudentCourseHeader({ slug, concepts, sessions, questions }: { slug: string; concepts: Concepts; sessions: number; questions: number }) {
+// One wave of period 120 drawn over 480 units, so sliding by 120 loops seamlessly.
+const HERO_WAVE = "M" + Array.from({ length: 121 }, (_, i) => `${i * 4},${Math.round(28 + 14 * Math.sin((2 * Math.PI * i * 4) / 120))}`).join(" L");
+
+export function StudentCourseHeader({ title, slug, concepts, sessions, questions }: { title: string; slug: string; concepts: Concepts; sessions: number; questions: number }) {
   const p = useProgress(slug);
   const total = Object.keys(concepts).length;
   const tested = Object.entries(p.strength).filter(([k]) => k in concepts);
@@ -36,7 +39,15 @@ export function StudentCourseHeader({ slug, concepts, sessions, questions }: { s
 
   return (
     <>
-      <div className={`${card} rise mt-1 flex items-center gap-4 p-4`}>
+      <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-14">
+        <div className="text-[13px] opacity-85">תרגולים, דף סיכום ומבחנים</div>
+        <div className="mt-0.5 text-2xl font-bold">{title}</div>
+        <div className="mt-1 text-[14px] opacity-90">{level ? `שולטים ב-${level.percent}% מהנושאים שנבדקו` : "התחילו במבחן חזרה קצר כדי לראות איפה אתם עומדים"}</div>
+        <svg className="hero-wave" viewBox="0 0 360 56" preserveAspectRatio="none" aria-hidden>
+          <path d={HERO_WAVE} fill="none" stroke="#fff" strokeWidth="2" />
+        </svg>
+      </div>
+      <div className={`${card} rise mt-3 flex items-center gap-4 p-4`}>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-1.5">
             <Chip>{sessions} מפגשים</Chip>
