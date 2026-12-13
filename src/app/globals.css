@@ -311,3 +311,35 @@ html { scroll-behavior: smooth; }
 .student-hero .hero-wave { position: absolute; inset: auto 0 0 0; height: 56px; opacity: 0.35; }
 .student-hero .hero-wave path { animation: wave-slide 9s linear infinite; --wave-shift: -120px; }
 @media (prefers-reduced-motion: reduce) { .student-hero .hero-wave path { animation: none; } }
+/* Student app extras: floating symbols, gradient buttons, a banner whose gradient drifts. */
+.math-float {
+  position: absolute;
+  bottom: -60px;
+  color: var(--wave-1);
+  opacity: 0;
+  font-family: "Times New Roman", serif;
+  font-style: italic;
+  animation: math-float linear infinite;
+  will-change: transform, opacity;
+}
+.math-float:nth-child(3n) { color: var(--wave-2); }
+.math-float:nth-child(4n) { color: var(--wave-3); }
+@keyframes math-float {
+  0% { transform: translateY(0) rotate(-8deg); opacity: 0; }
+  12% { opacity: 0.22; }
+  85% { opacity: 0.18; }
+  100% { transform: translateY(-115vh) rotate(10deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .math-float { display: none; } }
+[data-motion="off"] .math-float { display: none; }
+:root[data-app="student"] .bg-accent {
+  background-image: linear-gradient(135deg, var(--hero-from), var(--hero-to));
+  color: #fff;
+}
+:root[data-app="student"] .student-hero {
+  background-size: 200% 200%;
+  animation: hero-shift 12s ease-in-out infinite;
+  box-shadow: 0 10px 30px -12px color-mix(in srgb, var(--hero-from) 60%, transparent);
+}
+@keyframes hero-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+:root[data-app="student"] .lift { box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--wave-1) 25%, transparent); }

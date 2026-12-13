@@ -107,7 +107,8 @@ async function main() {
   const { data: course, error: ce } = await sb.from("courses").select("id, slug, name_he, name_en").eq("slug", slug).maybeSingle();
   if (ce || !course) throw new Error(`course not found: ${ce?.message ?? slug}`);
   const setStatus = async (f: Record<string, unknown>) => {
-    const { error } = await sb.from("pdfs").upsert({ course_id: course.id, ...f }, { onConflict: "course_id" });
+    // Update only: the app inserts the row (with its sheet_version) before it starts the Action.
+    const { error } = await sb.from("pdfs").update(f).eq("course_id", course.id);
     if (error) console.error("status update failed:", error.message);
   };
 

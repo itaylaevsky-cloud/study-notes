@@ -284,7 +284,10 @@ export async function getPdfStatus(courseId: string): Promise<PdfStatus | null> 
 }
 
 export async function setPdfStatus(courseId: string, fields: Partial<PdfStatus>): Promise<void> {
-  must(await db().from("pdfs").upsert({ course_id: courseId, ...fields }, { onConflict: "course_id" }));
+  // Postgres checks NOT NULL on the proposed row before ON CONFLICT, so a partial upsert fails when the
+  // row exists but sheet_version is not in `fields`. Only a write that names the version may insert.
+  if (fields.sheet_version !== undefined) must(await db().from("pdfs").upsert({ course_id: courseId, ...fields }, { onConflict: "course_id" }));
+  else must(await db().from("pdfs").update(fields).eq("course_id", courseId));
 }
 
 export const PDF_BUCKET = "pdfs";
