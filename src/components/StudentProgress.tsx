@@ -1,0 +1,170 @@
+"use client";
+
+// Student mode: progress kept on this phone. The course header (ring, recent tests, weak topics)
+// and the review test that picks questions with this phone's weak topics.
+import Link from "next/link";
+import { useState, useSyncExternalStore } from "react";
+import { MdInline } from "./Md";
+import { Chip, Ring, btn, card } from "./ui";
+import { TestRunner } from "./TestRunner";
+import { EMPTY, readProgress, resetProgress, subscribeProgress, type Progress } from "@/lib/localProgress";
+import { WEAK, mastery, pickReview, scoreTone, type Question } from "@/lib/quiz";
+
+type Concepts = Record<string, { title: string; topic: string }>;
+
+function useProgress(slug: string): Progress {
+  return useSyncExternalStore(
+    subscribeProgress,
+    () => readProgress(slug),
+    () => EMPTY,
+  );
+}
+
+export function StudentCourseHeader({ slug, concepts, sessions, questions }: { slug: string; concepts: Concepts; sessions: number; questions: number }) {
+  const p = useProgress(slug);
+  const total = Object.keys(concepts).length;
+  const tested = Object.entries(p.strength).filter(([k]) => k in concepts);
+  const level = mastery(
+    tested.map(([, v]) => v),
+    total,
+  );
+  const weak = tested
+    .filter(([, v]) => v < WEAK)
+    .sort((a, b) => a[1] - b[1])
+    .map(([key, strength]) => ({ key, strength, title: concepts[key].title }));
+  const recent = p.attempts.slice(-5);
+
+  return (
+    <>
+      <div className={`${card} rise mt-1 flex items-center gap-4 p-4`}>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap gap-1.5">
+            <Chip>{sessions} מפגשים</Chip>
+            <Chip color="var(--c-formula)">{questions} שאלות</Chip>
+            {level && <Chip color="var(--good)">{`${level.tested}/${level.total} נושאים נבדקו`}</Chip>}
+          </div>
+          {recent.length > 0 && (
+            <div className="mt-3 flex items-end gap-1" aria-label="מבחנים אחרונים">
+              {recent.map((a, k) => {
+                const pc = Math.round(a.score * 100);
+                const tone = scoreTone(pc);
+                return (
+                  <span key={k} className="flex flex-col items-center gap-0.5">
+                    <span
+                      className="w-5 rounded-t"
+                      style={{
+                        height: `${Math.max(4, pc * 0.32)}px`,
+                        background: tone === "good" ? "var(--good)" : tone === "mid" ? "var(--c-concept)" : "var(--c-important)",
+                      }}
+                    />
+                    <span className="text-[10px] text-muted">{pc}</span>
+                  </span>
+                );
+              })}
+              <span className="ms-1 text-[11px] text-muted">מבחנים אחרונים</span>
+            </div>
+          )}
+          <p className="mt-2 text-[12px] text-muted">ההתקדמות נשמרת רק בטלפון הזה.</p>
+        </div>
+        {level ? (
+          <Ring percent={level.percent} tone={scoreTone(level.percent)} size={84} stroke={8} sub="שליטה" />
+        ) : (
+          <Ring percent={0} size={84} stroke={8} label="-" sub="לא נבחנת" tone="mid" />
+        )}
+      </div>
+
+      {weak.length > 0 && (
+        <div className={`${card} mt-3 p-4`}>
+          <div className="text-[15px] font-bold" style={{ color: "var(--c-important)" }}>
+            נושאים חלשים ({weak.length})
+          </div>
+          <ul className="mt-1 space-y-1 text-[14px]">
+            {weak.slice(0, 6).map((w) => (
+              <li key={w.key} className="flex items-center gap-2">
+                <span className="h-1.5 w-12 shrink-0 overflow-hidden rounded-full bg-accent-soft">
+                  <span
+                    className="block h-full"
+                    style={{
+                      width: `${Math.round(w.strength * 100)}%`,
+                      background: "var(--c-important)",
+                    }}
+                  />
+                </span>
+                <Link href={`/c/${slug}/sheet?q=${encodeURIComponent(w.title)}`} className="truncate underline">
+                  <MdInline>{w.title}</MdInline>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[12.5px] text-muted">מבחן החזרה שואל עליהם יותר.</p>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function StudentReviewTest({
+  slug,
+  title,
+  questions,
+  newest,
+  concepts,
+}: {
+  slug: string;
+  title: string;
+  questions: Question[];
+  newest: string[];
+  concepts: Concepts;
+}) {
+  const [picked, setPicked] = useState<Question[] | null>(null);
+  const [round, setRound] = useState(0);
+  if (questions.length === 0) return <p className="py-10 text-center text-muted">אין עדיין שאלות</p>;
+  if (!picked) {
+    const n = Math.min(10, questions.length);
+    return (
+      <div className={`${card} rise p-5 text-center`}>
+        <div className="text-lg font-bold text-accent">{title}</div>
+        <p className="mt-2 text-[15px]">
+          {n} שאלות מעורבות, בערך {Math.max(2, Math.round(n / 2))} דקות. נושאים שהתקשית בהם יופיעו יותר.
+        </p>
+        <button
+          type="button"
+          className={`${btn.primary} mt-4 w-full`}
+          onClick={() => {
+            setPicked(pickReview(questions, readProgress(slug).strength, newest, n));
+            setRound((r) => r + 1);
+          }}
+        >
+          התחל מבחן
+        </button>
+      </div>
+    );
+  }
+  return <TestRunner key={round} slug={slug} kind="review" title={title} questions={picked} concepts={concepts} againHref={`/c/${slug}/test`} local />;
+}
+
+export function ResetProgress({ slug }: { slug: string }) {
+  const [asked, setAsked] = useState(false);
+  return asked ? (
+    <div className="flex gap-2">
+      <button
+        type="button"
+        className={`${btn.primary} flex-1`}
+        style={{ background: "var(--c-important)" }}
+        onClick={() => {
+          resetProgress(slug);
+          setAsked(false);
+        }}
+      >
+        כן, לאפס
+      </button>
+      <button type="button" className={`${btn.ghost} flex-1`} onClick={() => setAsked(false)}>
+        ביטול
+      </button>
+    </div>
+  ) : (
+    <button type="button" className={`${btn.ghost} w-full`} onClick={() => setAsked(true)}>
+      איפוס ההתקדמות בטלפון הזה
+    </button>
+  );
+}

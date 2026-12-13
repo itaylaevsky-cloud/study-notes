@@ -3,6 +3,7 @@
 // The only open page: one password field. After login, back to the page that asked for it.
 import { useState } from "react";
 import { btn, field } from "@/components/ui";
+import { appName } from "@/lib/mode";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
@@ -31,7 +32,7 @@ export default function LoginPage() {
 
   return (
     <main className="flex min-h-[80vh] flex-col justify-center">
-      <div className="text-center text-3xl font-bold text-accent">סיכומים</div>
+      <div className="text-center text-3xl font-bold text-accent">{appName()}</div>
       <p className="mt-2 text-center text-muted">כניסה עם הסיסמה של האפליקציה</p>
       <form onSubmit={submit} className="mt-8 space-y-3">
         <input

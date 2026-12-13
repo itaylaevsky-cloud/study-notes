@@ -4,13 +4,16 @@ import { Notice, TopBar, btn, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { SheetView } from "@/components/SheetView";
 import { RestoreButton } from "@/components/RestoreButton";
+import { studentCourse } from "@/lib/mode";
 import { getCourse, getSheetVersion, latestSheet, listSessions } from "@/lib/server/study";
 
 export const dynamic = "force-dynamic";
 
 export default async function SheetPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ v?: string; q?: string }> }) {
   const { slug } = await params;
-  const { v, q } = await searchParams;
+  const { v: vParam, q } = await searchParams;
+  const student = !!studentCourse();
+  const v = student ? undefined : vParam; // students always see the current version
   let data;
   try {
     const course = await getCourse(slug);
@@ -51,13 +54,15 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
           sessionLinks={links}
           slug={course.slug}
           version={shown.version}
-          editable={!old}
+          editable={!old && !student}
           initialQuery={q}
           toolbar={
             <div className="flex gap-2 text-[14px]">
-              <Link href={`/c/${course.slug}/versions`} className={`${btn.ghost} flex-1 !py-2.5`}>
-                גרסאות ({latest?.version})
-              </Link>
+              {!student && (
+                <Link href={`/c/${course.slug}/versions`} className={`${btn.ghost} flex-1 !py-2.5`}>
+                  גרסאות ({latest?.version})
+                </Link>
+              )}
               <Link href={`/c/${course.slug}/pdf`} className={`${btn.ghost} flex-1 !py-2.5`}>
                 PDF
               </Link>

@@ -4,27 +4,32 @@ import { notFound } from "next/navigation";
 import { Chip, Ring, TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { CopyButton } from "@/components/CopyButton";
-import { courseMastery, getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
+import { conceptTitles, courseMastery, getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
 import { kindLabel, type Session } from "@/lib/types";
 import { scoreTone } from "@/lib/quiz";
+import { studentCourse } from "@/lib/mode";
+import { StudentCourseHeader } from "@/components/StudentProgress";
 
 export const dynamic = "force-dynamic";
 
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const student = !!studentCourse();
   let data;
   try {
     const course = await getCourse(slug);
     if (!course) notFound();
-    const [sessions, sheet, counts, weak, attempts, level] = await Promise.all([
+    // Student mode keeps progress on the phone, so it needs the concept titles instead of the scores.
+    const [sessions, sheet, counts, weak, attempts, level, titles] = await Promise.all([
       listSessions(course.id),
       latestSheet(course.id),
       questionCounts(course.id),
-      weakConcepts(course.id),
-      recentAttempts(course.id),
-      courseMastery(course.id),
+      student ? [] : weakConcepts(course.id),
+      student ? [] : recentAttempts(course.id),
+      student ? null : courseMastery(course.id),
+      student ? conceptTitles(course.id) : {},
     ]);
-    data = { course, sessions, sheet, counts, weak, attempts, level };
+    data = { course, sessions, sheet, counts, weak, attempts, level, titles };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
@@ -34,7 +39,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </main>
     );
   }
-  const { course, sessions, sheet, counts, weak, attempts, level } = data;
+  const { course, sessions, sheet, counts, weak, attempts, level, titles } = data;
   const groups: [string, Session[]][] = [
     ["הרצאות", sessions.filter((s) => s.kind === "lecture")],
     ["תרגולים", sessions.filter((s) => s.kind === "recitation")],
@@ -42,7 +47,16 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
   return (
     <main>
-      <TopBar back="/" title={course.name_he} />
+      <TopBar back={student ? undefined : "/"} title={course.name_he}>
+        {student && (
+          <Link href="/settings" aria-label="הגדרות" className="flex h-11 w-11 items-center justify-center rounded-full text-xl active:bg-accent-soft">
+            ⚙
+          </Link>
+        )}
+      </TopBar>
+      {student ? (
+        <StudentCourseHeader slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
+      ) : (
       <div className={`${card} rise mt-1 flex items-center gap-4 p-4`}>
         <div className="min-w-0 flex-1">
           <div className="text-[13px] text-muted">{[course.name_en, course.lecturer && `מרצה: ${course.lecturer}`, course.ta && `מתרגל: ${course.ta}`].filter(Boolean).join(" · ")}</div>
@@ -72,6 +86,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         </div>
         {level ? <Ring percent={level.percent} tone={scoreTone(level.percent)} size={84} stroke={8} sub="שליטה" /> : <Ring percent={0} size={84} stroke={8} label="-" sub="לא נבחנת" tone="mid" />}
       </div>
+      )}
 
       <div className="mt-3 grid grid-cols-2 gap-3">
         <Link href={`/c/${course.slug}/sheet`} className={`${card} lift rise flex flex-col p-4 active:bg-accent-soft`}>
@@ -149,7 +164,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         ) : null,
       )}
 
-      <section className="mt-8">
+      <section className={student ? "hidden" : "mt-8"}>
         <h2 className="mb-1 text-[15px] font-semibold text-muted">הוספת מפגש עם Gemini</h2>
         <p className="mb-3 text-[14px] text-muted">מעתיק את דף הסיכום הנוכחי ואת הנושאים החלשים, להדבקה ב-Gem לפני הסיכומים החדשים.</p>
         <CopyButton label="העתק הקשר ל-AI" url={`/api/context/${course.slug}`} className={`${btn.soft} w-full`} />

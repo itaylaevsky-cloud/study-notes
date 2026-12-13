@@ -1,5 +1,6 @@
 # Builds the PDF of one course's cheat sheet. Started by the app (POST /api/pdf/<slug>) through the
 # GitHub API, never by a push. Needs two repository secrets: SUPABASE_URL and SUPABASE_SECRET_KEY.
+# The student app (target "student") uses its own database: STUDENT_SUPABASE_URL and STUDENT_SUPABASE_SECRET_KEY.
 # The repo is public, so this log is public: the script prints only counts, never sheet content.
 name: compile-pdf
 
@@ -10,9 +11,15 @@ on:
         description: Course slug
         required: true
         type: string
+      target:
+        description: Which database (main or student)
+        required: false
+        default: main
+        type: choice
+        options: [main, student]
 
 concurrency:
-  group: pdf-${{ inputs.slug }}
+  group: pdf-${{ inputs.target }}-${{ inputs.slug }}
   cancel-in-progress: true
 
 permissions:
@@ -43,7 +50,18 @@ jobs:
 
       - name: Build and upload the PDF
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          TARGET: ${{ inputs.target }}
+          MAIN_URL: ${{ secrets.SUPABASE_URL }}
+          MAIN_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          STUDENT_URL: ${{ secrets.STUDENT_SUPABASE_URL }}
+          STUDENT_KEY: ${{ secrets.STUDENT_SUPABASE_SECRET_KEY }}
           SLUG: ${{ inputs.slug }}
-        run: npx tsx scripts/build-pdf.ts
+        # Never falls back to the main database for a student build.
+        run: |
+          if [ "$TARGET" = "student" ]; then
+            [ -n "$STUDENT_URL" ] && [ -n "$STUDENT_KEY" ] || { echo "Missing STUDENT_SUPABASE_* secrets"; exit 1; }
+            export SUPABASE_URL="$STUDENT_URL" SUPABASE_SECRET_KEY="$STUDENT_KEY"
+          else
+            export SUPABASE_URL="$MAIN_URL" SUPABASE_SECRET_KEY="$MAIN_KEY"
+          fi
+          npx tsx scripts/build-pdf.ts

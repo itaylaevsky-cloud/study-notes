@@ -2,7 +2,10 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { TestRunner } from "@/components/TestRunner";
-import { conceptTitles, getCourse, getSession, reviewQuestions, sessionQuestions } from "@/lib/server/study";
+import { StudentReviewTest } from "@/components/StudentProgress";
+import { studentCourse } from "@/lib/mode";
+import { conceptTitles, getCourse, getSession, reviewPool, reviewQuestions, sessionQuestions } from "@/lib/server/study";
+import type { Question } from "@/lib/quiz";
 import { kindLabel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -11,14 +14,20 @@ export const dynamic = "force-dynamic";
 export default async function TestPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ s?: string }> }) {
   const { slug } = await params;
   const { s } = await searchParams;
+  const student = !!studentCourse();
   let data;
   try {
     const course = await getCourse(slug);
     if (!course) notFound();
     const session = s ? await getSession(s) : null;
     if (s && (!session || session.course.id !== course.id)) notFound();
-    const [questions, concepts] = await Promise.all([session ? sessionQuestions(session.session.id) : reviewQuestions(course.id), conceptTitles(course.id)]);
-    data = { course, session, questions, concepts };
+    // Student mode: the review test is picked on the phone (its own weak topics), so send the whole pool.
+    const pool = !session && student ? await reviewPool(course.id) : null;
+    const [questions, concepts] = await Promise.all([
+      pool ? ([] as Question[]) : session ? sessionQuestions(session.session.id) : reviewQuestions(course.id),
+      conceptTitles(course.id),
+    ]);
+    data = { course, session, questions, concepts, pool };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
@@ -28,12 +37,16 @@ export default async function TestPage({ params, searchParams }: { params: Promi
       </main>
     );
   }
-  const { course, session, questions, concepts } = data;
+  const { course, session, questions, concepts, pool } = data;
   const title = session ? `מבחן: ${kindLabel(session.session.kind)} ${session.session.number}` : `מבחן חזרה: ${course.name_he}`;
   return (
     <main>
       <TopBar back={session ? `/s/${session.session.id}` : `/c/${course.slug}`} title={title} />
+      {pool ? (
+        <StudentReviewTest slug={course.slug} title={title} questions={pool.questions} newest={pool.newest} concepts={concepts} />
+      ) : (
       <TestRunner
+        local={student}
         slug={course.slug}
         kind={session ? "session" : "review"}
         title={title}
@@ -41,6 +54,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
         concepts={concepts}
         againHref={session ? `/c/${course.slug}/test?s=${session.session.id}` : `/c/${course.slug}/test`}
       />
+      )}
     </main>
   );
 }

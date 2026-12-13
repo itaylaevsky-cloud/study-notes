@@ -43,6 +43,14 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Password: `src/proxy.ts` + `src/lib/auth.ts`. Cookie holds a SHA-256 of APP_PASSWORD. Open paths: login, app files, `/api/cron/*`, `/api/backup/export`. No APP_PASSWORD = open app.
 - Math in markdown is `$$...$$` only (`remark-math` with `singleDollarTextMath: false`), because SystemVerilog code uses `$display` and the like.
 
+## Student app (student mode)
+
+- Same code, second Vercel project, for Itay's students in Harmonic Analysis (אנליזה הרמונית). Turned on by `STUDENT_COURSE=<slug>` (`src/lib/mode.ts`); `NEXT_PUBLIC_APP_NAME` sets the app name.
+- Own Supabase project `harmonic-analysis-students`, id `aparklhxaivpqxzhbtal` (Frankfurt), same `study` schema and functions; `study.rules` there is a pointer to rules version 3. Content is pushed with `study.push_package` exactly as in the main app.
+- The proxy sends `/` and any other course to the one course and hides owner tools (`blockedForStudents`): import, rules, AI context, hand edits, restore, versions, reminders, cron, backup, figure upload, `/api/attempt`.
+- Progress stays on each phone (`src/lib/localProgress.ts`, localStorage `sn-progress:<slug>`), same 30% strength rule; the review test is picked on the phone (`StudentReviewTest`). Settings show display options and a progress reset only.
+- PDF: students can view and download; they can start a build only when the PDF is missing or older than the sheet. The Action gets `target: student` and uses the repo secrets `STUDENT_SUPABASE_URL` / `STUDENT_SUPABASE_SECRET_KEY` (never falls back to the main database).
+
 ## Stack
 
 - Next.js 16 + TypeScript + Tailwind 4. No `cacheComponents`; data pages use `export const dynamic = "force-dynamic"`. Read `node_modules/next/dist/docs/` before writing Next code.
@@ -69,6 +77,7 @@ npm run build
 5. Interactive blocks and visual polish (done in the original).
 6. Itay's fork: password gate, figures, PDF via GitHub Actions (done).
 7. Display: math layout, display settings, grayscale PDF, figure upload endpoint (done).
+8. Student app for Harmonic Analysis: student mode, separate database (code done; content from Itay's recitations up to inner product).
 
 ## Environment variables
 

@@ -9,6 +9,7 @@ import { useMemo, useState } from "react";
 import { Md } from "./Md";
 import { Ring, btn, card } from "./ui";
 import { optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
+import { saveAttempt } from "@/lib/localProgress";
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
@@ -27,6 +28,7 @@ export function TestRunner({
   questions,
   concepts,
   againHref,
+  local = false,
 }: {
   slug: string;
   kind: "session" | "review";
@@ -34,6 +36,8 @@ export function TestRunner({
   questions: Question[];
   concepts: Concepts;
   againHref: string;
+  /** Student mode: keep the result on this phone instead of the database. */
+  local?: boolean;
 }) {
   // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
   // The review test already picks and orders questions randomly on the server, so this still varies.
@@ -64,6 +68,10 @@ export function TestRunner({
 
   async function save(all: Answer[]) {
     setSaved("saving");
+    if (local) {
+      setSaved(saveAttempt(slug, all, kind) ? "yes" : "error");
+      return;
+    }
     try {
       const res = await fetch("/api/attempt", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug, kind, answers: all }) });
       setSaved(res.ok ? "yes" : "error");
@@ -95,7 +103,7 @@ export function TestRunner({
             ))}
           </div>
           <div className="mt-2 text-[13px] text-muted">
-            {saved === "saving" ? "שומר..." : saved === "yes" ? "נשמר. הנושאים החלשים מתעדכנים." : saved === "error" ? "השמירה נכשלה (התוצאה לא נספרה)" : ""}
+            {saved === "saving" ? "שומר..." : saved === "yes" ? (local ? "נשמר בטלפון הזה. הנושאים החלשים מתעדכנים." : "נשמר. הנושאים החלשים מתעדכנים.") : saved === "error" ? "השמירה נכשלה (התוצאה לא נספרה)" : ""}
           </div>
         </div>
 

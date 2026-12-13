@@ -6,6 +6,7 @@ import { Box } from "@/components/Box";
 import { Md } from "@/components/Md";
 import { getSession } from "@/lib/server/study";
 import { kindLabel } from "@/lib/types";
+import { studentCourse } from "@/lib/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
       </h1>
       <p className="mt-1 text-[14px] text-muted">
         {course.name_he}
-        {s.session_date ? ` · ${formatDate(s.session_date)}` : ""} · נוצר ב-{s.made_by === "gemini" ? "Gemini" : "Claude"} · {questions} שאלות
+        {s.session_date ? ` · ${formatDate(s.session_date)}` : ""}
+        {studentCourse() ? "" : ` · נוצר ב-${s.made_by === "gemini" ? "Gemini" : "Claude"}`} · {questions} שאלות
       </p>
 
       {s.summary && (

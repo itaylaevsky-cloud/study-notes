@@ -194,18 +194,22 @@ export async function sessionQuestions(sessionId: string): Promise<Question[]> {
 
 /** A review test: 10 questions, mostly from the 2 newest sessions, more of the weak concepts. */
 export async function reviewQuestions(courseId: string, n = 10): Promise<Question[]> {
-  const [questions, scores, sessions] = await Promise.all([
+  const [pool, scores] = await Promise.all([reviewPool(courseId), db().from("concept_scores").select("concept_key, strength").eq("course_id", courseId)]);
+  const strength = Object.fromEntries((must(scores) as { concept_key: string; strength: number }[]).map((s) => [s.concept_key, Number(s.strength)]));
+  return pickReview(pool.questions, strength, pool.newest, n);
+}
+
+/** Every question of the course and the ids of its 2 newest sessions (student mode picks on the phone). */
+export async function reviewPool(courseId: string): Promise<{ questions: Question[]; newest: string[] }> {
+  const [questions, sessions] = await Promise.all([
     db().from("questions").select(QUESTION_COLS).eq("course_id", courseId),
-    db().from("concept_scores").select("concept_key, strength").eq("course_id", courseId),
     db().from("sessions").select("id, session_date, created_at").eq("course_id", courseId),
   ]);
-  const qs = must(questions) as Question[];
-  const strength = Object.fromEntries((must(scores) as { concept_key: string; strength: number }[]).map((s) => [s.concept_key, Number(s.strength)]));
   const newest = (must(sessions) as { id: string; session_date: string | null; created_at: string }[])
     .sort((a, b) => (b.session_date ?? b.created_at).localeCompare(a.session_date ?? a.created_at) || b.created_at.localeCompare(a.created_at))
     .slice(0, 2)
     .map((s) => s.id);
-  return pickReview(qs, strength, newest, n);
+  return { questions: must(questions) as Question[], newest };
 }
 
 export async function conceptTitles(courseId: string): Promise<Record<string, { title: string; topic: string }>> {

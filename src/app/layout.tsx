@@ -1,3 +1,4 @@
+import { appName } from "@/lib/mode";
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Sans_Hebrew } from "next/font/google";
 import "katex/dist/katex.min.css";
@@ -9,7 +10,7 @@ const hebrew = Noto_Sans_Hebrew({ variable: "--font-noto-hebrew", subsets: ["heb
 const latin = Noto_Sans({ variable: "--font-noto-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "סיכומים",
+  title: appName(),
   description: "Study Notes - דפי סיכום ומבחנים לכל קורס",
 };
 

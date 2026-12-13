@@ -2,6 +2,7 @@
 // dispatching the GitHub Action "compile-pdf" (needs GITHUB_TOKEN in Vercel, see SETUP_GUIDE.md).
 import { NextResponse } from "next/server";
 import { getCourse, getPdfStatus, latestSheet, setPdfStatus } from "@/lib/server/study";
+import { studentCourse } from "@/lib/mode";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ sl
     }
 
     const current = await getPdfStatus(course.id);
+    // Students can start a build only when the PDF is missing or older than the sheet.
+    if (studentCourse() && current?.status === "done" && current.sheet_version === sheet.version) return NextResponse.json({ ok: true, already: true });
     const busy = current && (current.status === "queued" || current.status === "running") && Date.now() - new Date(current.requested_at).getTime() < 15 * 60_000;
     if (busy) return NextResponse.json({ ok: true, already: true });
 
@@ -47,7 +50,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ sl
         "X-GitHub-Api-Version": "2022-11-28",
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ ref: "main", inputs: { slug: course.slug } }),
+      // target picks which database the Action reads and writes (the student app has its own).
+      body: JSON.stringify({ ref: "main", inputs: { slug: course.slug, target: studentCourse() ? "student" : "main" } }),
     });
     if (!res.ok) {
       const detail = (await res.text()).slice(0, 300);

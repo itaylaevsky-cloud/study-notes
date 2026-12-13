@@ -4,10 +4,30 @@ import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DisplaySettings } from "@/components/DisplaySettings";
 import { getRules } from "@/lib/server/study";
+import { studentCourse } from "@/lib/mode";
+import { ResetProgress } from "@/components/StudentProgress";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
+  const student = studentCourse();
+  if (student) {
+    // Student mode: only the display settings and this phone's progress.
+    return (
+      <main>
+        <TopBar back={`/c/${student}`} title="הגדרות" />
+        <section className={`${card} p-4`}>
+          <div className="mb-3 text-lg font-bold text-accent">תצוגה</div>
+          <DisplaySettings />
+        </section>
+        <section className={`${card} mt-4 p-4`}>
+          <div className="text-lg font-bold text-accent">ההתקדמות שלי</div>
+          <p className="mt-1 mb-3 text-[15px]">תוצאות המבחנים והנושאים החלשים נשמרים רק בטלפון הזה, ואף אחד אחר לא רואה אותם.</p>
+          <ResetProgress slug={student} />
+        </section>
+      </main>
+    );
+  }
   let rules;
   try {
     rules = await getRules();

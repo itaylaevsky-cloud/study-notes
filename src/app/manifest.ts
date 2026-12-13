@@ -1,11 +1,12 @@
+import { appName } from "@/lib/mode";
 import type { MetadataRoute } from "next";
 
 // Makes the app installable from Chrome ("Add to home screen").
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "סיכומים",
-    short_name: "סיכומים",
+    name: appName(),
+    short_name: appName(),
     description: "דפי סיכום ומבחנים לכל קורס",
     lang: "he",
     dir: "rtl",
