@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
-import { DailyPractice, Lesson } from "@/components/Lesson";
+import { DailyPractice, JumpTest, Lesson } from "@/components/Lesson";
 import { conceptTitles, getCourse, getRoadmap, latestSheet, reviewPool } from "@/lib/server/study";
 import { findStage, stageCards } from "@/lib/roadmap";
 
@@ -35,6 +35,17 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
         <DailyPractice slug={course.slug} roadmap={roadmap} pool={pool} concepts={concepts} />
       </main>
     );
+  const jump = /^jump-(\d+)$/.exec(key);
+  if (jump) {
+    const unit = Number(jump[1]);
+    if (!roadmap.units[unit] || unit === 0) notFound();
+    return (
+      <main>
+        <TopBar back={`/c/${course.slug}`} title={`קפיצה ליחידה ${unit + 1}`} />
+        <JumpTest slug={course.slug} roadmap={roadmap} unit={unit} pool={pool} concepts={concepts} />
+      </main>
+    );
+  }
   const found = findStage(roadmap, key);
   if (!found) notFound();
   const { unit, stage } = found;

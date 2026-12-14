@@ -97,6 +97,20 @@ export function unlocked(r: Roadmap, passed: Set<string>): Set<string> {
   return out;
 }
 
+/** Questions in a jump test, all of which must be right. */
+export const JUMP_SIZE = 4;
+
+/**
+ * Jumping ahead to unit `unit` (0-based): the stages it skips are every stage before that unit not passed yet.
+ * The test asks about the concepts of those stages. Null when there is nothing to skip.
+ */
+export function jumpTarget(r: Roadmap, unit: number, passed: Set<string>): { skip: Stage[]; concepts: string[] } | null {
+  if (unit <= 0 || unit >= r.units.length) return null;
+  const skip = r.units.slice(0, unit).flatMap((u) => u.stages).filter((s) => !passed.has(s.key));
+  if (!skip.length) return null;
+  return { skip, concepts: [...new Set(skip.flatMap((s) => s.concepts))] };
+}
+
 /** "YYYY-MM-DD" of a date in the phone's own time zone. */
 export function dayOf(d: Date): string {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -153,7 +167,7 @@ export function checkRoadmap(r: unknown, concepts: Set<string>): string | null {
       if (typeof s?.key !== "string" || typeof s.title !== "string" || !Array.isArray(s.concepts) || !s.concepts.length) return "bad stage";
       if (keys.has(s.key)) return `duplicate stage ${s.key}`;
       keys.add(s.key);
-      if (s.key === "daily") return "stage key 'daily' is reserved";
+      if (s.key === "daily" || s.key.startsWith("jump-")) return `stage key ${s.key} is reserved`;
       for (const c of s.concepts) if (!concepts.has(c)) return `unknown concept ${c}`;
     }
   }

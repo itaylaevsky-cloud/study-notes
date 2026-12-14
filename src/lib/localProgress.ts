@@ -39,11 +39,19 @@ export function applyAnswers(p: Progress, answers: Answer[], kind: string, at: s
  * The progress after a finished lesson (a stage quiz, or the daily practice when `stage` is null):
  * strengths as in any test, the day counts toward the streak, XP is added, and a passed stage keeps its best stars.
  */
-export function applyLesson(p: Progress, answers: Answer[], stage: string | null, today: string, at: string): { next: Progress; outcome: LessonOutcome } {
-  const base = applyAnswers(p, answers, stage ? "stage" : "daily", at);
+export function applyLesson(
+  p: Progress,
+  answers: Answer[],
+  stage: string | null,
+  today: string,
+  at: string,
+  /** A jump test: these stages count as passed (no stars yet) if every answer was right. */
+  jump?: string[],
+): { next: Progress; outcome: LessonOutcome } {
+  const base = applyAnswers(p, answers, jump ? "jump" : stage ? "stage" : "daily", at);
   const correct = answers.filter((a) => a.correct).length;
   const score = answers.length ? Math.round((100 * correct) / answers.length) : 0;
-  const passed = score >= PASS;
+  const passed = jump ? answers.length > 0 && correct === answers.length : score >= PASS;
   const xp = xpFor(correct);
   const oldDays = p.days ?? [];
   const firstToday = !oldDays.includes(today);
@@ -54,6 +62,7 @@ export function applyLesson(p: Progress, answers: Answer[], stage: string | null
     const old = stagesNow[stage];
     if (!old || score > old.best) stagesNow[stage] = { stars: Math.max(st, old?.stars ?? 0), best: score, at };
   }
+  if (jump && passed) for (const k of jump) if (!stagesNow[k]) stagesNow[k] = { stars: 0, best: 0, at };
   const totalXp = (p.xp ?? 0) + xp;
   const next: Progress = { ...base, stages: stagesNow, days, xp: totalXp };
   return { next, outcome: { score, xp, stars: st, passed, streak: streak(days, today), firstToday, totalXp } };
@@ -93,9 +102,9 @@ export function saveAttempt(slug: string, answers: Answer[], kind: string): bool
   }
 }
 
-export function saveLesson(slug: string, answers: Answer[], stage: string | null, today: string): LessonOutcome | null {
+export function saveLesson(slug: string, answers: Answer[], stage: string | null, today: string, jump?: string[]): LessonOutcome | null {
   try {
-    const { next, outcome } = applyLesson(readProgress(slug), answers, stage, today, new Date().toISOString());
+    const { next, outcome } = applyLesson(readProgress(slug), answers, stage, today, new Date().toISOString(), jump);
     localStorage.setItem(KEY(slug), JSON.stringify(next));
     window.dispatchEvent(new Event(EVENT));
     return outcome;

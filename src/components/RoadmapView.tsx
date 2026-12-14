@@ -7,7 +7,8 @@ import { useSyncExternalStore } from "react";
 import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { card } from "./ui";
-import { allStages, dayOf, streak, unlocked, week, type Roadmap } from "@/lib/roadmap";
+import { allStages, dayOf, jumpTarget, streak, unlocked, week, type Roadmap } from "@/lib/roadmap";
+import { Fourier } from "./Fourier";
 
 const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
 // Sideways offset of the nodes along the path (a gentle S curve).
@@ -34,21 +35,16 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
   const days = p.days ?? [];
   const run = today ? streak(days, today) : 0;
   const doneToday = !!today && days.includes(today);
-  const done = stages.filter((s) => passed.has(s.key)).length;
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (
     <>
       <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
             <div className="text-[13px] opacity-85">מפת הלמידה</div>
             <div className="mt-0.5 text-2xl font-bold">{title}</div>
-            <div className="mt-1 text-[14px] opacity-90">
-              {done}/{stages.length} שלבים הושלמו
-            </div>
-          </div>
-          <div className="flex shrink-0 gap-2">
+            <div className="mt-2 flex gap-2">
             <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
               <span className="flame">🔥</span>
               <b>{run}</b>
@@ -57,9 +53,13 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
               <span>⚡</span>
               <b>{p.xp ?? 0}</b>
             </div>
+            </div>
+            <div className="mt-2 text-[13px] opacity-90">{!today ? "" : doneToday ? "פורייה מרוצה: תרגלתם היום!" : run > 0 ? "פורייה קצת דואג... עוד לא תרגלתם היום" : "פורייה מחכה לתרגול הראשון שלכם"}</div>
           </div>
+          <Fourier mood={today && !doneToday ? "worried" : "happy"} size={92} className="hero-fourier shrink-0" />
         </div>
-        <div className="mt-3 flex justify-between gap-1" aria-label="השבוע">
+        <div className="mt-2 text-[13px] font-semibold opacity-90">סטריק שבועי</div>
+        <div className="mt-1.5 flex justify-between gap-1" aria-label="סטריק שבועי">
           {(today ? week(days, today) : Array.from({ length: 7 }, () => ({ day: "", done: false }))).map((d, k) => (
             <span key={k} className="flex flex-1 flex-col items-center gap-1">
               <span className={`week-dot ${d.done ? "on" : ""} ${d.day === today ? "today" : ""}`}>{d.done ? "✓" : ""}</span>
@@ -100,6 +100,14 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
                   {unitDone ? "🏆 הושלמה" : `${u.stages.filter((s) => passed.has(s.key)).length}/${u.stages.length}`}
                 </span>
               </div>
+              {(() => {
+                const j = ui > 0 && !open.has(u.stages[0].key) ? jumpTarget(roadmap, ui, passed) : null;
+                return j ? (
+                  <Link href={`/c/${slug}/learn/jump-${ui}`} className="jump-link mx-auto mt-3 flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[14px] font-semibold" style={{ ["--unit" as string]: color }}>
+                    🔑 כבר יודעים? קפיצה ליחידה {ui + 1}
+                  </Link>
+                ) : null;
+              })()}
               <ol className="mt-5 flex flex-col items-center gap-9">
                 {u.stages.map((s, si) => {
                   const sway = SWAY[(starts[ui] + si) % SWAY.length];

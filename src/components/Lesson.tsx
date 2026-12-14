@@ -11,8 +11,8 @@ import { TestRunner } from "./TestRunner";
 import { WidgetFrame } from "./WidgetFrame";
 import { useProgress } from "./StudentProgress";
 import { btn, card } from "./ui";
-import { pickReview, type Question } from "@/lib/quiz";
-import { DAILY_SIZE, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
+import { pickReview, shuffle, type Question } from "@/lib/quiz";
+import { DAILY_SIZE, JUMP_SIZE, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
 
 type Concepts = Record<string, { title: string; topic: string }>;
@@ -77,6 +77,11 @@ export function Lesson({
         </button>
       </div>
     );
+  // Jump to the top first (no smooth scroll: scrolling while the card fades in made it shake), then show the card.
+  const go = (k: number) => {
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
+    setI(k);
+  };
   const c = cards[Math.min(i, total - 1)];
   const last = i >= total - 1;
   return (
@@ -95,7 +100,7 @@ export function Lesson({
       </div>
       <div className="sticky bottom-3 flex gap-2 pt-2">
         {i > 0 && (
-          <button type="button" className={`${btn.ghost} bg-card`} onClick={() => setI(i - 1)} aria-label="הכרטיס הקודם">
+          <button type="button" className={`${btn.ghost} bg-card`} onClick={() => go(i - 1)} aria-label="הכרטיס הקודם">
             →
           </button>
         )}
@@ -104,7 +109,7 @@ export function Lesson({
             בואו נבדוק את עצמנו ✎
           </button>
         ) : (
-          <button type="button" className={`${btn.primary} flex-1`} onClick={() => { setI(i + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+          <button type="button" className={`${btn.primary} flex-1`} onClick={() => go(i + 1)}>
             הבא
           </button>
         )}
@@ -155,6 +160,58 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
       >
         מתחילים
       </button>
+    </div>
+  );
+}
+
+/** Jump ahead to a unit: all-correct answers on a few questions from the stages it skips. */
+export function JumpTest({ slug, roadmap, unit, pool, concepts }: { slug: string; roadmap: Roadmap; unit: number; pool: Question[]; concepts: Concepts }) {
+  const p = useProgress(slug);
+  const [quiz, setQuiz] = useState<{ qs: Question[]; skip: string[] } | null>(null);
+  const [round, setRound] = useState(0);
+  const passed = new Set(Object.keys(p.stages ?? {}));
+  const target = jumpTarget(roadmap, unit, passed);
+  const name = `יחידה ${unit + 1}`;
+  const title = `קפיצה ל${name}: ${roadmap.units[unit]?.title ?? ""}`;
+
+  if (quiz)
+    return (
+      <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz.qs} concepts={concepts} againHref={`/c/${slug}/learn/jump-${unit}`} local lesson={{ stage: null, title, jump: quiz.skip, jumpTo: name }} />
+    );
+
+  const mine = target ? pool.filter((q) => q.kind === "mcq" && q.concept_key && target.concepts.includes(q.concept_key)) : [];
+  if (!target || mine.length === 0)
+    return (
+      <div className={`${card} rise mt-4 p-6 text-center`}>
+        <div className="text-4xl">🗺️</div>
+        <div className="mt-2 text-lg font-bold text-accent">{target ? "אין עדיין שאלות לקפיצה הזו" : `${name} כבר פתוחה`}</div>
+        <Link href={`/c/${slug}`} className={`${btn.primary} mt-4 w-full`}>
+          למפה
+        </Link>
+      </div>
+    );
+  const n = Math.min(JUMP_SIZE, mine.length);
+  return (
+    <div className={`${card} rise mt-4 p-6 text-center`}>
+      <div className="text-4xl">🔑</div>
+      <div className="mt-2 text-lg font-bold text-accent">{title}</div>
+      <p className="mt-2 text-[15px]">
+        {n} שאלות מסכמות על מה שמדלגים עליו ({target.skip.length} שלבים). כדי לקפוץ צריך שכל התשובות יהיו נכונות.
+      </p>
+      <button
+        type="button"
+        className={`${btn.primary} mt-4 w-full`}
+        onClick={() => {
+          // One question from each concept first, so the test covers the whole skipped part.
+          setQuiz({ qs: stageQuestions(mine, shuffle(target.concepts), Math.random, n), skip: target.skip.map((s) => s.key) });
+          setRound((r) => r + 1);
+        }}
+      >
+        מתחילים
+      </button>
+      <Link href={`/c/${slug}`} className="mt-3 block text-[14px] text-muted underline">
+        לא עכשיו
+      </Link>
     </div>
   );
 }

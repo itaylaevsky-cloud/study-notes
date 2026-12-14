@@ -13,6 +13,7 @@ const latin = Noto_Sans({ variable: "--font-noto-sans", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: appName(),
   description: "Study Notes - דפי סיכום ומבחנים לכל קורס",
+  ...(studentCourse() ? { icons: { apple: "/icons/fourier-apple.png" } } : {}),
 };
 
 export const viewport: Viewport = {

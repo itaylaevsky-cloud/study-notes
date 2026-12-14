@@ -93,3 +93,22 @@ test("checkRoadmap refuses unknown concepts and duplicate keys", () => {
   assert.match(checkRoadmap({ units: [{ title: "A", stages: [R.units[0].stages[0], R.units[0].stages[0]] }] }, known) ?? "", /duplicate/);
   assert.equal(checkRoadmap({}, known), "no units");
 });
+
+test("jump: skips the unpassed stages before the unit, and passes them only with every answer right", async () => {
+  const { jumpTarget } = await import("../src/lib/roadmap");
+  assert.equal(jumpTarget(R, 0, new Set()), null);
+  const t = jumpTarget(R, 1, new Set(["a1"]));
+  assert.deepEqual(t?.skip.map((s) => s.key), ["a2"]);
+  assert.deepEqual(t?.concepts, ["y"]);
+  assert.equal(jumpTarget(R, 1, new Set(["a1", "a2"])), null);
+  const right = { question_id: "1", concept_key: "y", correct: true };
+  const ok = applyLesson(EMPTY, [right, right], null, "2026-12-14", "t", ["a1", "a2"]);
+  assert.equal(ok.outcome.passed, true);
+  assert.deepEqual(Object.keys(ok.next.stages ?? {}).sort(), ["a1", "a2"]);
+  assert.equal(ok.next.stages?.a1.stars, 0);
+  assert.deepEqual([...unlocked(R, new Set(Object.keys(ok.next.stages ?? {})))].sort(), ["a1", "a2", "b1"]);
+  const bad = applyLesson(EMPTY, [right, { ...right, correct: false }], null, "2026-12-14", "t", ["a1", "a2"]);
+  assert.equal(bad.outcome.passed, false);
+  assert.deepEqual(bad.next.stages, {});
+  assert.match(checkRoadmap({ units: [{ title: "A", stages: [{ key: "jump-1", title: "x", concepts: ["x"] }] }] }, new Set(["x"])) ?? "", /reserved/);
+});

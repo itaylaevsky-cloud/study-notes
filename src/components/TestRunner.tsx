@@ -42,7 +42,7 @@ export function TestRunner({
   /** Student mode: keep the result on this phone instead of the database. */
   local?: boolean;
   /** Learning path (student mode): a stage quiz, or the daily practice when stage is null. */
-  lesson?: { stage: string | null; title: string };
+  lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string };
 }) {
   // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
   // The review test already picks and orders questions randomly on the server, so this still varies.
@@ -75,7 +75,7 @@ export function TestRunner({
   async function save(all: Answer[]) {
     setSaved("saving");
     if (local && lesson) {
-      const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()));
+      const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()), lesson.jump);
       setOutcome(o);
       setSaved(o ? "yes" : "error");
       return;
@@ -100,7 +100,7 @@ export function TestRunner({
     const wrong = questions.filter((qq, k) => !answers[k]?.correct);
     return (
       <div className="space-y-4">
-        {lesson && <LessonDone slug={slug} outcome={outcome} answers={answers} title={lesson.title} daily={lesson.stage === null} againHref={againHref} />}
+        {lesson && <LessonDone slug={slug} outcome={outcome} answers={answers} title={lesson.title} daily={lesson.stage === null && !lesson.jump} jumpTo={lesson.jump ? (lesson.jumpTo ?? "") : undefined} againHref={againHref} />}
         {!lesson && (
         <div className={`${card} pop flex flex-col items-center p-5 text-center`}>
           <div className="text-[15px] text-muted">{title}</div>
