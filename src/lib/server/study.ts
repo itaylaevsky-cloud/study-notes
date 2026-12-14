@@ -1,5 +1,6 @@
 // All reads and writes of the study schema. The AI writes most data; the app mostly reads.
 import "server-only";
+import { checkRoadmap, type Roadmap } from "@/lib/roadmap";
 import { db, must } from "./db";
 import type { Concept, Course, Session, Sheet } from "../types";
 import { mastery, pickReview, WEAK, type Answer, type Question } from "../quiz";
@@ -210,6 +211,13 @@ export async function reviewPool(courseId: string): Promise<{ questions: Questio
     .slice(0, 2)
     .map((s) => s.id);
   return { questions: must(questions) as Question[], newest };
+}
+
+/** The learning path of a course (study.roadmap), or null when there is none or it does not check out. */
+export async function getRoadmap(courseId: string, concepts: Set<string>): Promise<Roadmap | null> {
+  const { data, error } = await db().from("roadmap").select("content").eq("course_id", courseId).maybeSingle();
+  if (error || !data) return null;
+  return checkRoadmap(data.content, concepts) ? null : (data.content as Roadmap);
 }
 
 export async function conceptTitles(courseId: string): Promise<Record<string, { title: string; topic: string }>> {

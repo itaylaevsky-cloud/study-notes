@@ -4,11 +4,12 @@ import { notFound } from "next/navigation";
 import { Chip, Ring, TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { CopyButton } from "@/components/CopyButton";
-import { conceptTitles, courseMastery, getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
+import { conceptTitles, courseMastery, getRoadmap, getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
 import { kindLabel, type Session } from "@/lib/types";
 import { scoreTone } from "@/lib/quiz";
 import { studentCourse } from "@/lib/mode";
 import { StudentCourseHeader } from "@/components/StudentProgress";
+import { RoadmapView } from "@/components/RoadmapView";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +30,8 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       student ? null : courseMastery(course.id),
       student ? conceptTitles(course.id) : {},
     ]);
-    data = { course, sessions, sheet, counts, weak, attempts, level, titles };
+    const roadmap = student ? await getRoadmap(course.id, new Set(Object.keys(titles))) : null;
+    data = { course, sessions, sheet, counts, weak, attempts, level, titles, roadmap };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
@@ -39,7 +41,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </main>
     );
   }
-  const { course, sessions, sheet, counts, weak, attempts, level, titles } = data;
+  const { course, sessions, sheet, counts, weak, attempts, level, titles, roadmap } = data;
   const groups: [string, Session[]][] = [
     ["הרצאות", sessions.filter((s) => s.kind === "lecture")],
     ["תרגולים", sessions.filter((s) => s.kind === "recitation")],
@@ -54,7 +56,9 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
           </Link>
         )}
       </TopBar>
-      {student ? (
+      {roadmap ? (
+        <RoadmapView slug={course.slug} title={course.name_he} roadmap={roadmap} />
+      ) : student ? (
         <StudentCourseHeader title={course.name_he} slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
       ) : (
       <div className={`${card} rise mt-1 flex items-center gap-4 p-4`}>
@@ -88,7 +92,8 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </div>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
+      {roadmap && <h2 className="mt-6 mb-2 text-[15px] font-semibold text-muted">עוד כלים</h2>}
+      <div className={roadmap ? "grid grid-cols-2 gap-3" : "mt-3 grid grid-cols-2 gap-3"}>
         <Link href={`/c/${course.slug}/sheet`} className={`${card} lift rise flex flex-col p-4 active:bg-accent-soft`}>
           <span className="flex h-10 w-10 items-center justify-center rounded-xl text-xl text-white" style={{ background: "var(--c-formula)" }}>
             ☰
@@ -133,7 +138,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </div>
 
       {groups.map(([label, list]) =>
-        list.length ? (
+        list.length && !roadmap ? (
           <section key={label} className="mt-6">
             <h2 className="mb-2 text-[15px] font-semibold text-muted">{label}</h2>
             <ul className="space-y-2">

@@ -1,0 +1,158 @@
+"use client";
+
+// Student mode home: streak, XP and the week, the daily practice, and the learning path:
+// units as banners, stages as round nodes on a winding path (passed, current, locked).
+import Link from "next/link";
+import { useSyncExternalStore } from "react";
+import { MdInline } from "./Md";
+import { useProgress } from "./StudentProgress";
+import { card } from "./ui";
+import { allStages, dayOf, streak, unlocked, week, type Roadmap } from "@/lib/roadmap";
+
+const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
+// Sideways offset of the nodes along the path (a gentle S curve).
+const SWAY = [0, 52, 72, 40, -10, -55, -70, -38];
+const WEEKDAY = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
+
+// Today's date only exists on the phone; the server renders a neutral placeholder.
+function useToday(): string | null {
+  return useSyncExternalStore(
+    () => () => {},
+    () => dayOf(new Date()),
+    () => null,
+  );
+}
+
+export function RoadmapView({ slug, title, roadmap }: { slug: string; title: string; roadmap: Roadmap }) {
+  const p = useProgress(slug);
+  const today = useToday();
+  const results = p.stages ?? {};
+  const passed = new Set(Object.keys(results));
+  const open = unlocked(roadmap, passed);
+  const stages = allStages(roadmap);
+  const current = stages.find((s) => !passed.has(s.key))?.key;
+  const days = p.days ?? [];
+  const run = today ? streak(days, today) : 0;
+  const doneToday = !!today && days.includes(today);
+  const done = stages.filter((s) => passed.has(s.key)).length;
+  const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
+
+  return (
+    <>
+      <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-[13px] opacity-85">מפת הלמידה</div>
+            <div className="mt-0.5 text-2xl font-bold">{title}</div>
+            <div className="mt-1 text-[14px] opacity-90">
+              {done}/{stages.length} שלבים הושלמו
+            </div>
+          </div>
+          <div className="flex shrink-0 gap-2">
+            <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
+              <span className="flame">🔥</span>
+              <b>{run}</b>
+            </div>
+            <div className="hero-stat" aria-label={`${p.xp ?? 0} נקודות ניסיון`}>
+              <span>⚡</span>
+              <b>{p.xp ?? 0}</b>
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex justify-between gap-1" aria-label="השבוע">
+          {(today ? week(days, today) : Array.from({ length: 7 }, () => ({ day: "", done: false }))).map((d, k) => (
+            <span key={k} className="flex flex-1 flex-col items-center gap-1">
+              <span className={`week-dot ${d.done ? "on" : ""} ${d.day === today ? "today" : ""}`}>{d.done ? "✓" : ""}</span>
+              <span className="text-[11px] opacity-80">{d.day ? WEEKDAY[new Date(d.day + "T12:00").getDay()] : ""}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <Link href={`/c/${slug}/learn/daily`} className={`${card} lift rise mt-3 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+        <span className="daily-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl">{doneToday ? "✓" : "🎯"}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[17px] font-bold text-accent">תרגול יומי</span>
+          <span className="block text-[13.5px] text-muted">
+            {doneToday ? "היום כבר תרגלתם, הרצף שמור. אפשר עוד סבב." : run > 0 ? `5 שאלות קצרות כדי לשמור על רצף של ${run} ימים` : "5 שאלות קצרות ביום, ומתחילים רצף"}
+          </span>
+        </span>
+        <span className="text-muted">‹</span>
+      </Link>
+
+      <div className="mt-4 space-y-6 pb-2">
+        {roadmap.units.map((u, ui) => {
+          const color = u.color ?? UNIT_COLORS[ui % UNIT_COLORS.length];
+          const unitDone = u.stages.every((s) => passed.has(s.key));
+          return (
+            <section key={ui}>
+              <div className="unit-banner rise flex items-center gap-3 rounded-2xl px-4 py-3 text-white" style={{ ["--unit" as string]: color }}>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[12.5px] opacity-85">
+                    יחידה {ui + 1}
+                    {u.subtitle ? ` · ${u.subtitle}` : ""}
+                  </span>
+                  <span className="block text-lg font-bold">
+                    <MdInline>{u.title}</MdInline>
+                  </span>
+                </span>
+                <span className="rounded-full bg-white/20 px-2.5 py-1 text-[13px] font-semibold">
+                  {unitDone ? "🏆 הושלמה" : `${u.stages.filter((s) => passed.has(s.key)).length}/${u.stages.length}`}
+                </span>
+              </div>
+              <ol className="mt-5 flex flex-col items-center gap-9">
+                {u.stages.map((s, si) => {
+                  const sway = SWAY[(starts[ui] + si) % SWAY.length];
+                  const r = results[s.key];
+                  const isOpen = open.has(s.key);
+                  const isCurrent = s.key === current;
+                  const state = r ? "done" : isCurrent ? "current" : isOpen ? "open" : "locked";
+                  const node = (
+                    <>
+                      {isCurrent && <span className="node-bubble">{passed.size ? "המשיכו!" : "מתחילים כאן"}</span>}
+                      <span className={`path-node ${state}`} style={{ ["--unit" as string]: color }}>
+                        <span className="path-node-face">{state === "locked" ? "🔒" : r ? "✓" : (s.icon ?? "★")}</span>
+                      </span>
+                      <span className="mt-1.5 block max-w-[10rem] text-center text-[13.5px] font-medium leading-tight">
+                        <MdInline>{s.title}</MdInline>
+                      </span>
+                      {r && (
+                        <span className="node-stars" aria-label={`${r.stars} כוכבים`}>
+                          {[0, 1, 2].map((k) => (
+                            <span key={k} className={k < r.stars ? "on" : ""}>
+                              ★
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </>
+                  );
+                  return (
+                    <li key={s.key} className="relative flex flex-col items-center" style={{ transform: `translateX(${sway}px)` }}>
+                      {state === "locked" ? (
+                        <span className="flex flex-col items-center opacity-70" aria-disabled>
+                          {node}
+                        </span>
+                      ) : (
+                        <Link href={`/c/${slug}/learn/${s.key}`} className="flex flex-col items-center">
+                          {node}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          );
+        })}
+        {stages.length > 0 && passed.size === stages.length && (
+          <div className={`${card} pop p-4 text-center`}>
+            <div className="text-3xl">🏆</div>
+            <div className="mt-1 font-bold text-accent">סיימתם את כל המפה!</div>
+            <p className="text-[14px] text-muted">התרגול היומי ממשיך לשאול על הכל, כדי שהחומר יישאר טרי.</p>
+          </div>
+        )}
+      </div>
+    </>
+  );
+}

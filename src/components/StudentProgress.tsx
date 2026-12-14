@@ -12,7 +12,7 @@ import { WEAK, mastery, pickReview, scoreTone, type Question } from "@/lib/quiz"
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
-function useProgress(slug: string): Progress {
+export function useProgress(slug: string): Progress {
   return useSyncExternalStore(
     subscribeProgress,
     () => readProgress(slug),

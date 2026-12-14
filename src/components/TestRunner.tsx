@@ -9,7 +9,9 @@ import { useMemo, useState } from "react";
 import { Md } from "./Md";
 import { Ring, btn, card } from "./ui";
 import { optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
-import { saveAttempt } from "@/lib/localProgress";
+import { saveAttempt, saveLesson, type LessonOutcome } from "@/lib/localProgress";
+import { dayOf } from "@/lib/roadmap";
+import { LessonDone } from "./LessonDone";
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
@@ -29,6 +31,7 @@ export function TestRunner({
   concepts,
   againHref,
   local = false,
+  lesson,
 }: {
   slug: string;
   kind: "session" | "review";
@@ -38,6 +41,8 @@ export function TestRunner({
   againHref: string;
   /** Student mode: keep the result on this phone instead of the database. */
   local?: boolean;
+  /** Learning path (student mode): a stage quiz, or the daily practice when stage is null. */
+  lesson?: { stage: string | null; title: string };
 }) {
   // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
   // The review test already picks and orders questions randomly on the server, so this still varies.
@@ -50,6 +55,7 @@ export function TestRunner({
   const [chosen, setChosen] = useState<number | null>(null); // original option index
   const [revealed, setRevealed] = useState(false);
   const [saved, setSaved] = useState<"no" | "saving" | "yes" | "error">("no");
+  const [outcome, setOutcome] = useState<LessonOutcome | null>(null);
 
   const done = answers.length === questions.length;
   const q = questions[i];
@@ -68,6 +74,12 @@ export function TestRunner({
 
   async function save(all: Answer[]) {
     setSaved("saving");
+    if (local && lesson) {
+      const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()));
+      setOutcome(o);
+      setSaved(o ? "yes" : "error");
+      return;
+    }
     if (local) {
       setSaved(saveAttempt(slug, all, kind) ? "yes" : "error");
       return;
@@ -88,6 +100,8 @@ export function TestRunner({
     const wrong = questions.filter((qq, k) => !answers[k]?.correct);
     return (
       <div className="space-y-4">
+        {lesson && <LessonDone slug={slug} outcome={outcome} answers={answers} title={lesson.title} daily={lesson.stage === null} againHref={againHref} />}
+        {!lesson && (
         <div className={`${card} pop flex flex-col items-center p-5 text-center`}>
           <div className="text-[15px] text-muted">{title}</div>
           <div className="mt-3">
@@ -106,6 +120,7 @@ export function TestRunner({
             {saved === "saving" ? "שומר..." : saved === "yes" ? (local ? "נשמר בטלפון הזה. הנושאים החלשים מתעדכנים." : "נשמר. הנושאים החלשים מתעדכנים.") : saved === "error" ? "השמירה נכשלה (התוצאה לא נספרה)" : ""}
           </div>
         </div>
+        )}
 
         {wrong.length > 0 && (
           <section className="space-y-3">
@@ -140,7 +155,7 @@ export function TestRunner({
           </section>
         )}
 
-        <div className="flex gap-2">
+        <div className={lesson ? "hidden" : "flex gap-2"}>
           <a href={againHref} className={`${btn.primary} flex-1`}>
             {kind === "review" ? "מבחן חזרה נוסף" : "שוב"}
           </a>

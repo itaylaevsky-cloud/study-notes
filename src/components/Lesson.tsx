@@ -1,0 +1,160 @@
+"use client";
+
+// One stage of the learning path: the cheat sheet cards of its concepts, one at a time, then its quiz.
+// Also the daily practice (stage null): a few questions from the stages already passed, weak topics first.
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { Box } from "./Box";
+import { FigureView } from "./FigureView";
+import { Md, MdInline } from "./Md";
+import { TestRunner } from "./TestRunner";
+import { WidgetFrame } from "./WidgetFrame";
+import { useProgress } from "./StudentProgress";
+import { btn, card } from "./ui";
+import { pickReview, type Question } from "@/lib/quiz";
+import { DAILY_SIZE, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
+import type { SheetBlock } from "@/lib/types";
+
+type Concepts = Record<string, { title: string; topic: string }>;
+
+function CardBlock({ b }: { b: SheetBlock }) {
+  if (b.type === "prose") return <div className={`${card} p-4`}><Md>{b.md}</Md></div>;
+  if (b.type === "figure") return <FigureView id={b.figure_id} caption={b.caption} />;
+  if (b.type === "widget") return <WidgetFrame title={b.title} html={b.html} hint={b.hint} />;
+  return <Box kind={b.box_type} title={b.title} md={b.md} />;
+}
+
+export function Lesson({
+  slug,
+  roadmap,
+  stage,
+  unitTitle,
+  cards,
+  pool,
+  concepts,
+}: {
+  slug: string;
+  roadmap: Roadmap;
+  stage: Stage;
+  unitTitle: string;
+  cards: Card[];
+  pool: Question[];
+  concepts: Concepts;
+}) {
+  const p = useProgress(slug);
+  const passed = new Set(Object.keys(p.stages ?? {}));
+  const open = unlocked(roadmap, passed).has(stage.key);
+  const [i, setI] = useState(0);
+  const [quiz, setQuiz] = useState<Question[] | null>(null);
+  const [round, setRound] = useState(0);
+  const title = `${unitTitle}: ${stage.title}`;
+
+  if (!open)
+    return (
+      <div className={`${card} rise mt-4 p-6 text-center`}>
+        <div className="text-4xl">🔒</div>
+        <div className="mt-2 text-lg font-bold text-accent">השלב הזה עוד נעול</div>
+        <p className="mt-1 text-[15px] text-muted">מסיימים את השלב הקודם (לפחות 50% נכונות) והוא נפתח.</p>
+        <Link href={`/c/${slug}`} className={`${btn.primary} mt-4 w-full`}>
+          חזרה למפה
+        </Link>
+      </div>
+    );
+
+  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title }} />;
+
+  const total = cards.length;
+  const startQuiz = () => {
+    setQuiz(stageQuestions(pool, stage.concepts, Math.random));
+    setRound((r) => r + 1);
+  };
+  if (total === 0)
+    return (
+      <div className={`${card} rise mt-4 p-5 text-center`}>
+        <p>אין כרטיסים לשלב הזה, ישר לשאלות.</p>
+        <button type="button" className={`${btn.primary} mt-4 w-full`} onClick={startQuiz}>
+          לשאלות
+        </button>
+      </div>
+    );
+  const c = cards[Math.min(i, total - 1)];
+  const last = i >= total - 1;
+  return (
+    <div className="space-y-4">
+      <div className="lesson-bar" aria-label={`כרטיס ${i + 1} מתוך ${total}`}>
+        <span style={{ width: `${((i + 1) / (total + 1)) * 100}%` }} />
+      </div>
+      <div className="flex items-center justify-between text-[13px] text-muted">
+        <MdInline>{c.section}</MdInline>
+        <span>
+          {i + 1}/{total}
+        </span>
+      </div>
+      <div key={i} className="card-in">
+        <CardBlock b={c.block} />
+      </div>
+      <div className="sticky bottom-3 flex gap-2 pt-2">
+        {i > 0 && (
+          <button type="button" className={`${btn.ghost} bg-card`} onClick={() => setI(i - 1)} aria-label="הכרטיס הקודם">
+            →
+          </button>
+        )}
+        {last ? (
+          <button type="button" className={`${btn.primary} flex-1`} onClick={startQuiz}>
+            בואו נבדוק את עצמנו ✎
+          </button>
+        ) : (
+          <button type="button" className={`${btn.primary} flex-1`} onClick={() => { setI(i + 1); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            הבא
+          </button>
+        )}
+      </div>
+      {!last && (
+        <button type="button" className="w-full text-center text-[14px] text-muted underline" onClick={startQuiz}>
+          כבר מכירים את החומר? ישר לשאלות
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string; roadmap: Roadmap; pool: Question[]; concepts: Concepts }) {
+  const p = useProgress(slug);
+  const [quiz, setQuiz] = useState<Question[] | null>(null);
+  const [round, setRound] = useState(0);
+  const passed = useMemo(() => new Set(Object.keys(p.stages ?? {})), [p.stages]);
+  const learned = new Set(allStages(roadmap).filter((s) => passed.has(s.key)).flatMap((s) => s.concepts));
+  const mine = pool.filter((q) => q.kind === "mcq" && q.concept_key && learned.has(q.concept_key));
+
+  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title="תרגול יומי" questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/daily`} local lesson={{ stage: null, title: "תרגול יומי" }} />;
+
+  if (!mine.length)
+    return (
+      <div className={`${card} rise mt-4 p-6 text-center`}>
+        <div className="text-4xl">🌱</div>
+        <div className="mt-2 text-lg font-bold text-accent">עוד אין על מה לחזור</div>
+        <p className="mt-1 text-[15px] text-muted">התרגול היומי שואל על שלבים שכבר עברתם. מתחילים בשלב הראשון במפה.</p>
+        <Link href={`/c/${slug}`} className={`${btn.primary} mt-4 w-full`}>
+          למפה
+        </Link>
+      </div>
+    );
+  const n = Math.min(DAILY_SIZE, mine.length);
+  return (
+    <div className={`${card} rise mt-4 p-6 text-center`}>
+      <div className="text-4xl">🔥</div>
+      <div className="mt-2 text-lg font-bold text-accent">תרגול יומי</div>
+      <p className="mt-1 text-[15px]">{n} שאלות קצרות מהשלבים שעברתם, נושאים חלשים יופיעו יותר. דקה או שתיים, וזה שומר על הרצף.</p>
+      <button
+        type="button"
+        className={`${btn.primary} mt-4 w-full`}
+        onClick={() => {
+          setQuiz(pickReview(mine, p.strength, [], n));
+          setRound((r) => r + 1);
+        }}
+      >
+        מתחילים
+      </button>
+    </div>
+  );
+}

@@ -345,3 +345,45 @@ html { scroll-behavior: smooth; }
 :root[data-app="student"] .lift { box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--wave-1) 25%, transparent); }
 /* An inline formula and the text touching it never split across lines, see src/lib/mathGlue.ts */
 .math-glue { white-space: nowrap; }
+
+/* Learning path (src/components/RoadmapView.tsx, Lesson.tsx, LessonDone.tsx) */
+.hero-stat { display: flex; align-items: center; gap: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.18); padding: 6px 11px; font-size: 16px; }
+.hero-stat .flame { filter: grayscale(1); opacity: 0.7; transition: filter 0.3s; }
+.hero-stat.lit .flame { filter: none; opacity: 1; display: inline-block; animation: flame 1.6s ease-in-out infinite; }
+@keyframes flame { 0%, 100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.15) rotate(3deg); } }
+.week-dot { display: flex; height: 26px; width: 26px; align-items: center; justify-content: center; border-radius: 999px; background: rgb(255 255 255 / 0.16); font-size: 13px; font-weight: 700; }
+.week-dot.on { background: #ffb020; color: #3a2600; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.5); }
+.week-dot.today { outline: 2px dashed rgb(255 255 255 / 0.75); outline-offset: 2px; }
+.daily-icon { background: linear-gradient(135deg, #ff9a3c, #e8483b); color: #fff; }
+.unit-banner { background: linear-gradient(135deg, var(--unit), color-mix(in srgb, var(--unit) 60%, #0f8f82)); box-shadow: 0 8px 22px -12px var(--unit); }
+
+.path-node { position: relative; display: flex; height: 72px; width: 72px; align-items: center; justify-content: center; border-radius: 999px; transition: transform 0.15s; }
+.path-node-face { display: flex; height: 64px; width: 64px; align-items: center; justify-content: center; border-radius: 999px; font-size: 24px; font-weight: 700; color: #fff; }
+.path-node.open .path-node-face, .path-node.current .path-node-face { background: var(--unit); box-shadow: 0 6px 0 color-mix(in srgb, var(--unit) 60%, #000); }
+.path-node.done .path-node-face { background: linear-gradient(135deg, #ffc93c, #f08c00); box-shadow: 0 6px 0 #b86400; }
+.path-node.locked .path-node-face { background: var(--accent-soft); color: var(--muted); box-shadow: 0 6px 0 var(--line); font-size: 20px; }
+.path-node.current::before { content: ""; position: absolute; inset: -6px; border-radius: 999px; border: 4px solid var(--unit); opacity: 0.5; animation: node-pulse 1.8s ease-out infinite; }
+@keyframes node-pulse { 0% { transform: scale(0.92); opacity: 0.7; } 100% { transform: scale(1.25); opacity: 0; } }
+a:active .path-node { transform: translateY(4px); }
+a:active .path-node-face { box-shadow: 0 2px 0 color-mix(in srgb, var(--unit) 60%, #000); }
+.node-bubble { position: absolute; top: -34px; white-space: nowrap; border-radius: 10px; background: var(--card); padding: 3px 10px; font-size: 13px; font-weight: 700; color: var(--accent); box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); animation: bob 1.4s ease-in-out infinite; }
+.node-bubble::after { content: ""; position: absolute; bottom: -6px; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--card); }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.node-stars { display: flex; gap: 1px; font-size: 14px; color: var(--line); }
+.node-stars .on { color: #f0a400; }
+
+.lesson-bar { height: 12px; overflow: hidden; border-radius: 999px; background: var(--accent-soft); }
+.lesson-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--good), #6fd39a); transition: width 0.35s ease; }
+.card-in { animation: card-in 0.3s ease-out both; }
+@keyframes card-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+
+.lesson-star { font-size: 44px; line-height: 1; color: var(--line); }
+.lesson-star.on { color: #f0a400; animation: star-in 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes star-in { from { transform: scale(0) rotate(-40deg); } to { transform: none; } }
+.streak-bump { animation: pop 0.4s 0.8s ease-out both; }
+.confetti { pointer-events: none; position: absolute; inset: 0; overflow: hidden; }
+.confetti > span { position: absolute; top: -12px; height: 10px; width: 6px; border-radius: 2px; animation: confetti-fall 1.8s ease-in both; }
+@keyframes confetti-fall { to { transform: translate(var(--drift), 340px) rotate(540deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .path-node.current::before, .node-bubble, .hero-stat.lit .flame { animation: none; } }
+[data-motion="off"] .confetti { display: none; }

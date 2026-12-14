@@ -1,0 +1,49 @@
+import { notFound } from "next/navigation";
+import { TopBar } from "@/components/ui";
+import { SetupNeeded } from "@/components/SetupNeeded";
+import { DailyPractice, Lesson } from "@/components/Lesson";
+import { conceptTitles, getCourse, getRoadmap, latestSheet, reviewPool } from "@/lib/server/study";
+import { findStage, stageCards } from "@/lib/roadmap";
+
+export const dynamic = "force-dynamic";
+
+/** /c/[slug]/learn/<stage key> = one stage of the learning path; /learn/daily = the daily practice. */
+export default async function LearnPage({ params }: { params: Promise<{ slug: string; stage: string }> }) {
+  const { slug, stage: key } = await params;
+  let data;
+  try {
+    const course = await getCourse(slug);
+    if (!course) notFound();
+    const [concepts, sheet, pool] = await Promise.all([conceptTitles(course.id), latestSheet(course.id), reviewPool(course.id)]);
+    const roadmap = await getRoadmap(course.id, new Set(Object.keys(concepts)));
+    if (!roadmap) notFound();
+    data = { course, concepts, sheet, pool: pool.questions, roadmap };
+  } catch (e) {
+    if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
+    return (
+      <main>
+        <TopBar back={`/c/${slug}`} title="שלב" />
+        <SetupNeeded error={e} />
+      </main>
+    );
+  }
+  const { course, concepts, sheet, pool, roadmap } = data;
+  if (key === "daily")
+    return (
+      <main>
+        <TopBar back={`/c/${course.slug}`} title="תרגול יומי" />
+        <DailyPractice slug={course.slug} roadmap={roadmap} pool={pool} concepts={concepts} />
+      </main>
+    );
+  const found = findStage(roadmap, key);
+  if (!found) notFound();
+  const { unit, stage } = found;
+  const cards = sheet ? stageCards(sheet.content, stage.concepts) : [];
+  const want = new Set(stage.concepts);
+  return (
+    <main>
+      <TopBar back={`/c/${course.slug}`} title={stage.title} />
+      <Lesson slug={course.slug} roadmap={roadmap} stage={stage} unitTitle={unit.title} cards={cards} pool={pool.filter((q) => q.concept_key && want.has(q.concept_key))} concepts={concepts} />
+    </main>
+  );
+}

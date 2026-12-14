@@ -1,0 +1,161 @@
+// The learning path (student mode): units, each with a few stages. A stage names concepts; its lesson
+// is the cheat sheet blocks of those concepts, one card at a time, then a short quiz on them.
+// The path itself is stored in study.roadmap (migration 006). Pure functions, tested in tests/roadmap.test.ts.
+
+import type { Question } from "./quiz";
+import type { Sheet, SheetBlock } from "./types";
+
+export type Stage = { key: string; title: string; icon?: string; concepts: string[] };
+export type Unit = { title: string; subtitle?: string; color?: string; stages: Stage[] };
+export type Roadmap = { units: Unit[] };
+
+export type Card = { section: string; block: SheetBlock };
+
+/** Questions in one stage quiz at most. */
+export const STAGE_QUIZ = 7;
+/** Questions in the daily practice. */
+export const DAILY_SIZE = 5;
+/** A stage counts as passed from this score (percent). */
+export const PASS = 50;
+
+export function allStages(r: Roadmap): Stage[] {
+  return r.units.flatMap((u) => u.stages);
+}
+
+export function findStage(r: Roadmap, key: string): { unit: Unit; stage: Stage; index: number } | null {
+  let index = 0;
+  for (const unit of r.units)
+    for (const stage of unit.stages) {
+      if (stage.key === key) return { unit, stage, index };
+      index++;
+    }
+  return null;
+}
+
+function keyOf(b: SheetBlock): string | undefined {
+  return b.type === "prose" ? undefined : b.concept_key;
+}
+
+/**
+ * The cards of a stage, in sheet order. A block without a concept (an opening paragraph, an intuition box)
+ * belongs to the next block in its section that has one, or to the previous one when it closes the section.
+ */
+export function stageCards(sheet: Sheet, concepts: string[]): Card[] {
+  const want = new Set(concepts);
+  const out: Card[] = [];
+  for (const sec of sheet.sections) {
+    const owner: (string | undefined)[] = sec.blocks.map(keyOf);
+    for (let i = 0; i < owner.length; i++) {
+      if (owner[i]) continue;
+      const next = owner.slice(i + 1).find(Boolean);
+      const prev = [...owner.slice(0, i)].reverse().find(Boolean);
+      owner[i] = next ?? prev;
+    }
+    sec.blocks.forEach((b, i) => {
+      const k = owner[i];
+      if (k && want.has(k)) out.push({ section: sec.title_he, block: b });
+    });
+  }
+  return out;
+}
+
+/** The quiz of a stage: its questions, multiple choice first (repeatable order from `rand`). */
+export function stageQuestions(questions: Question[], concepts: string[], rand: () => number, n = STAGE_QUIZ): Question[] {
+  const want = new Set(concepts);
+  const mine = questions.filter((q) => q.concept_key && want.has(q.concept_key));
+  const shuffled = (xs: Question[]) => {
+    const a = [...xs];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  // Every concept gets a question before any concept gets a second one.
+  const byConcept = concepts.map((c) => shuffled(mine.filter((q) => q.concept_key === c && q.kind === "mcq")));
+  const picked: Question[] = [];
+  for (let round = 0; picked.length < n; round++) {
+    const layer = byConcept.map((l) => l[round]).filter(Boolean);
+    if (!layer.length) break;
+    picked.push(...layer.slice(0, n - picked.length));
+  }
+  // One open question at the end, if there is room.
+  const open = shuffled(mine.filter((q) => q.kind === "open"))[0];
+  if (open && picked.length < n) picked.push(open);
+  else if (open && picked.length >= 4) picked[picked.length - 1] = open;
+  return picked;
+}
+
+/** Stage keys that can be opened: every passed stage, and the first one not passed yet. */
+export function unlocked(r: Roadmap, passed: Set<string>): Set<string> {
+  const out = new Set<string>();
+  for (const s of allStages(r)) {
+    out.add(s.key);
+    if (!passed.has(s.key)) break;
+  }
+  for (const k of passed) out.add(k);
+  return out;
+}
+
+/** "YYYY-MM-DD" of a date in the phone's own time zone. */
+export function dayOf(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function prevDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return dayOf(new Date(y, m - 1, d - 1, 12));
+}
+
+/** Days in a row with practice, ending today, or yesterday when today has none yet (it is still alive). */
+export function streak(days: string[], today: string): number {
+  const set = new Set(days);
+  let d = set.has(today) ? today : prevDay(today);
+  let n = 0;
+  while (set.has(d)) {
+    n++;
+    d = prevDay(d);
+  }
+  return n;
+}
+
+/** The last 7 days, oldest first, and whether each had practice. */
+export function week(days: string[], today: string): { day: string; done: boolean }[] {
+  const set = new Set(days);
+  const out: { day: string; done: boolean }[] = [];
+  let d = today;
+  for (let i = 0; i < 7; i++) {
+    out.unshift({ day: d, done: set.has(d) });
+    d = prevDay(d);
+  }
+  return out;
+}
+
+/** Stars for a stage score: 3 from 90%, 2 from 70%, 1 for a pass, 0 below it. */
+export function stars(score: number): number {
+  return score >= 90 ? 3 : score >= 70 ? 2 : score >= PASS ? 1 : 0;
+}
+
+/** XP: 10 for each right answer, 5 for finishing. */
+export function xpFor(correct: number): number {
+  return correct * 10 + 5;
+}
+
+/** Checks a roadmap read from the database; returns a reason, or null when it is fine. */
+export function checkRoadmap(r: unknown, concepts: Set<string>): string | null {
+  const u = (r as Roadmap)?.units;
+  if (!Array.isArray(u) || !u.length) return "no units";
+  const keys = new Set<string>();
+  for (const unit of u) {
+    if (typeof unit?.title !== "string" || !Array.isArray(unit.stages) || !unit.stages.length) return "bad unit";
+    for (const s of unit.stages) {
+      if (typeof s?.key !== "string" || typeof s.title !== "string" || !Array.isArray(s.concepts) || !s.concepts.length) return "bad stage";
+      if (keys.has(s.key)) return `duplicate stage ${s.key}`;
+      keys.add(s.key);
+      if (s.key === "daily") return "stage key 'daily' is reserved";
+      for (const c of s.concepts) if (!concepts.has(c)) return `unknown concept ${c}`;
+    }
+  }
+  return null;
+}

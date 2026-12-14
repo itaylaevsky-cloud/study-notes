@@ -1,0 +1,95 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { checkRoadmap, dayOf, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
+import { EMPTY, applyLesson } from "../src/lib/localProgress";
+import { seeded, type Question } from "../src/lib/quiz";
+import type { Sheet } from "../src/lib/types";
+
+const R: Roadmap = {
+  units: [
+    { title: "A", stages: [{ key: "a1", title: "1", concepts: ["x"] }, { key: "a2", title: "2", concepts: ["y"] }] },
+    { title: "B", stages: [{ key: "b1", title: "3", concepts: ["z"] }] },
+  ],
+};
+
+test("unlocked: passed stages and the first one not passed", () => {
+  assert.deepEqual([...unlocked(R, new Set())], ["a1"]);
+  assert.deepEqual([...unlocked(R, new Set(["a1"]))].sort(), ["a1", "a2"]);
+  assert.deepEqual([...unlocked(R, new Set(["a1", "a2"]))].sort(), ["a1", "a2", "b1"]);
+});
+
+test("streak counts days in a row and survives until the end of today", () => {
+  assert.equal(streak(["2026-12-12", "2026-12-13", "2026-12-14"], "2026-12-14"), 3);
+  assert.equal(streak(["2026-12-12", "2026-12-13"], "2026-12-14"), 2);
+  assert.equal(streak(["2026-12-11", "2026-12-13"], "2026-12-15"), 0);
+  assert.equal(streak(["2026-02-28", "2026-03-01"], "2026-03-01"), 2);
+  assert.equal(streak([], "2026-12-14"), 0);
+  const w = week(["2026-12-14"], "2026-12-14");
+  assert.equal(w.length, 7);
+  assert.deepEqual(w[6], { day: "2026-12-14", done: true });
+  assert.equal(w[0].day, "2026-12-08");
+  assert.equal(dayOf(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
+});
+
+test("stage cards take blocks of the stage concepts, with unkeyed blocks joining the next keyed one", () => {
+  const sheet: Sheet = {
+    title: "t",
+    sections: [
+      {
+        topic: "s",
+        title_he: "ס",
+        blocks: [
+          { type: "prose", md: "intro" },
+          { type: "box", box_type: "concept", title: "x def", md: "", concept_key: "x" },
+          { type: "box", box_type: "intuition", title: "why", md: "" },
+          { type: "box", box_type: "formula", title: "y", md: "", concept_key: "y" },
+          { type: "prose", md: "closing" },
+        ],
+      },
+    ],
+  };
+  assert.deepEqual(stageCards(sheet, ["x"]).map((c) => (c.block.type === "prose" ? c.block.md : c.block.type === "box" ? c.block.title : "")), ["intro", "x def"]);
+  assert.deepEqual(stageCards(sheet, ["y"]).map((c) => (c.block.type === "prose" ? c.block.md : c.block.type === "box" ? c.block.title : "")), ["why", "y", "closing"]);
+});
+
+const q = (id: string, concept: string, kind: "mcq" | "open" = "mcq"): Question => ({
+  id, session_id: null, concept_key: concept, kind, in_session_test: true, difficulty: 2, question_md: id,
+  options: kind === "mcq" ? ["a", "b", "c", "d"] : null, correct_index: kind === "mcq" ? 0 : null, answer_md: null, explanation_md: null,
+});
+
+test("stage quiz covers every concept before repeating, ends with one open question", () => {
+  const pool = [q("x1", "x"), q("x2", "x"), q("x3", "x"), q("y1", "y"), q("o", "y", "open"), q("z1", "z")];
+  const picked = stageQuestions(pool, ["x", "y"], seeded("s"), 4);
+  assert.equal(picked.length, 4);
+  assert.deepEqual(new Set(picked.slice(0, 2).map((p) => p.concept_key)), new Set(["x", "y"]));
+  assert.equal(picked[3].id, "o");
+  assert.ok(!picked.some((p) => p.concept_key === "z"));
+});
+
+test("a lesson adds XP, the day, and the best stars of a passed stage", () => {
+  const right = { question_id: "1", concept_key: "x", correct: true };
+  const wrong = { ...right, correct: false };
+  const a = applyLesson(EMPTY, [right, right, wrong], "a1", "2026-12-14", "t");
+  assert.equal(a.outcome.passed, true);
+  assert.equal(a.outcome.xp, 25);
+  assert.equal(a.outcome.streak, 1);
+  assert.equal(a.outcome.firstToday, true);
+  assert.equal(a.next.stages?.a1.stars, 1);
+  const b = applyLesson(a.next, [wrong, wrong], "a1", "2026-12-14", "t");
+  assert.equal(b.outcome.passed, false);
+  assert.equal(b.outcome.firstToday, false);
+  assert.equal(b.next.stages?.a1.best, 67);
+  assert.equal(b.next.xp, 30);
+  const c = applyLesson(b.next, [right], null, "2026-12-15", "t");
+  assert.equal(c.outcome.streak, 2);
+  assert.equal(stars(95), 3);
+  assert.equal(stars(40), 0);
+});
+
+test("checkRoadmap refuses unknown concepts and duplicate keys", () => {
+  const known = new Set(["x", "y", "z"]);
+  assert.equal(checkRoadmap(R, known), null);
+  assert.match(checkRoadmap(R, new Set(["x"])) ?? "", /unknown concept/);
+  assert.match(checkRoadmap({ units: [{ title: "A", stages: [R.units[0].stages[0], R.units[0].stages[0]] }] }, known) ?? "", /duplicate/);
+  assert.equal(checkRoadmap({}, known), "no units");
+});

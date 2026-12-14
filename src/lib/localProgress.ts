@@ -2,11 +2,21 @@
 // Same strength rule as study.record_attempt: start 0.5, move 30% toward the result each time.
 
 import type { Answer } from "./quiz";
+import { PASS, stars as starsFor, streak, xpFor } from "./roadmap";
+
+export type StageResult = { stars: number; best: number; at: string };
 
 export type Progress = {
   strength: Record<string, number>;
   attempts: { kind: string; score: number; at: string }[];
+  /** Learning path: best result of each stage (by stage key). */
+  stages?: Record<string, StageResult>;
+  /** Days with practice ("YYYY-MM-DD", phone time), for the streak. */
+  days?: string[];
+  xp?: number;
 };
+
+export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number };
 
 export const EMPTY: Progress = { strength: {}, attempts: [] };
 const KEY = (slug: string) => `sn-progress:${slug}`;
@@ -22,7 +32,31 @@ export function applyAnswers(p: Progress, answers: Answer[], kind: string, at: s
   }
   const score = answers.length ? answers.filter((a) => a.correct).length / answers.length : 0;
   const attempts = [...p.attempts, { kind, score: Math.round(score * 1000) / 1000, at }].slice(-30);
-  return { strength, attempts };
+  return { ...p, strength, attempts };
+}
+
+/**
+ * The progress after a finished lesson (a stage quiz, or the daily practice when `stage` is null):
+ * strengths as in any test, the day counts toward the streak, XP is added, and a passed stage keeps its best stars.
+ */
+export function applyLesson(p: Progress, answers: Answer[], stage: string | null, today: string, at: string): { next: Progress; outcome: LessonOutcome } {
+  const base = applyAnswers(p, answers, stage ? "stage" : "daily", at);
+  const correct = answers.filter((a) => a.correct).length;
+  const score = answers.length ? Math.round((100 * correct) / answers.length) : 0;
+  const passed = score >= PASS;
+  const xp = xpFor(correct);
+  const oldDays = p.days ?? [];
+  const firstToday = !oldDays.includes(today);
+  const days = firstToday ? [...oldDays, today].slice(-400) : oldDays;
+  const stagesNow = { ...(p.stages ?? {}) };
+  const st = starsFor(score);
+  if (stage && passed) {
+    const old = stagesNow[stage];
+    if (!old || score > old.best) stagesNow[stage] = { stars: Math.max(st, old?.stars ?? 0), best: score, at };
+  }
+  const totalXp = (p.xp ?? 0) + xp;
+  const next: Progress = { ...base, stages: stagesNow, days, xp: totalXp };
+  return { next, outcome: { score, xp, stars: st, passed, streak: streak(days, today), firstToday, totalXp } };
 }
 
 function parse(raw: string | null): Progress {
@@ -56,6 +90,17 @@ export function saveAttempt(slug: string, answers: Answer[], kind: string): bool
     return true;
   } catch {
     return false;
+  }
+}
+
+export function saveLesson(slug: string, answers: Answer[], stage: string | null, today: string): LessonOutcome | null {
+  try {
+    const { next, outcome } = applyLesson(readProgress(slug), answers, stage, today, new Date().toISOString());
+    localStorage.setItem(KEY(slug), JSON.stringify(next));
+    window.dispatchEvent(new Event(EVENT));
+    return outcome;
+  } catch {
+    return null;
   }
 }
 

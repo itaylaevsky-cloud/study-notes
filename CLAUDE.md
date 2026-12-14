@@ -49,6 +49,7 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Own Supabase project `harmonic-analysis-students`, id `aparklhxaivpqxzhbtal` (Frankfurt), same `study` schema and functions; `study.rules` there is a pointer to rules version 3. Content is pushed with `study.push_package` exactly as in the main app.
 - The proxy sends `/` and any other course to the one course and hides owner tools (`blockedForStudents`): import, rules, AI context, hand edits, restore, versions, reminders, cron, backup, figure upload, `/api/attempt`.
 - Progress stays on each phone (`src/lib/localProgress.ts`, localStorage `sn-progress:<slug>`), same 30% strength rule; the review test is picked on the phone (`StudentReviewTest`). Settings show display options and a progress reset only.
+- Learning path (Duolingo style): `study.roadmap` (migration 006, one JSON row per course: units, each with stages that name concept keys; shape and checks in `src/lib/roadmap.ts`). When a roadmap exists, the student home is the map (`RoadmapView`): streak, XP, the week, daily practice, then the units. A stage (`/c/[slug]/learn/<key>`) shows the sheet blocks of its concepts as cards (a block with no concept joins the next keyed block in its section), then a quiz of up to 7 of its questions (every concept first, one open question at the end). Passing (50% or more) gives 1 to 3 stars and opens the next stage. `/learn/daily` = 5 questions from passed stages, weak concepts more often. Streak days, XP and stars stay on the phone in the same localStorage record. To add a unit: push the session as usual, add its stages to the roadmap row with SQL, and make sure every stage has 4+ multiple choice questions.
 - PDF: students can view and download; they can start a build only when the PDF is missing or older than the sheet. The Action gets `target: student` and uses the repo secrets `STUDENT_SUPABASE_URL` / `STUDENT_SUPABASE_SECRET_KEY` (never falls back to the main database).
 
 ## Stack
@@ -78,6 +79,7 @@ npm run build
 6. Itay's fork: password gate, figures, PDF via GitHub Actions (done).
 7. Display: math layout, display settings, grayscale PDF, figure upload endpoint (done).
 8. Student app for Harmonic Analysis: student mode, separate database (code done; content from Itay's recitations up to inner product).
+9. Learning path in the student app: units and stages, lessons as cards, streak, XP, stars, daily practice (done: 2 units, 6 stages).
 
 ## Environment variables
 
