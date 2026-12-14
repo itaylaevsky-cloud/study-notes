@@ -112,3 +112,35 @@ test("jump: skips the unpassed stages before the unit, and passes them only with
   assert.deepEqual(bad.next.stages, {});
   assert.match(checkRoadmap({ units: [{ title: "A", stages: [{ key: "jump-1", title: "x", concepts: ["x"] }] }] }, new Set(["x"])) ?? "", /reserved/);
 });
+
+test("Fourier's mood follows the streak", async () => {
+  const { mascotState, msToMidnight, daysBetween } = await import("../src/lib/roadmap");
+  const T = "2026-12-14";
+  assert.deepEqual(mascotState([], T).mood, "happy");
+  assert.equal(mascotState(["2026-12-14"], T).gold, false);
+  const g = mascotState(["2026-12-12", "2026-12-13", "2026-12-14"], T);
+  assert.equal(g.mood, "happy");
+  assert.equal(g.gold, true);
+  assert.equal(mascotState(["2026-12-13"], T).mood, "worried");
+  assert.equal(mascotState(["2026-12-12"], T).mood, "sad");
+  assert.equal(mascotState(["2026-12-11"], T).mood, "sad");
+  assert.equal(mascotState(["2026-12-10"], T).mood, "dead");
+  assert.equal(daysBetween("2026-02-27", "2026-03-02"), 3);
+  assert.equal(msToMidnight(new Date(2026, 11, 14, 23, 0, 0)), 3600000);
+});
+
+test("evening streak reminder: at risk, just broke, or nothing", async () => {
+  const { reminderFor, cleanReport, israelDay } = await import("../src/lib/streakReminder");
+  const T = "2026-12-14";
+  assert.match(reminderFor({ last_day: "2026-12-13", streak: 4 }, T)?.body ?? "", /4 ימים/);
+  assert.equal(reminderFor({ last_day: "2026-12-13", streak: 4, reminded_day: T }, T), null);
+  assert.equal(reminderFor({ last_day: T, streak: 5 }, T), null);
+  assert.match(reminderFor({ last_day: "2026-12-12", streak: 3 }, T)?.title ?? "", /עצוב/);
+  assert.equal(reminderFor({ last_day: "2026-12-10", streak: 0 }, T), null);
+  assert.equal(reminderFor({ last_day: null, streak: 0 }, T), null);
+  assert.equal(reminderFor({ last_day: "2026-02-28", streak: 1 }, "2026-03-01")?.title, "⏰ הסטריק בסכנה!");
+  assert.deepEqual(cleanReport({ last_day: "2026-12-14", streak: 3 }), { last_day: "2026-12-14", streak: 3 });
+  assert.equal(cleanReport({ last_day: "yesterday", streak: 3 }), null);
+  assert.equal(cleanReport({ last_day: null, streak: -1 }), null);
+  assert.equal(israelDay(new Date("2026-12-14T22:30:00Z")), "2026-12-15");
+});

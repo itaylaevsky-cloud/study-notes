@@ -31,7 +31,7 @@ function Segmented<T extends string>({ value, options, onChange }: { value: T; o
   );
 }
 
-export function DisplaySettings() {
+export function DisplaySettings({ sounds = false }: { sounds?: boolean }) {
   const prefs = useSyncExternalStore(subscribePrefs, snapshot, () => DEFAULT_PREFS);
   const set = (patch: Partial<Prefs>) => savePrefs({ ...prefs, ...patch });
 
@@ -60,6 +60,20 @@ export function DisplaySettings() {
           ]}
         />
       </div>
+      {sounds && (
+        <div>
+          <div className="mb-1.5 font-semibold">צלילים</div>
+          <Segmented
+            value={prefs.sound}
+            onChange={(sound) => set({ sound })}
+            options={[
+              { v: "on", label: "פועלים" },
+              { v: "off", label: "כבויים" },
+            ]}
+          />
+          <p className="mt-1.5 text-[13.5px] text-muted">שעון מעורר כשהסטריק בסכנה, וצליל שמח בסוף תרגול.</p>
+        </div>
+      )}
       <div>
         <div className="mb-1.5 font-semibold">PDF כברירת מחדל</div>
         <Segmented

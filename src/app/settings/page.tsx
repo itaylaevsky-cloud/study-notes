@@ -6,6 +6,7 @@ import { DisplaySettings } from "@/components/DisplaySettings";
 import { getRules } from "@/lib/server/study";
 import { studentCourse } from "@/lib/mode";
 import { ResetProgress } from "@/components/StudentProgress";
+import { StreakReminderToggle } from "@/components/StreakAlarm";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,12 @@ export default async function SettingsPage() {
         <TopBar back={`/c/${student}`} title="הגדרות" />
         <section className={`${card} p-4`}>
           <div className="mb-3 text-lg font-bold text-accent">תצוגה</div>
-          <DisplaySettings />
+          <DisplaySettings sounds />
+        </section>
+        <section className={`${card} mt-4 p-4`}>
+          <div className="text-lg font-bold text-accent">תזכורת סטריק</div>
+          <p className="mt-1 mb-3 text-[15px]">התראה בערב (בסביבות 19:00) רק אם עוד לא תרגלתם היום והסטריק עומד להישבר. השרת יודע רק את יום התרגול האחרון ואת אורך הסטריק, לא תשובות או ציונים.</p>
+          <StreakReminderToggle slug={student} />
         </section>
         <section className={`${card} mt-4 p-4`}>
           <div className="text-lg font-bold text-accent">ההתקדמות שלי</div>

@@ -1,5 +1,5 @@
 // Service worker: only notifications for now (the daily review reminder). Hand-written, no caching.
-const VERSION = 1;
+const VERSION = 2;
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -14,9 +14,13 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(msg.title, {
       body: msg.body,
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
+      icon: msg.icon || "/icons/icon-192.png",
+      badge: msg.badge || msg.icon || "/icons/icon-192.png",
       tag: msg.tag,
+      // The student app's streak alarm: an alarm-clock vibration that stays until tapped.
+      vibrate: msg.vibrate,
+      requireInteraction: !!msg.requireInteraction,
+      renotify: !!msg.renotify,
       dir: "rtl",
       lang: "he",
       data: { url: msg.url, v: VERSION },

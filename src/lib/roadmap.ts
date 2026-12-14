@@ -173,3 +173,43 @@ export function checkRoadmap(r: unknown, concepts: Set<string>): string | null {
   }
   return null;
 }
+
+/** Whole days from `a` to `b` ("YYYY-MM-DD"). */
+export function daysBetween(a: string, b: string): number {
+  const t = (d: string) => {
+    const [y, m, dd] = d.split("-").map(Number);
+    return Date.UTC(y, m - 1, dd);
+  };
+  return Math.round((t(b) - t(a)) / 86400000);
+}
+
+/** A streak this long or longer turns Fourier gold. */
+export const GOLD_STREAK = 3;
+
+export type MascotState = { mood: "happy" | "worried" | "sad" | "dead"; gold: boolean; line: string };
+
+/**
+ * Fourier's face on the map. Practised today: happy (gold from a 3 day streak). Not yet today: worried while
+ * the streak can still be saved, sad when it broke a day or two ago, a skull after 4 or more days away.
+ */
+export function mascotState(days: string[], today: string): MascotState {
+  const run = streak(days, today);
+  if (days.includes(today)) {
+    return run >= GOLD_STREAK
+      ? { mood: "happy", gold: true, line: `פורייה הזהוב! ${run} ימים ברצף` }
+      : { mood: "happy", gold: false, line: "פורייה מרוצה: תרגלתם היום!" };
+  }
+  if (run > 0) return { mood: "worried", gold: run >= GOLD_STREAK, line: `פורייה דואג... הסטריק של ${run} ימים בסכנה` };
+  const last = [...days].sort().pop();
+  if (!last) return { mood: "happy", gold: false, line: "פורייה מחכה לתרגול הראשון שלכם" };
+  const away = daysBetween(last, today);
+  return away >= 4
+    ? { mood: "dead", gold: false, line: `${away} ימים בלי תרגול. פורייה... כבר לא איתנו. תחיו אותו?` }
+    : { mood: "sad", gold: false, line: "הסטריק נשבר, ופורייה עצוב. מתחילים רצף חדש?" };
+}
+
+/** Milliseconds from `now` to the next local midnight (when an unsaved streak breaks). */
+export function msToMidnight(now: Date): number {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0);
+  return end.getTime() - now.getTime();
+}

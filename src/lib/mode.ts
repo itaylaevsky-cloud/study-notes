@@ -17,7 +17,6 @@ export function blockedForStudents(path: string): boolean {
     path.startsWith("/api/context/") ||
     path.startsWith("/api/attempt") ||
     path.startsWith("/api/push") ||
-    path.startsWith("/api/cron/") ||
     path.startsWith("/api/backup/") ||
     path === "/api/fig/upload" ||
     /^\/api\/sheet\/[^/]+\/(edit|restore)$/.test(path) ||

@@ -4,9 +4,9 @@
 export type Theme = "system" | "light" | "dark";
 export type Motion = "on" | "off";
 export type PdfColor = "color" | "bw";
-export type Prefs = { theme: Theme; motion: Motion; pdf: PdfColor };
+export type Prefs = { theme: Theme; motion: Motion; pdf: PdfColor; sound: "on" | "off" };
 
-export const DEFAULT_PREFS: Prefs = { theme: "system", motion: "on", pdf: "color" };
+export const DEFAULT_PREFS: Prefs = { theme: "system", motion: "on", pdf: "color", sound: "on" };
 const KEY = "sn-prefs";
 
 export function readPrefs(): Prefs {
@@ -16,6 +16,7 @@ export function readPrefs(): Prefs {
       theme: ["system", "light", "dark"].includes(raw.theme) ? raw.theme : DEFAULT_PREFS.theme,
       motion: raw.motion === "off" ? "off" : "on",
       pdf: raw.pdf === "bw" ? "bw" : "color",
+      sound: raw.sound === "off" ? "off" : "on",
     };
   } catch {
     return DEFAULT_PREFS;

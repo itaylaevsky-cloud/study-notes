@@ -7,7 +7,10 @@ import { useSyncExternalStore } from "react";
 import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { card } from "./ui";
-import { allStages, dayOf, jumpTarget, streak, unlocked, week, type Roadmap } from "@/lib/roadmap";
+import { useEffect } from "react";
+import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type Roadmap } from "@/lib/roadmap";
+import { syncStreak } from "@/lib/streakPush";
+import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
 
 const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
@@ -35,6 +38,11 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
   const days = p.days ?? [];
   const run = today ? streak(days, today) : 0;
   const doneToday = !!today && days.includes(today);
+  const face = today ? mascotState(days, today) : null;
+  // Keep the server's copy of this phone's streak fresh (only if the reminder is on).
+  useEffect(() => {
+    void syncStreak(slug);
+  }, [slug]);
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (
@@ -54,9 +62,9 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
               <b>{p.xp ?? 0}</b>
             </div>
             </div>
-            <div className="mt-2 text-[13px] opacity-90">{!today ? "" : doneToday ? "פורייה מרוצה: תרגלתם היום!" : run > 0 ? "פורייה קצת דואג... עוד לא תרגלתם היום" : "פורייה מחכה לתרגול הראשון שלכם"}</div>
+            <div className="mt-2 text-[13px] opacity-90">{face?.line ?? ""}</div>
           </div>
-          <Fourier mood={today && !doneToday ? "worried" : "happy"} size={92} className="hero-fourier shrink-0" />
+          <Fourier mood={face?.mood ?? "happy"} gold={face?.gold ?? false} size={92} className="hero-fourier shrink-0" />
         </div>
         <div className="mt-2 text-[13px] font-semibold opacity-90">סטריק שבועי</div>
         <div className="mt-1.5 flex justify-between gap-1" aria-label="סטריק שבועי">
@@ -68,6 +76,9 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
           ))}
         </div>
       </div>
+
+      {today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
+      {today && days.length > 0 && <ReminderOffer slug={slug} />}
 
       <Link href={`/c/${slug}/learn/daily`} className={`${card} lift rise mt-3 flex items-center gap-3 p-4 active:bg-accent-soft`}>
         <span className="daily-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl">{doneToday ? "✓" : "🎯"}</span>

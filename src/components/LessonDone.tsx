@@ -2,7 +2,9 @@
 
 // End of a lesson on the learning path: stars, XP and the streak, with a small celebration.
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { playChime } from "@/lib/sound";
+import { GOLD_STREAK } from "@/lib/roadmap";
 import { Fourier } from "./Fourier";
 import { btn, card } from "./ui";
 import type { LessonOutcome } from "@/lib/localProgress";
@@ -120,15 +122,18 @@ const CHEERS = [
 
 function Celebration({ streak, onDone }: { streak: number; onDone: () => void }) {
   const [line] = useState(() => CHEERS[Math.floor(Math.random() * CHEERS.length)]);
+  const gold = streak >= GOLD_STREAK;
+  useEffect(() => void playChime(), []);
   return (
     <div className="celebrate fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center text-white" role="dialog" aria-label="כל הכבוד">
       <Confetti />
       <div className="celebrate-fourier">
-        <Fourier mood="cheer" size={170} />
+        <Fourier mood="cheer" gold={gold} size={170} />
       </div>
       <div className="celebrate-line mt-4 text-2xl font-bold leading-snug">{line}</div>
       <div className="celebrate-streak mt-4 rounded-full bg-white/20 px-4 py-2 text-lg font-semibold">
         🔥 {streak > 1 ? `${streak} ימים ברצף` : "התחלתם רצף!"}
+        {streak === GOLD_STREAK && <span className="block text-[14px] font-normal">פורייה הפך לזהוב! ✨</span>}
       </div>
       <button type="button" className="celebrate-btn mt-8 w-full max-w-xs rounded-2xl bg-white py-3.5 text-[17px] font-bold text-[#4a2fa3] shadow-lg" onClick={onDone}>
         המשך

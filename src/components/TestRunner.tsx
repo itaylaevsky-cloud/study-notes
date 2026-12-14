@@ -12,6 +12,7 @@ import { optionOrder, percent, scoreTone, seeded, type Answer, type Question } f
 import { saveAttempt, saveLesson, type LessonOutcome } from "@/lib/localProgress";
 import { dayOf } from "@/lib/roadmap";
 import { LessonDone } from "./LessonDone";
+import { syncStreak } from "@/lib/streakPush";
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
@@ -77,6 +78,7 @@ export function TestRunner({
     if (local && lesson) {
       const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()), lesson.jump);
       setOutcome(o);
+      void syncStreak(slug);
       setSaved(o ? "yes" : "error");
       return;
     }
