@@ -73,22 +73,61 @@ export function StreakAlarm({ streak, href }: { streak: number; href: string }) 
 
 type State = "loading" | "unsupported" | "off" | "on" | "blocked" | "busy";
 
+async function readState(): Promise<State> {
+  if (!pushSupported()) return "unsupported";
+  if (Notification.permission === "denied") return "blocked";
+  return (await currentSubscription()) ? "on" : "off";
+}
+
+/** The reminder's state on this phone. Checked again whenever the app comes back to the front,
+ * so allowing notifications in the phone's settings and returning shows the "turn on" button again. */
 function useReminderState(): [State, (s: State) => void] {
   const [state, setState] = useState<State>("loading");
   useEffect(() => {
     let live = true;
-    (async () => {
-      if (!pushSupported()) return "unsupported" as State;
-      if (Notification.permission === "denied") return "blocked" as State;
-      return ((await currentSubscription()) ? "on" : "off") as State;
-    })()
-      .catch(() => "off" as State)
-      .then((s) => live && setState(s));
+    const check = () => {
+      readState()
+        .catch(() => "off" as State)
+        .then((s) => live && setState((old) => (old === "busy" ? old : s)));
+    };
+    check();
+    const onVisible = () => document.visibilityState === "visible" && check();
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", check);
     return () => {
       live = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", check);
     };
   }, []);
   return [state, setState];
+}
+
+/** What to do after notifications were blocked: the browser will not ask again, so it is done in settings. */
+function BlockedHelp() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="text-[14px]">
+      <p className="text-muted">ההתראות חסומות, ולכן הטלפון לא מציג יותר את חלון האישור. אפשר לאשר אותן בהגדרות, ולחזור לכאן.</p>
+      <button type="button" className="mt-1 font-semibold text-accent underline" onClick={() => setOpen((o) => !o)}>
+        {open ? "הסתרת ההסבר" : "איך מאשרים?"}
+      </button>
+      {open && (
+        <ul className="mt-2 list-disc space-y-1.5 ps-5">
+          <li>
+            <b>אנדרואיד, אפליקציה במסך הבית:</b> לחיצה ארוכה על האייקון של פורייה, “פרטי האפליקציה”, “התראות”, ולהפעיל.
+          </li>
+          <li>
+            <b>אנדרואיד, בדפדפן Chrome:</b> לחיצה על הסמל משמאל לכתובת האתר, “הרשאות” (או “הגדרות אתר”), “התראות”, “אישור”.
+          </li>
+          <li>
+            <b>אייפון:</b> ההגדרות של הטלפון, “עדכונים” (Notifications), לבחור את האפליקציה ולהפעיל “אפשר עדכונים”.
+          </li>
+        </ul>
+      )}
+      <p className="mt-2 text-[13px] text-muted">כשתחזרו לאפליקציה, כפתור ההפעלה יופיע כאן מעצמו.</p>
+    </div>
+  );
 }
 
 /** On/off switch for the evening streak reminder (settings screen). */
@@ -99,7 +138,9 @@ export function StreakReminderToggle({ slug }: { slug: string }) {
     setState("busy");
     setError(null);
     try {
-      setState(await turnOnReminder(slug));
+      const s = await turnOnReminder(slug);
+      setState(s);
+      if (s === "off") setError("לא אישרתם את ההתראות. אפשר ללחוץ שוב ולבחור \"אישור\".");
     } catch {
       setError("ההפעלה נכשלה. באייפון צריך קודם להוסיף את האפליקציה למסך הבית ולפתוח אותה משם.");
       setState("off");
@@ -108,7 +149,7 @@ export function StreakReminderToggle({ slug }: { slug: string }) {
   if (state === "loading") return null;
   if (state === "unsupported")
     return <p className="text-[14px] text-muted">הדפדפן הזה לא תומך בהתראות. באייפון: מוסיפים את האפליקציה למסך הבית (שיתוף, הוספה למסך הבית) ופותחים אותה משם.</p>;
-  if (state === "blocked") return <p className="text-[14px] text-muted">ההתראות חסומות לאתר הזה. אפשר לאפשר אותן בהגדרות האתר בדפדפן.</p>;
+  if (state === "blocked") return <BlockedHelp />;
   return (
     <>
       {state === "on" ? (
@@ -137,57 +178,77 @@ export function StreakReminderToggle({ slug }: { slug: string }) {
   );
 }
 
-const DISMISS = "sn-reminder-ask";
+const SNOOZE = "sn-reminder-ask";
+const SNOOZE_DAYS = 3;
 
-/** On the map: a one-time offer to turn the reminder on (hidden once on, blocked, or dismissed). */
+function snoozed(): boolean {
+  try {
+    const until = Number(localStorage.getItem(SNOOZE));
+    return Number.isFinite(until) && until > Date.now();
+  } catch {
+    return false;
+  }
+}
+
+/** On the map: an offer to turn the reminder on. "Not now" hides it for 3 days; declining or blocking keeps it,
+ * with a way to try again (or, when blocked, how to allow notifications in the phone's settings). */
 export function ReminderOffer({ slug }: { slug: string }) {
   const [state, setState] = useReminderState();
-  const dismissed = useSyncExternalStore(
+  const [later, setLater] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const hiddenBySnooze = useSyncExternalStore(
     () => () => {},
-    () => {
-      try {
-        return localStorage.getItem(DISMISS) === "1";
-      } catch {
-        return true;
-      }
-    },
+    snoozed,
     () => true,
   );
-  const [hidden, setHidden] = useState(false);
-  if (dismissed || hidden || state !== "off") return null;
+  if (later || hiddenBySnooze || !(state === "off" || state === "busy" || state === "blocked")) return null;
   return (
-    <div className={`${card} rise mt-3 flex items-center gap-3 p-3.5`}>
-      <span className="text-2xl" aria-hidden>
-        🔔
-      </span>
-      <span className="min-w-0 flex-1 text-[14px]">פורייה יזכיר לכם בערב כשהסטריק בסכנה?</span>
-      <button
-        type="button"
-        className={`${btn.primary} !px-3.5 !py-2 !text-[14px]`}
-        onClick={async () => {
-          setState("busy");
-          try {
-            setState(await turnOnReminder(slug));
-          } catch {
-            setState("off");
-            setHidden(true);
-          }
-        }}
-      >
-        כן
-      </button>
-      <button
-        type="button"
-        className="px-1 text-[13px] text-muted underline"
-        onClick={() => {
-          try {
-            localStorage.setItem(DISMISS, "1");
-          } catch {}
-          setHidden(true);
-        }}
-      >
-        לא עכשיו
-      </button>
+    <div className={`${card} rise mt-3 p-3.5`}>
+      <div className="flex items-center gap-3">
+        <span className="text-2xl" aria-hidden>
+          🔔
+        </span>
+        <span className="min-w-0 flex-1 text-[14px]">פורייה יזכיר לכם בערב כשהסטריק בסכנה?</span>
+        {state !== "blocked" && (
+          <button
+            type="button"
+            className={`${btn.primary} !px-3.5 !py-2 !text-[14px]`}
+            disabled={state === "busy"}
+            onClick={async () => {
+              setState("busy");
+              setNote(null);
+              try {
+                const s = await turnOnReminder(slug);
+                setState(s);
+                if (s === "off") setNote("לא אישרתם את ההתראות. אפשר ללחוץ שוב ולבחור \"אישור\".");
+              } catch {
+                setState("off");
+                setNote("ההפעלה נכשלה. באייפון צריך קודם להוסיף את האפליקציה למסך הבית ולפתוח אותה משם.");
+              }
+            }}
+          >
+            {state === "busy" ? "..." : "כן"}
+          </button>
+        )}
+        <button
+          type="button"
+          className="px-1 text-[13px] text-muted underline"
+          onClick={() => {
+            try {
+              localStorage.setItem(SNOOZE, String(Date.now() + SNOOZE_DAYS * 86400000));
+            } catch {}
+            setLater(true);
+          }}
+        >
+          לא עכשיו
+        </button>
+      </div>
+      {note && <p className="mt-2 text-[13.5px]" style={{ color: "var(--c-important)" }}>{note}</p>}
+      {state === "blocked" && (
+        <div className="mt-2">
+          <BlockedHelp />
+        </div>
+      )}
     </div>
   );
 }
