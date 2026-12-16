@@ -1,9 +1,9 @@
 // POST { password } -> sets the auth cookie for a year when it matches APP_PASSWORD.
 import { NextResponse } from "next/server";
-import { AUTH_COOKIE, authEnabled, authToken, sameToken } from "@/lib/auth";
+import { AUTH_COOKIE, authToken, passwordEnabled, sameToken } from "@/lib/auth";
 
 export async function POST(request: Request) {
-  if (!authEnabled()) return NextResponse.json({ ok: true });
+  if (!passwordEnabled()) return NextResponse.json({ error: "כניסה בסיסמה לא פעילה" }, { status: 404 });
   let password = "";
   try {
     password = String((await request.json())?.password ?? "");

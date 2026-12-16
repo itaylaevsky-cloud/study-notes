@@ -7,16 +7,31 @@ import { getRules } from "@/lib/server/study";
 import { studentCourse } from "@/lib/mode";
 import { ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
+import { cookies } from "next/headers";
+import { USER_COOKIE, sessionFrom } from "@/lib/googleAuth";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const student = studentCourse();
   if (student) {
-    // Student mode: only the display settings and this phone's progress.
+    // Student mode: only the signed-in account, the display settings and this phone's progress.
+    const session = await sessionFrom((await cookies()).get(USER_COOKIE)?.value);
     return (
       <main>
         <TopBar back={`/c/${student}`} title="הגדרות" />
+        {session && (
+          <section className={`${card} mb-4 p-4`}>
+            <div className="text-lg font-bold text-accent">החשבון</div>
+            <p className="mt-1 mb-3 text-[15px]">
+              {session.name && <>{session.name} · </>}
+              <span dir="ltr">{session.email}</span>
+            </p>
+            <form action="/api/auth/logout" method="post">
+              <button type="submit" className={btn.ghost}>התנתקות</button>
+            </form>
+          </section>
+        )}
         <section className={`${card} p-4`}>
           <div className="mb-3 text-lg font-bold text-accent">תצוגה</div>
           <DisplaySettings sounds />

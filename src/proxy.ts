@@ -1,8 +1,9 @@
-// Every page and API route needs the app password cookie, except the paths in isPublicPath.
-// With no APP_PASSWORD set the app stays open (so a fresh deploy works before the password is added).
+// Every page and API route needs the app password cookie or a Google session (student app), except
+// the paths in isPublicPath. With neither set up the app stays open (so a fresh deploy works before the password is added).
 // In student mode (STUDENT_COURSE set) owner tools are gone and every page points at the one course.
 import { NextResponse, type NextRequest } from "next/server";
-import { AUTH_COOKIE, authEnabled, authToken, isPublicPath, sameToken } from "@/lib/auth";
+import { AUTH_COOKIE, authEnabled, authToken, isPublicPath, passwordEnabled, sameToken } from "@/lib/auth";
+import { USER_COOKIE, sessionFrom } from "@/lib/googleAuth";
 import { blockedForStudents, otherCourse, studentCourse } from "@/lib/mode";
 
 export async function proxy(request: NextRequest) {
@@ -14,8 +15,11 @@ export async function proxy(request: NextRequest) {
   }
 
   if (!authEnabled() || isPublicPath(path)) return NextResponse.next();
-  const expected = await authToken(process.env.APP_PASSWORD!);
-  if (sameToken(request.cookies.get(AUTH_COOKIE)?.value, expected)) return NextResponse.next();
+  if (passwordEnabled()) {
+    const expected = await authToken(process.env.APP_PASSWORD!);
+    if (sameToken(request.cookies.get(AUTH_COOKIE)?.value, expected)) return NextResponse.next();
+  }
+  if (await sessionFrom(request.cookies.get(USER_COOKIE)?.value)) return NextResponse.next();
 
   if (path.startsWith("/api/")) {
     return NextResponse.json({ error: "צריך להתחבר" }, { status: 401 });

@@ -1,11 +1,19 @@
 // One shared password for the whole app (APP_PASSWORD in Vercel). The cookie holds a hash of the
 // password, never the password itself; changing the password logs every device out.
+// The student app can also sign in with Google (src/lib/googleAuth.ts); either way lets you in.
 // Runs in the proxy and in route handlers, so only Web APIs here.
+import { googleEnabled } from "./googleAuth";
 
 export const AUTH_COOKIE = "sn_auth";
 
-export function authEnabled(): boolean {
+/** The shared password is set. */
+export function passwordEnabled(): boolean {
   return !!process.env.APP_PASSWORD?.trim();
+}
+
+/** Some way of signing in is set up; with none the app stays open. */
+export function authEnabled(): boolean {
+  return passwordEnabled() || googleEnabled();
 }
 
 export async function authToken(password: string): Promise<string> {
@@ -28,6 +36,9 @@ export function isPublicPath(path: string): boolean {
   return (
     path === "/login" ||
     path === "/api/login" ||
+    path === "/api/auth/google" ||
+    path === "/api/auth/callback" ||
+    path === "/api/auth/logout" ||
     path === "/manifest.webmanifest" ||
     path === "/sw.js" ||
     path === "/icon.png" ||

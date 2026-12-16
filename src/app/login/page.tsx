@@ -1,58 +1,57 @@
-"use client";
-
-// The only open page: one password field. After login, back to the page that asked for it.
-import { useState } from "react";
-import { btn, field } from "@/components/ui";
+// The only open page. Student app with Google set up: "sign in with the university account", and the
+// app password tucked under "כניסת מתרגל" when it is set. Otherwise the password field alone.
+import { passwordEnabled } from "@/lib/auth";
+import { googleEnabled, loginError, safeNext } from "@/lib/googleAuth";
 import { appName } from "@/lib/mode";
+import { btn } from "@/components/ui";
+import { PasswordForm } from "./PasswordForm";
 
-export default function LoginPage() {
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export const dynamic = "force-dynamic";
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      const a = await res.json();
-      if (!res.ok) throw new Error(a.error ?? "הכניסה נכשלה");
-      const next = new URLSearchParams(window.location.search).get("next");
-      window.location.replace(next && next.startsWith("/") && !next.startsWith("//") ? next : "/");
-    } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
-    }
-  }
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
+  const q = await searchParams;
+  const google = googleEnabled();
+  const password = passwordEnabled();
+  const error = loginError(q.error);
+  const next = safeNext(q.next);
 
   return (
     <main className="flex min-h-[80vh] flex-col justify-center">
       <div className="text-center text-3xl font-bold text-accent">{appName()}</div>
-      <p className="mt-2 text-center text-muted">כניסה עם הסיסמה של האפליקציה</p>
-      <form onSubmit={submit} className="mt-8 space-y-3">
-        <input
-          className={field}
-          type="password"
-          autoComplete="current-password"
-          placeholder="סיסמה"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoFocus
-        />
-        {error && (
-          <p className="text-[15px]" style={{ color: "var(--c-important)" }}>
-            {error}
+      {google ? (
+        <>
+          <p className="mt-2 text-center text-muted">כניסה עם חשבון האוניברסיטה</p>
+          <a
+            href={`/api/auth/google?next=${encodeURIComponent(next)}`}
+            className={`${btn.primary} mt-8 flex w-full`}
+          >
+            כניסה עם Google של האוניברסיטה
+          </a>
+          <p className="mt-3 text-center text-[14px] text-muted">
+            בוחרים את החשבון שמסתיים ב-<span dir="ltr">@mail.tau.ac.il</span> (המייל של הסטודנטים).
           </p>
-        )}
-        <button type="submit" className={`${btn.primary} w-full`} disabled={busy || !password}>
-          {busy ? "בודק..." : "כניסה"}
-        </button>
-      </form>
+          {error && (
+            <p className="mt-4 text-center text-[15px]" style={{ color: "var(--c-important)" }}>
+              {error}
+            </p>
+          )}
+          {password && (
+            <details className="mt-10">
+              <summary className="cursor-pointer text-center text-[14px] text-muted">כניסת מתרגל</summary>
+              <div className="mt-3">
+                <PasswordForm autoFocus={false} />
+              </div>
+            </details>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-center text-muted">כניסה עם הסיסמה של האפליקציה</p>
+          <div className="mt-8">
+            <PasswordForm />
+          </div>
+        </>
+      )}
     </main>
   );
 }
