@@ -12,6 +12,7 @@ import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type
 import { syncStreak } from "@/lib/streakPush";
 import { reportProgress } from "@/lib/progressReport";
 import { useCalm } from "@/lib/useCalm";
+import { MessagesBanner } from "./MessagesBanner";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
 
@@ -82,6 +83,7 @@ export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; 
 
   return (
     <>
+      <MessagesBanner />
       <MapHero title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} calm={calm} />
 
       {!calm && today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
@@ -102,7 +104,15 @@ export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; 
         <span className="min-w-0 flex-1">
           <span className="block text-[17px] font-bold text-accent">תרגול יומי</span>
           <span className="block text-[13.5px] text-muted">
-            {doneToday ? "היום כבר תרגלתם, הרצף שמור. אפשר עוד סבב." : run > 0 ? `5 שאלות קצרות כדי לשמור על רצף של ${run} ימים` : "5 שאלות קצרות ביום, ומתחילים רצף"}
+            {calm
+              ? doneToday
+                ? "תרגלתם היום, כל הכבוד 🌿 אפשר עוד סבב."
+                : "5 שאלות קצרות מהחומר שעברתם, מתי שבא לכם"
+              : doneToday
+                ? "היום כבר תרגלתם, הרצף שמור. אפשר עוד סבב."
+                : run > 0
+                  ? `5 שאלות קצרות כדי לשמור על רצף של ${run} ימים`
+                  : "5 שאלות קצרות ביום, ומתחילים רצף"}
           </span>
         </span>
         <span className="text-muted">‹</span>

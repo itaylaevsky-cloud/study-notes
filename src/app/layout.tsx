@@ -1,3 +1,4 @@
+import { StudentShell } from "@/components/StudentShell";
 import { Presence } from "@/components/Presence";
 import { appName, studentCourse } from "@/lib/mode";
 import { MathBackdrop } from "@/components/MathBackdrop";
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         {studentCourse() && <MathBackdrop />}
-        <div className="mx-auto max-w-2xl px-4 pb-16">{children}</div>
+        <div className="mx-auto max-w-2xl px-4 pb-16">{studentCourse() ? <StudentShell slug={studentCourse()!}>{children}</StudentShell> : children}</div>
         {studentCourse() && <Presence />}
       </body>
     </html>

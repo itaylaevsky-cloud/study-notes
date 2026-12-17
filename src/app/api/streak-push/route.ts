@@ -6,6 +6,7 @@
 import { studentCourse } from "@/lib/mode";
 import { publicKey, removeSubscription, reportStreak, saveStreakSubscription, testStreakReminder } from "@/lib/server/push";
 import { cleanReport } from "@/lib/streakReminder";
+import { viewer } from "@/lib/server/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -30,11 +31,12 @@ export async function POST(request: Request) {
     const body = JSON.parse(text);
     const report = cleanReport(body?.report);
     if (!report) return Response.json({ error: "bad report" }, { status: 400 });
+    const email = (await viewer().catch(() => null))?.email ?? null;
     if (body.subscription) {
-      await saveStreakSubscription(body.subscription, report);
+      await saveStreakSubscription(body.subscription, report, email);
       if (body.test) await testStreakReminder(body.subscription.endpoint, `/c/${slug}`);
     } else if (typeof body.endpoint === "string") {
-      await reportStreak(body.endpoint, report);
+      await reportStreak(body.endpoint, report, email);
     } else return Response.json({ error: "bad request" }, { status: 400 });
     return Response.json({ ok: true });
   } catch (e) {

@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanNickname, daysLeft, nicknameKey, settleWeek, weekStart, weekXp, zones, type Member } from "../src/lib/leagues";
+import { applyLesson, EMPTY } from "../src/lib/localProgress";
+
+test("weeks start on Sunday; weekly XP counts only this week", () => {
+  assert.equal(weekStart("2026-12-17"), "2026-12-13"); // Thursday -> Sunday
+  assert.equal(weekStart("2026-12-13"), "2026-12-13");
+  assert.equal(weekStart("2026-12-19"), "2026-12-13"); // Saturday
+  assert.equal(daysLeft("2026-12-13"), 7);
+  assert.equal(daysLeft("2026-12-19"), 1);
+  assert.equal(weekXp({ "2026-12-12": 50, "2026-12-13": 10, "2026-12-17": 25, "2026-12-20": 99 }, "2026-12-17"), 35);
+});
+
+test("a lesson adds its XP to today's count", () => {
+  const ans = [{ question_id: "q", concept_key: null, correct: true }, { question_id: "q2", concept_key: null, correct: true }];
+  const a = applyLesson(EMPTY, ans as never, null, "2026-12-17", "t").next;
+  const b = applyLesson(a, ans as never, null, "2026-12-17", "t").next;
+  assert.equal(b.xpDays?.["2026-12-17"], b.xp);
+});
+
+test("nicknames", () => {
+  assert.equal(cleanNickname("  גאוס   הגדול "), "גאוס הגדול");
+  assert.equal(cleanNickname("Riemann_42"), "Riemann_42");
+  for (const bad of ["a", "x".repeat(17), "<script>", "a@b", 5, null]) assert.equal(cleanNickname(bad), null, String(bad));
+  assert.equal(nicknameKey("Gauss  Rules"), nicknameKey("gauss rules"));
+});
+
+test("end of week: top 5 up, bottom 5 down, small leagues only drop the idle", () => {
+  const big: Member[] = Array.from({ length: 14 }, (_, i) => ({ email: `b${i}`, league: 2 }));
+  const xp = new Map(big.map((m, i) => [m.email, i * 10])); // b13 best, b0 worst (0 XP)
+  const moves = settleWeek(big, xp);
+  assert.deepEqual([...moves].filter(([, l]) => l === 3).map(([e]) => e).sort(), ["b10", "b11", "b12", "b13", "b9"]);
+  assert.deepEqual([...moves].filter(([, l]) => l === 1).map(([e]) => e).sort(), ["b0", "b1", "b2", "b3", "b4"]);
+
+  const small: Member[] = [
+    { email: "s1", league: 3 },
+    { email: "s2", league: 3 },
+    { email: "s3", league: 3 },
+    { email: "r1", league: 1 },
+    { email: "r2", league: 1 },
+  ];
+  const m2 = settleWeek(small, new Map([["s1", 50], ["s2", 0], ["s3", 20], ["r1", 30], ["r2", 0]]));
+  assert.equal(m2.get("s2"), 2); // idle in Fourier drops
+  assert.equal(m2.has("s1"), false); // Fourier is the top
+  assert.equal(m2.get("r1"), 2); // active in Riemann moves up
+  assert.equal(m2.has("r2"), false); // nothing below Riemann
+});
+
+test("board zones", () => {
+  const rows = [
+    { nickname: "a", xp: 30, me: false },
+    { nickname: "b", xp: 0, me: true },
+    { nickname: "c", xp: 10, me: false },
+  ];
+  const z = zones(rows, 2);
+  assert.deepEqual(z.map((r) => [r.nickname, r.rank, r.zone]), [["a", 1, "up"], ["c", 2, "up"], ["b", 3, "down"]]);
+  assert.deepEqual(zones(rows, 3).map((r) => r.zone), ["stay", "stay", "down"]);
+});
+
+test("rude nicknames are refused, innocent ones pass", async () => {
+  const { isRudeNickname } = await import("../src/lib/nicknameFilter");
+  for (const bad of ["shit", "Sh1t happens", "f u c k", "fuuuck", "בן זונה", "זונהההה", "כוס", "יא חרא", "sh!t", "מזדיין", "a s s", "Hitler99"]) assert.equal(isRudeNickname(bad), true, bad);
+  for (const ok of ["קוסינוס", "גאוס הגדול", "Parseval", "Cassius", "Dickens", "מזין פורייה", "כוסות קפה", "תחתית הטבלה", "רימן 3", "Sextant", "Assaf"]) assert.equal(isRudeNickname(ok), false, ok);
+});

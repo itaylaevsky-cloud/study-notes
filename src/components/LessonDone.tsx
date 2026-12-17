@@ -10,6 +10,7 @@ import { btn, card } from "./ui";
 import type { LessonOutcome } from "@/lib/localProgress";
 import type { Answer } from "@/lib/quiz";
 import { PASS } from "@/lib/roadmap";
+import { useCalm } from "@/lib/useCalm";
 
 export function LessonDone({
   slug,
@@ -29,6 +30,7 @@ export function LessonDone({
   jumpTo?: string;
   againHref: string;
 }) {
+  const calm = useCalm();
   const [party, setParty] = useState(true);
   const correct = answers.filter((a) => a.correct).length;
   const passed = outcome ? outcome.passed : correct * 100 >= PASS * answers.length;
@@ -54,10 +56,14 @@ export function LessonDone({
       <div className="mt-4 grid grid-cols-3 gap-2">
         <Stat label="נכונות" value={`${correct}/${answers.length}`} color="var(--good)" />
         <Stat label="XP" value={outcome ? `+${outcome.xp}` : "-"} color="var(--c-concept)" />
-        <Stat label="רצף ימים" value={outcome ? `🔥 ${outcome.streak}` : "-"} color="var(--c-important)" />
+        {calm ? (
+          <Stat label="כוכבים" value={outcome ? `⭐ ${outcome.stars}` : "-"} color="var(--c-important)" />
+        ) : (
+          <Stat label="רצף ימים" value={outcome ? `🔥 ${outcome.streak}` : "-"} color="var(--c-important)" />
+        )}
       </div>
 
-      {outcome?.firstToday && (
+      {outcome?.firstToday && !calm && (
         <div className="streak-bump mt-3 rounded-xl px-3 py-2 text-[14px] font-medium" style={{ background: "color-mix(in srgb, var(--c-important) 12%, var(--card))" }}>
           {outcome.streak > 1 ? `רצף של ${outcome.streak} ימים! תחזרו מחר כדי לשמור עליו.` : "התחלתם רצף! תחזרו מחר כדי להאריך אותו."}
         </div>
@@ -121,8 +127,9 @@ const CHEERS = [
 ];
 
 function Celebration({ streak, onDone }: { streak: number; onDone: () => void }) {
+  const calm = useCalm();
   const [line] = useState(() => CHEERS[Math.floor(Math.random() * CHEERS.length)]);
-  const gold = streak >= GOLD_STREAK;
+  const gold = !calm && streak >= GOLD_STREAK;
   useEffect(() => void playChime(), []);
   return (
     <div className="celebrate fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center text-white" role="dialog" aria-label="כל הכבוד">
@@ -132,8 +139,14 @@ function Celebration({ streak, onDone }: { streak: number; onDone: () => void })
       </div>
       <div className="celebrate-line mt-4 text-2xl font-bold leading-snug">{line}</div>
       <div className="celebrate-streak mt-4 rounded-full bg-white/20 px-4 py-2 text-lg font-semibold">
-        🔥 {streak > 1 ? `${streak} ימים ברצף` : "התחלתם רצף!"}
-        {streak === GOLD_STREAK && <span className="block text-[14px] font-normal">פורייה הפך לזהוב! ✨</span>}
+        {calm ? (
+          "🌿 עוד צעד בקצב שלכם"
+        ) : (
+          <>
+            🔥 {streak > 1 ? `${streak} ימים ברצף` : "התחלתם רצף!"}
+            {streak === GOLD_STREAK && <span className="block text-[14px] font-normal">פורייה הפך לזהוב! ✨</span>}
+          </>
+        )}
       </div>
       <button type="button" className="celebrate-btn mt-8 w-full max-w-xs rounded-2xl bg-white py-3.5 text-[17px] font-bold text-[#4a2fa3] shadow-lg" onClick={onDone}>
         המשך

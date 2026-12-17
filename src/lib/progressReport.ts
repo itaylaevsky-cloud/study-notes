@@ -5,6 +5,7 @@
 import type { Progress } from "./localProgress";
 import { progressReport } from "./staff";
 import { readPrefs } from "./prefs";
+import { weekStart, weekXp } from "./leagues";
 
 const SENT = "sn-progress-sent2:";
 const DEVICE = "sn-device";
@@ -23,7 +24,7 @@ export async function reportProgress(slug: string, p: Progress, today: string): 
   let body: string;
   try {
     const report = progressReport(p, today, readPrefs().calm === "on");
-    body = JSON.stringify({ device: deviceId(), report });
+    body = JSON.stringify({ device: deviceId(), report, week: { start: weekStart(today), xp: weekXp(p.xpDays, today) } });
     if (localStorage.getItem(SENT + slug) === body) return;
   } catch {
     return;

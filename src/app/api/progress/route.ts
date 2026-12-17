@@ -3,6 +3,9 @@
 import { studentCourse } from "@/lib/mode";
 import { viewer, saveProgress } from "@/lib/server/staff";
 import { cleanDevice, cleanProgressReport } from "@/lib/staff";
+import { saveWeekXp } from "@/lib/server/leagues";
+import { weekStart } from "@/lib/leagues";
+import { israelDay } from "@/lib/streakReminder";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +19,12 @@ export async function POST(request: Request) {
     const body = JSON.parse(text);
     const report = cleanProgressReport(body?.report);
     if (!report) return Response.json({ error: "bad report" }, { status: 400 });
-    await saveProgress(v.email, cleanDevice(body?.device), report);
+    const device = cleanDevice(body?.device);
+    await saveProgress(v.email, device, report);
+    // This week's XP for the leagues (only the current week, Israel time, is accepted).
+    const w = body?.week;
+    if (w && typeof w.start === "string" && w.start === weekStart(israelDay(new Date())) && Number.isFinite(w.xp))
+      await saveWeekXp(v.email, device, w.start, Math.max(0, Math.min(100_000, Math.round(w.xp))));
     return Response.json({ ok: true });
   } catch (e) {
     console.error("progress report", e);

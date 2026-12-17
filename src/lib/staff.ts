@@ -138,6 +138,9 @@ export type StudentRow = {
   progress: ProgressReport | null;
   /** Title of the first stage not passed yet, "סיימו הכל", or null without progress. */
   at_stage: string | null;
+  /** League nickname and league, when the student joined the leagues. */
+  nickname?: string;
+  league?: 1 | 2 | 3;
 };
 
 export type Stats = {

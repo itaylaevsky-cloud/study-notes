@@ -9,6 +9,8 @@ import { MapHero } from "@/components/RoadmapView";
 import { StreakAlarm } from "@/components/StreakAlarm";
 import { Fourier } from "@/components/Fourier";
 import { NotesHowTo } from "@/components/Notes";
+import { LeagueMedal } from "@/components/LeagueMedal";
+import { LEAGUES } from "@/lib/leagues";
 import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, studentCourse } from "@/lib/mode";
@@ -90,6 +92,7 @@ export default async function GuidePage() {
         <ol className="grid grid-cols-2 gap-x-3 gap-y-1 text-accent">
           <li><a href="#map">🗺 המפה והשלבים</a></li>
           <li><a href="#daily">🎯 תרגול יומי ו-XP</a></li>
+          <li><a href="#leagues">🏆 ליגות</a></li>
           <li><a href="#streak">🔥 הסטריק ופורייה</a></li>
           <li><a href="#screens">📱 איך המסך נראה</a></li>
           <li><a href="#notify">🔔 התראות</a></li>
@@ -112,6 +115,22 @@ export default async function GuidePage() {
       <Section id="daily" icon="🎯" title="תרגול יומי ונקודות XP">
         <p><b>תרגול יומי</b> הוא {DAILY_SIZE} שאלות מהשלבים שכבר עברתם. נושאים שבהם טעיתם יותר חוזרים יותר, כדי שהחומר יישאר טרי.</p>
         <p><b>⚡ XP:</b> כל תשובה נכונה שווה 10 נקודות, וכל סיום של שלב או תרגול שווה עוד 5.</p>
+      </Section>
+
+      <Section id="leagues" icon="🏆" title="ליגות: רימן, לבג ופורייה">
+        <p>
+          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. כל שבוע (מיום ראשון עד מוצאי שבת) מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. בסוף השבוע 5 הראשונים עולים ליגה ו-5 האחרונים יורדים.
+        </p>
+        <div className="mt-2 flex items-end justify-around text-center text-[12.5px]">
+          {([1, 2, 3] as const).map((l) => (
+            <div key={l} className="flex flex-col items-center gap-1">
+              <LeagueMedal league={l} size={48 + l * 8} />
+              <span>{LEAGUES[l].name}</span>
+              <span className="text-muted">{LEAGUES[l].metal}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[13.5px] text-muted">בטבלה רואים רק כינויים. מי שבלמידה רגועה לא משתתף בליגות.</p>
       </Section>
 
       <Section id="streak" icon="🔥" title="הסטריק ופורייה">
@@ -153,6 +172,9 @@ export default async function GuidePage() {
           {broke && <PhoneNotification title={broke.title} body={broke.body} time="19:01" />}
         </div>
         <p className="text-[13.5px] text-muted">
+          גם הודעות מהצוות (למשל “יצא עדכון” או תזכורת אישית) מגיעות כהתראה למי שהפעיל, ומופיעות ככרטיס בראש המפה לכולם.
+        </p>
+        <p className="text-[13.5px] text-muted">
           הראשונה מגיעה כשהסטריק עומד להישבר הלילה, והשנייה ביום אחרי שהוא נשבר. אם תרגלתם כבר, לא מגיע כלום. השרת יודע רק מתי תרגלתם לאחרונה ואת אורך הסטריק, לא תשובות או ציונים.
         </p>
       </Section>
@@ -176,7 +198,8 @@ export default async function GuidePage() {
           <li><b>ההתקדמות</b> (כוכבים, XP, סטריק ונושאים חלשים) נשמרת בטלפון. בטלפון אחר מתחילים מאפס. המתרגל רואה סיכום (באיזה שלב אתם, כוכבים, XP, סטריק וימי תרגול, מכל המכשירים יחד), לא את התשובות.</li>
           <li><b>ביקורת:</b> בהגדרות יש תיבה ששולחת הודעה ישירות למתרגל.</li>
           <li><b>התקנה:</b> כדאי להוסיף את האפליקציה למסך הבית (בתפריט הדפדפן: “הוספה למסך הבית”), ככה היא נפתחת כמו אפליקציה רגילה וההתראות עובדות.</li>
-          <li>בהגדרות: מצב כהה, אנימציות, צלילים, תזכורת, איפוס התקדמות והתנתקות.</li>
+          <li><b>התפריט למטה:</b> מפה, סיכום, ליגות והגדרות.</li>
+          <li>בהגדרות: מצב כהה, אנימציות, צלילים, תזכורת, למידה רגועה, איפוס התקדמות והתנתקות.</li>
         </ul>
       </Section>
       <Copyright full />

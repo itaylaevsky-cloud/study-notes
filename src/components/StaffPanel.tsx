@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { btn, card, field } from "./ui";
 import { roleLabel, type Stats, type StudentRow } from "@/lib/staff";
 import type { FeedbackRow } from "@/lib/server/staff";
+import type { SentMessage } from "@/lib/server/messages";
+import { StaffMessages } from "./StaffMessages";
 
-type Tab = "stats" | "feedback" | "roster";
+type Tab = "stats" | "messages" | "feedback" | "roster";
 
 function when(iso: string | null): string {
   if (!iso) return "-";
@@ -35,7 +37,7 @@ async function send(url: string, method: string, body: unknown) {
   return a;
 }
 
-function StudentLine({ r, onRemove }: { r: StudentRow; onRemove: (email: string) => void }) {
+function StudentLine({ r, onRemove, onResetNick }: { r: StudentRow; onRemove: (email: string) => void; onResetNick: (email: string, nick: string) => void }) {
   const p = r.progress;
   return (
     <details className="rounded-xl bg-card px-3 py-2 ring-1 ring-line">
@@ -57,6 +59,14 @@ function StudentLine({ r, onRemove }: { r: StudentRow; onRemove: (email: string)
       <div className="mt-2 space-y-1 text-[13.5px]">
         <div dir="ltr" className="text-end text-muted">{r.email}</div>
         <div>שלב נוכחי: <b>{r.at_stage ?? "-"}</b></div>
+        {r.nickname && (
+          <div>
+            ליגות: <b>{r.nickname}</b> · {r.league === 3 ? "ליגת פורייה" : r.league === 2 ? "ליגת לבג" : "ליגת רימן"}{" "}
+            <button type="button" className="ms-1 text-[12.5px] underline" onClick={() => onResetNick(r.email, r.nickname!)}>
+              איפוס כינוי
+            </button>
+          </div>
+        )}
         <div>שלבים שעברו: {p ? Object.keys(p.stages).length : 0} · ימי תרגול: {p?.practice_days ?? 0} · תרגולים: {p?.lessons ?? 0}</div>
         <div>תרגול אחרון: {when(p?.last_day ?? null)} · כניסה אחרונה: {when(r.last_login)} ({r.logins} כניסות)</div>
         {r.on_roster && r.role === "student" && (
@@ -69,7 +79,7 @@ function StudentLine({ r, onRemove }: { r: StudentRow; onRemove: (email: string)
   );
 }
 
-export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: FeedbackRow[] }) {
+export function StaffPanel({ stats, feedback, sent = [], reach = 0 }: { stats: Stats; feedback: FeedbackRow[]; sent?: SentMessage[]; reach?: number }) {
   const router = useRouter();
   const unread = feedback.filter((f) => !f.read).length;
   const [tab, setTab] = useState<Tab>("stats");
@@ -82,7 +92,7 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     return stats.rows.filter((r) => {
-      if (s && !`${r.name} ${r.email}`.toLowerCase().includes(s)) return false;
+      if (s && !`${r.name} ${r.email} ${r.nickname ?? ""}`.toLowerCase().includes(s)) return false;
       if (filter === "practiced") return (r.progress?.practice_days ?? 0) > 0;
       if (filter === "in") return r.logins > 0;
       if (filter === "out") return r.logins === 0;
@@ -112,6 +122,14 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
     });
   };
 
+  const resetNick = (email: string, nick: string) => {
+    if (!confirm(`להחליף את הכינוי "${nick}" בכינוי ניטרלי? הסטודנט יוכל לבחור כינוי חדש.`)) return;
+    void act(async () => {
+      const a = await send("/api/staff/nickname", "DELETE", { email });
+      return a.reset ? "הכינוי הוחלף" : "לא נמצא";
+    });
+  };
+
   const maxPassed = Math.max(1, stats.practiced);
 
   return (
@@ -120,8 +138,9 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
         {(
           [
             ["stats", "סטטיסטיקה"],
+            ["messages", "הודעות"],
             ["feedback", `ביקורות${unread ? ` (${unread})` : ""}`],
-            ["roster", "רשימת הקורס"],
+            ["roster", "רשימה"],
           ] as [Tab, string][]
         ).map(([v, label]) => (
           <button key={v} type="button" onClick={() => setTab(v)} className={`flex-1 rounded-xl py-2.5 font-medium transition ${tab === v ? "bg-card shadow-sm" : "text-muted"}`}>
@@ -197,7 +216,7 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
             </div>
             <div className="space-y-1.5">
               {rows.slice(0, 300).map((r) => (
-                <StudentLine key={r.email} r={r} onRemove={remove} />
+                <StudentLine key={r.email} r={r} onRemove={remove} onResetNick={resetNick} />
               ))}
               {rows.length > 300 && <p className="text-center text-[13px] text-muted">מוצגים 300 הראשונים. אפשר לחפש.</p>}
             </div>
@@ -207,6 +226,8 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
           </section>
         </>
       )}
+
+      {tab === "messages" && <StaffMessages sent={sent} reach={reach} students={stats.rows} rosterSize={stats.roster} />}
 
       {tab === "feedback" && (
         <section className="space-y-2">

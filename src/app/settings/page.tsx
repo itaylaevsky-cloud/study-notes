@@ -24,7 +24,7 @@ export default async function SettingsPage() {
     const unread = me?.staff ? await unreadFeedback().catch(() => 0) : 0;
     return (
       <main>
-        <TopBar back={`/c/${student}`} title="הגדרות" />
+        <TopBar title="הגדרות" />
         <Link href="/guide" className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
           <span className="text-2xl" aria-hidden>📖</span>
           <span className="min-w-0 flex-1">

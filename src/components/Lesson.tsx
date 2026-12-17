@@ -11,6 +11,7 @@ import { TestRunner } from "./TestRunner";
 import { WidgetFrame } from "./WidgetFrame";
 import { useProgress } from "./StudentProgress";
 import { btn, card } from "./ui";
+import { useCalm } from "@/lib/useCalm";
 import { pickReview, shuffle, type Question } from "@/lib/quiz";
 import { DAILY_SIZE, JUMP_SIZE, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
@@ -124,6 +125,7 @@ export function Lesson({
 }
 
 export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string; roadmap: Roadmap; pool: Question[]; concepts: Concepts }) {
+  const calm = useCalm();
   const p = useProgress(slug);
   const [quiz, setQuiz] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
@@ -149,7 +151,7 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
     <div className={`${card} rise mt-4 p-6 text-center`}>
       <div className="text-4xl">🔥</div>
       <div className="mt-2 text-lg font-bold text-accent">תרגול יומי</div>
-      <p className="mt-1 text-[15px]">{n} שאלות קצרות מהשלבים שעברתם, נושאים חלשים יופיעו יותר. דקה או שתיים, וזה שומר על הרצף.</p>
+      <p className="mt-1 text-[15px]">{n} שאלות קצרות מהשלבים שעברתם, נושאים חלשים יופיעו יותר. דקה או שתיים{calm ? "." : ", וזה שומר על הרצף."}</p>
       <button
         type="button"
         className={`${btn.primary} mt-4 w-full`}

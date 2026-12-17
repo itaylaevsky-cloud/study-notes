@@ -482,3 +482,99 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
 .phone-lock { background: linear-gradient(160deg, #1f3a5f, #4a2fa3); }
 .phone-notif { background: rgba(255, 255, 255, 0.88); color: #111; backdrop-filter: blur(8px); }
 .guide-example .student-hero { margin-top: 0; }
+
+/* Student app tabs: the backdrop drifts a little with scrolling (parallax), slides sideways and
+   changes tint with each tab; pages slide in from the side of the tab they came from. */
+:root[data-app="student"] .math-backdrop {
+  inset: -12vh 0;
+  transform: translate3d(0, var(--parallax, 0px), 0);
+}
+.math-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--tab-tint, transparent);
+  opacity: 0.09;
+  transition: background-color 0.6s ease;
+}
+.math-backdrop svg { transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transform: translateX(calc(var(--tab-i, 0) * 46px)) scale(1.06); }
+:root[data-tab="map"] { --tab-tint: #6d4ae0; --tab-i: 0; }
+:root[data-tab="sheet"] { --tab-tint: #1d7fd1; --tab-i: 1; }
+:root[data-tab="leagues"] { --tab-tint: #e0a100; --tab-i: 2; }
+:root[data-tab="settings"] { --tab-tint: #0f8f82; --tab-i: 3; }
+[data-motion="off"] .math-backdrop, [data-motion="off"] .math-backdrop svg { transform: none !important; transition: none; }
+@media (prefers-reduced-motion: reduce) { .math-backdrop, .math-backdrop svg { transform: none !important; transition: none; } }
+
+.tab-in-left { animation: tab-in-left 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.tab-in-right { animation: tab-in-right 0.34s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes tab-in-left { from { transform: translateX(-28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+@keyframes tab-in-right { from { transform: translateX(28px); opacity: 0.35; } to { transform: none; opacity: 1; } }
+[data-motion="off"] .tab-in-left, [data-motion="off"] .tab-in-right { animation: none; }
+@media (prefers-reduced-motion: reduce) { .tab-in-left, .tab-in-right { animation: none; } }
+
+.tab-bar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 40;
+  padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  border-top: 1px solid var(--line);
+}
+.tab-bar a {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 0 4px;
+  border-radius: 14px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  transition: color 0.25s;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab-bar a .tab-icon { font-size: 22px; line-height: 1; transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.tab-bar a[aria-current="page"] { color: var(--accent); }
+.tab-bar a[aria-current="page"] .tab-icon { transform: translateY(-2px) scale(1.14); }
+.tab-bar .tab-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 25%;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  transition: transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+[data-motion="off"] .tab-bar .tab-pill, [data-motion="off"] .tab-bar a .tab-icon { transition: none; }
+
+/* Leagues: hero in the league's metal, board rows with move-up / move-down zones. */
+.league-hero { color: #fff; box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.35); }
+.league-1 { background: linear-gradient(135deg, #b8652a, #7a4116); }
+.league-2 { background: linear-gradient(135deg, #8b95a5, #4b5563); }
+.league-3 { background: linear-gradient(135deg, #e0a100, #9a6b00); }
+.league-medal { animation: medal-float 3.2s ease-in-out infinite; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.3)); }
+@keyframes medal-float { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+[data-motion="off"] .league-medal { animation: none; }
+@media (prefers-reduced-motion: reduce) { .league-medal { animation: none; } }
+.league-row { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.league-row.up { box-shadow: inset -4px 0 0 var(--good), inset 0 0 0 1px var(--line); }
+.league-row.down { box-shadow: inset -4px 0 0 var(--c-important), inset 0 0 0 1px var(--line); }
+.league-row.me { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+.league-line { margin: 8px 2px 4px; font-size: 12.5px; font-weight: 700; }
+.league-line.up { color: var(--good); }
+.league-line.down { color: var(--c-important); }
+
+/* With the tab bar, floating buttons sit above it. */
+:root[data-tab] .to-top { bottom: calc(88px + env(safe-area-inset-bottom)); }
+
+/* Staff messages on the map. */
+.msg-card { color: #fff; background: linear-gradient(135deg, #1d7fd1, #4a2fa3); box-shadow: 0 10px 24px -14px rgba(29, 60, 160, 0.7); }
+.msg-card.personal { background: linear-gradient(135deg, #0f8f82, #1d7fd1); }
+.msg-btn { border-radius: 12px; padding: 6px 14px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.18); }
+.msg-btn.primary { background: #fff; color: #2b3a8f; }
+.msg-btn:active { transform: scale(0.97); }

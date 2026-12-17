@@ -14,6 +14,8 @@ export type Progress = {
   /** Days with practice ("YYYY-MM-DD", phone time), for the streak. */
   days?: string[];
   xp?: number;
+  /** XP earned per day ("YYYY-MM-DD", last 60 days), for the weekly leagues. */
+  xpDays?: Record<string, number>;
 };
 
 export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number };
@@ -64,7 +66,12 @@ export function applyLesson(
   }
   if (jump && passed) for (const k of jump) if (!stagesNow[k]) stagesNow[k] = { stars: 0, best: 0, at };
   const totalXp = (p.xp ?? 0) + xp;
-  const next: Progress = { ...base, stages: stagesNow, days, xp: totalXp };
+  const xpDays = Object.fromEntries(
+    Object.entries({ ...(p.xpDays ?? {}), [today]: (p.xpDays?.[today] ?? 0) + xp })
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-60),
+  );
+  const next: Progress = { ...base, stages: stagesNow, days, xp: totalXp, xpDays };
   return { next, outcome: { score, xp, stars: st, passed, streak: streak(days, today), firstToday, totalXp } };
 }
 

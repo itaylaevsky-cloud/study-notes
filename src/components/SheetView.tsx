@@ -376,7 +376,7 @@ export function SheetView({
         <a
           href="#"
           aria-label="לראש הדף"
-          className="fixed bottom-5 left-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-xl text-background shadow-lg active:scale-95"
+          className="to-top fixed bottom-5 left-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-xl text-background shadow-lg active:scale-95"
         >
           ↑
         </a>

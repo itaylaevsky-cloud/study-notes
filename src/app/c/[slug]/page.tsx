@@ -50,11 +50,6 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   return (
     <main>
       <TopBar back={student ? undefined : "/"} title={student ? appName() : course.name_he}>
-        {student && (
-          <Link href="/settings" aria-label="הגדרות" className="flex h-11 w-11 items-center justify-center rounded-full text-xl active:bg-accent-soft">
-            ⚙
-          </Link>
-        )}
       </TopBar>
       {roadmap ? (
         <RoadmapView slug={course.slug} title={student ? appName() : course.name_he} subtitle={student ? `מפת הלמידה · ${course.name_he}` : undefined} roadmap={roadmap} />

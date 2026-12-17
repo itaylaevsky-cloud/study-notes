@@ -12,6 +12,7 @@ import type { ProgressReport } from "../staff";
 import { buildStats, isStaffRole, mergeProgress, type DeviceReport, type Role, type RosterEntry, type Stats } from "../staff";
 import { israelDay } from "../streakReminder";
 import { conceptTitles, getCourse, getRoadmap } from "./study";
+import { leagueMembers } from "./leagues";
 
 export type Viewer = { email: string | null; name: string; staff: boolean; role: Role | null; password: boolean };
 
@@ -98,11 +99,17 @@ export async function staffStats(slug: string): Promise<Stats> {
     db().from("student_progress").select("email, device, stages, xp, streak, last_day, practice_days, lessons, days, calm, updated_at").limit(10000),
   ]);
   const today = israelDay(new Date());
-  return buildStats(
+  const members = await leagueMembers();
+  const stats = buildStats(
     roadmap,
     must(roster) as { email: string; first_name: string; last_name: string; role: string }[],
     must(logins) as { email: string; name: string; last_login: string; logins: number; last_seen: string | null }[],
     mergeProgress(must(progress) as DeviceReport[], today),
     today,
   );
+  for (const r of stats.rows) {
+    const m = members.get(r.email);
+    if (m) Object.assign(r, { nickname: m.nickname, league: m.league });
+  }
+  return stats;
 }
