@@ -10,6 +10,7 @@ import { ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
 import { cookies } from "next/headers";
 import { USER_COOKIE, sessionFrom } from "@/lib/googleAuth";
+import { authEnabled } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -29,12 +30,18 @@ export default async function SettingsPage() {
           </span>
           <span className="text-muted">‹</span>
         </Link>
-        {session && (
+        {(session || authEnabled()) && (
           <section className={`${card} mb-4 p-4`}>
             <div className="text-lg font-bold text-accent">החשבון</div>
             <p className="mt-1 mb-3 text-[15px]">
-              {session.name && <>{session.name} · </>}
-              <span dir="ltr">{session.email}</span>
+              {session ? (
+                <>
+                  {session.name && <>{session.name} · </>}
+                  <span dir="ltr">{session.email}</span>
+                </>
+              ) : (
+                "מחוברים בכניסת מתרגל (סיסמה)"
+              )}
             </p>
             <form action="/api/auth/logout" method="post">
               <button type="submit" className={btn.ghost}>התנתקות</button>
