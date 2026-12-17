@@ -18,8 +18,9 @@ function clock(ms: number): string {
 }
 
 /** Rings once a day: right away if the phone allows sound, otherwise at the first touch on the page. */
-function useRingOnce() {
+function useRingOnce(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const today = dayOf(new Date());
     try {
       if (localStorage.getItem(RANG) === today) return;
@@ -42,19 +43,22 @@ function useRingOnce() {
     window.addEventListener("pointerdown", onTouch);
     void ring().then(() => done && window.removeEventListener("pointerdown", onTouch));
     return () => window.removeEventListener("pointerdown", onTouch);
-  }, []);
+  }, [enabled]);
 }
 
-export function StreakAlarm({ streak, href }: { streak: number; href: string }) {
-  const [left, setLeft] = useState(() => msToMidnight(new Date()));
+/** The alarm card. `preview` (the guide screen): no sound, no link, a fixed time left. */
+export function StreakAlarm({ streak, href, preview }: { streak: number; href: string; preview?: number }) {
+  const [left, setLeft] = useState(() => preview ?? msToMidnight(new Date()));
   useEffect(() => {
+    if (preview !== undefined) return;
     const t = setInterval(() => setLeft(msToMidnight(new Date())), 1000);
     return () => clearInterval(t);
-  }, []);
-  useRingOnce();
+  }, [preview]);
+  useRingOnce(preview === undefined);
   const urgent = left < 3 * 3600 * 1000;
+  const Tag = preview !== undefined ? "div" : Link;
   return (
-    <Link href={href} className={`${card} streak-alarm rise mt-3 flex items-center gap-3 p-4 ${urgent ? "urgent" : ""}`} onClick={() => void playAlarm()}>
+    <Tag href={href} className={`${card} streak-alarm rise mt-3 flex items-center gap-3 p-4 ${urgent ? "urgent" : ""}`} onClick={preview !== undefined ? undefined : () => void playAlarm()}>
       <span className="alarm-clock" aria-hidden>
         ⏰
       </span>
@@ -67,7 +71,7 @@ export function StreakAlarm({ streak, href }: { streak: number; href: string }) 
       <span className="alarm-time shrink-0 rounded-xl px-2.5 py-1.5 text-center font-mono text-[17px] font-bold tabular-nums" dir="ltr" aria-label="זמן עד חצות">
         {clock(left)}
       </span>
-    </Link>
+    </Tag>
   );
 }
 

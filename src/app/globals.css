@@ -443,3 +443,42 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
 /* Animations off: a press shows as a soft dim instead of an instant jump in size or position. */
 [data-motion="off"] :is(a, button):active { scale: none !important; translate: none !important; transform: none !important; opacity: 0.8; }
 [data-motion="off"] a:active .path-node { transform: none; }
+
+/* Student app: personal notes and highlights on the cheat sheet (saved on the phone). */
+.my-note {
+  background: color-mix(in srgb, #f2c230 16%, var(--card));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, #d9a400 45%, transparent);
+}
+.note-action {
+  border-radius: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.note-action:active { transform: scale(0.97); }
+.note-tool { background: var(--card); box-shadow: inset 0 0 0 1px var(--line); }
+.note-tool:active { background: var(--accent-soft); }
+.marked {
+  position: relative;
+  border-radius: 1rem;
+  padding: 0.35rem;
+  margin: -0.35rem;
+  box-shadow: 0 0 0 3px color-mix(in srgb, #f2c230 70%, transparent);
+  background: color-mix(in srgb, #f2c230 10%, transparent);
+}
+.marked-tag {
+  display: inline-block;
+  margin-bottom: 0.3rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.6rem;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, #f2c230 35%, var(--card));
+}
+
+/* Guide screen: a phone lock screen with notifications, and the example screens. */
+.phone-lock { background: linear-gradient(160deg, #1f3a5f, #4a2fa3); }
+.phone-notif { background: rgba(255, 255, 255, 0.88); color: #111; backdrop-filter: blur(8px); }
+.guide-example .student-hero { margin-top: 0; }

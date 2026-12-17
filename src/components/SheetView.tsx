@@ -12,6 +12,8 @@ import { Md } from "./Md";
 import { btn, field } from "./ui";
 import { BOX_META, type Sheet, type SheetBlock, type Tag } from "@/lib/types";
 import type { BlockRef } from "@/lib/sheetEdit";
+import { blockKey, blockLabel, orphanNotes } from "@/lib/notes";
+import { NoteCard, NoteEditor, saveNote, useNotes } from "./Notes";
 
 type Filter = "all" | Tag;
 
@@ -93,6 +95,7 @@ export function SheetView({
   slug,
   version,
   editable = false,
+  personal = false,
   toolbar,
   initialQuery = "",
 }: {
@@ -101,6 +104,8 @@ export function SheetView({
   slug?: string;
   version?: number;
   editable?: boolean;
+  /** Student app: personal notes and highlights, saved on this phone. */
+  personal?: boolean;
   toolbar?: ReactNode;
   initialQuery?: string;
 }) {
@@ -109,6 +114,13 @@ export function SheetView({
   const [query, setQuery] = useState(initialQuery);
   const [editMode, setEditMode] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const notes = useNotes(personal && slug ? slug : "");
+  const [notesMode, setNotesMode] = useState(false);
+  const [noteEditing, setNoteEditing] = useState<string | null>(null);
+  const [noteError, setNoteError] = useState(false);
+  const allKeys = useMemo(() => new Set([...(sheet.refresher ?? []), ...sheet.sections.flatMap((s) => s.blocks)].map(blockKey)), [sheet]);
+  const orphans = personal ? orphanNotes(notes, allKeys) : [];
+  const noteCount = personal ? Object.values(notes).filter((n) => n.md.trim() || n.mark).length : 0;
   const q = query.trim().toLowerCase();
   const figureNumbers = useMemo(() => {
     const m = new Map<SheetBlock, number>();
@@ -168,6 +180,44 @@ export function SheetView({
           source={src(b.session, b.hand_edited)}
         />
       );
+    if (personal && slug) {
+      const nk = blockKey(b);
+      const note = notes[nk];
+      const label = blockLabel(b);
+      const store = (patch: { md?: string; mark?: boolean }) => {
+        const ok = saveNote(slug, nk, { ...patch, label });
+        setNoteError(!ok);
+        return ok;
+      };
+      return (
+        <div key={key} className={note?.mark ? "marked" : undefined}>
+          {note?.mark && <span className="marked-tag">🖍 מודגש אצלי</span>}
+          {content}
+          {noteEditing === nk ? (
+            <NoteEditor
+              initial={note?.md ?? ""}
+              onSave={(md) => store({ md }) && setNoteEditing(null)}
+              onCancel={() => setNoteEditing(null)}
+              onDelete={note?.md ? () => store({ md: "" }) && setNoteEditing(null) : undefined}
+            />
+          ) : (
+            note && <NoteCard note={note} onEdit={notesMode ? () => setNoteEditing(nk) : undefined} />
+          )}
+          {notesMode && noteEditing !== nk && (
+            <div className="mt-1.5 flex gap-2">
+              {!note?.md.trim() && (
+                <button type="button" className="note-action" onClick={() => setNoteEditing(nk)}>
+                  📝 הוספת הערה
+                </button>
+              )}
+              <button type="button" className="note-action" onClick={() => store({ mark: !note?.mark })}>
+                {note?.mark ? "ביטול הדגשה" : "🖍 הדגשה"}
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
     if (!editMode) return <div key={key}>{content}</div>;
     return (
       <div key={key} className="relative">
@@ -192,6 +242,24 @@ export function SheetView({
           {editMode ? "סיום עריכה" : "עריכת הדף"}
         </button>
       )}
+      {personal && slug && (
+        <button
+          type="button"
+          onClick={() => {
+            setNotesMode((m) => !m);
+            setNoteEditing(null);
+          }}
+          className={`${notesMode ? btn.primary : btn.soft} w-full !py-2.5`}
+        >
+          {notesMode ? "סיום עריכה" : `📝 לעריכה והוספת הערות${noteCount ? ` (${noteCount})` : ""}`}
+        </button>
+      )}
+      {notesMode && (
+        <p className="text-[14px] text-muted">
+          מתחת לכל קופסה יש “הוספת הערה” ו“הדגשה”. ההערות וההדגשות נשמרות רק בטלפון הזה ואף אחד אחר לא רואה אותן. בעורך יש הסבר קצר איך כותבים נוסחאות.
+        </p>
+      )}
+      {noteError && <p className="text-[14px]" style={{ color: "var(--c-important)" }}>הטלפון לא אפשר לשמור את ההערה (אולי גלישה בסתר או זיכרון מלא).</p>}
       {editMode && <p className="text-[14px] text-muted">לחץ על ✎ ליד קופסה או פסקה. כל שמירה היא גרסה חדשה, ו-Claude ו-Gemini ישאירו את מה שערכת.</p>}
 
       <div className="flex rounded-2xl bg-accent-soft p-1 text-[15px]">
@@ -287,6 +355,23 @@ export function SheetView({
           <div className="mt-3 space-y-3">{s.blocks.map(({ b, idx, num }) => renderBlock(b, { section: s.si, block: idx }, num))}</div>
         </details>
       ))}
+      {!filtering && orphans.length > 0 && slug && (
+        <details className="rounded-xl bg-card p-3 ring-1 ring-line">
+          <summary className="font-semibold text-accent">הערות שהתוכן שלהן השתנה ({orphans.length})</summary>
+          <p className="mt-1 text-[13.5px] text-muted">הקטע שכתבתם עליו עודכן בדף, אז ההערה לא מוצגת לידו. היא לא נמחקה.</p>
+          <div className="mt-2 space-y-3">
+            {orphans.map(([k, n]) => (
+              <div key={k}>
+                <div className="text-[13px] text-muted">על: {n.label || "קטע שהשתנה"}</div>
+                <NoteCard note={n} />
+                <button type="button" className="note-action mt-1" onClick={() => saveNote(slug, k, { md: "", mark: false, label: n.label })}>
+                  מחיקה
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       {!filtering && (
         <a
           href="#"

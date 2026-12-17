@@ -55,6 +55,7 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
           slug={course.slug}
           version={shown.version}
           editable={!old && !student}
+          personal={student}
           initialQuery={q}
           toolbar={
             <div className="flex gap-2 text-[14px]">

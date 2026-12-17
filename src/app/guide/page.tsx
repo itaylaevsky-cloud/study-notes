@@ -1,0 +1,176 @@
+// Student app: how the app works. The map, stages and stars, daily practice, XP, the streak and
+// Fourier's faces, how the screens look after practising or not, the evening notifications, and notes.
+// Every example is drawn with the real components and made-up numbers.
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
+import { TopBar, card } from "@/components/ui";
+import { MapHero } from "@/components/RoadmapView";
+import { StreakAlarm } from "@/components/StreakAlarm";
+import { Fourier } from "@/components/Fourier";
+import { NotesHowTo } from "@/components/Notes";
+import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
+import { reminderFor } from "@/lib/streakReminder";
+import { appName, studentCourse } from "@/lib/mode";
+
+export const dynamic = "force-dynamic";
+
+function shift(day: string, n: number): string {
+  const d = new Date(`${day}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return dayOf(d);
+}
+
+function Section({ id, icon, title, children }: { id: string; icon: string; title: string; children: ReactNode }) {
+  return (
+    <section id={id} className={`${card} mt-4 scroll-mt-16 p-4`}>
+      <h2 className="flex items-center gap-2 text-lg font-bold text-accent">
+        <span aria-hidden>{icon}</span>
+        {title}
+      </h2>
+      <div className="mt-2 space-y-2 text-[15px] leading-relaxed">{children}</div>
+    </section>
+  );
+}
+
+/** A phone notification as it shows on the lock screen (a drawing, not a real notification). */
+function PhoneNotification({ title, body, time }: { title: string; body: string; time: string }) {
+  return (
+    <div className="phone-notif flex gap-3 rounded-2xl p-3">
+      <Image src="/icons/fourier-192.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-xl" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2 text-[12px] opacity-75">
+          <span className="font-semibold">{appName()}</span>
+          <span className="ms-auto">{time}</span>
+        </div>
+        <div className="text-[15px] font-bold">{title}</div>
+        <div className="text-[14px] leading-snug">{body}</div>
+      </div>
+    </div>
+  );
+}
+
+export default async function GuidePage() {
+  const slug = studentCourse();
+  if (!slug) notFound();
+  const today = dayOf(new Date());
+  const title = appName();
+  const lastDays = (n: number, from: number) => Array.from({ length: n }, (_, i) => shift(today, from - i));
+
+  // Four made-up phones: practised today with a 5 day streak, not yet today (4 day streak in danger),
+  // the streak broke yesterday, and 5 days away.
+  const examples = [
+    { days: lastDays(5, 0), xp: 340, caption: "תרגלתם היום: הסטריק דולק, פורייה זהוב (מ-3 ימים ברצף)." },
+    { days: lastDays(4, -1), xp: 260, caption: "עוד לא תרגלתם היום: פורייה דואג, ויש שעון מעורר עם ספירה לאחור עד חצות." },
+    { days: lastDays(3, -2), xp: 180, caption: "הסטריק נשבר אתמול: פורייה עצוב. תרגול אחד מתחיל רצף חדש." },
+    { days: lastDays(2, -5), xp: 90, caption: "5 ימים בלי תרגול: פורייה... גולגולת. תרגול אחד מחיה אותו." },
+  ].map((e) => {
+    const face = mascotState(e.days, today);
+    const run = streak(e.days, today);
+    return { ...e, face, run, done: e.days.includes(today) };
+  });
+
+  const atRisk = reminderFor({ last_day: shift(today, -1), streak: 4 }, today);
+  const broke = reminderFor({ last_day: shift(today, -2), streak: 0 }, today);
+
+  const faces: { mood: "happy" | "worried" | "sad" | "dead"; gold?: boolean; text: string }[] = [
+    { mood: "happy", text: "תרגלתם היום" },
+    { mood: "happy", gold: true, text: `${GOLD_STREAK}+ ימים ברצף` },
+    { mood: "worried", text: "הסטריק בסכנה" },
+    { mood: "sad", text: "הסטריק נשבר" },
+    { mood: "dead", text: "4+ ימים בלי תרגול" },
+  ];
+
+  return (
+    <main>
+      <TopBar back="/settings" title="מדריך לאפליקציה" />
+
+      <nav className={`${card} p-3 text-[15px]`}>
+        <div className="mb-1 text-sm font-semibold text-muted">בדף הזה</div>
+        <ol className="grid grid-cols-2 gap-x-3 gap-y-1 text-accent">
+          <li><a href="#map">🗺 המפה והשלבים</a></li>
+          <li><a href="#daily">🎯 תרגול יומי ו-XP</a></li>
+          <li><a href="#streak">🔥 הסטריק ופורייה</a></li>
+          <li><a href="#screens">📱 איך המסך נראה</a></li>
+          <li><a href="#notify">🔔 התראות</a></li>
+          <li><a href="#notes">📝 הערות בסיכום</a></li>
+          <li><a href="#more">📄 PDF ועוד</a></li>
+        </ol>
+      </nav>
+
+      <Section id="map" icon="🗺" title="המפה, היחידות והשלבים">
+        <p>המסך הראשי הוא מפה. כל <b>יחידה</b> היא נושא מהתרגולים (למשל קונבולוציה), ובכל יחידה יש כמה <b>שלבים</b> בעיגולים לאורך השביל.</p>
+        <ul className="list-disc space-y-1 ps-5">
+          <li><b>שלב</b> מתחיל בכרטיסים קצרים עם החומר (הגדרות, נוסחאות, דוגמאות והנפשות), ואחריו בוחן של עד {STAGE_QUIZ} שאלות.</li>
+          <li>עוברים שלב עם <b>{PASS}% ומעלה</b>, ואז נפתח השלב הבא. השלב שעכשיו מסומן ב“המשיכו!”.</li>
+          <li><b>כוכבים:</b> ⭐ על מעבר, ⭐⭐ מ-70%, ⭐⭐⭐ מ-90%. אפשר לחזור לשלב ולשפר, והתוצאה הטובה נשמרת.</li>
+          <li><b>קפיצה ליחידה:</b> ביחידה נעולה יש כפתור קפיצה. {JUMP_SIZE} שאלות על החומר שמדלגים עליו, וצריך את כולן נכון. מי שעובר מדלג ישר לשם.</li>
+        </ul>
+      </Section>
+
+      <Section id="daily" icon="🎯" title="תרגול יומי ונקודות XP">
+        <p><b>תרגול יומי</b> הוא {DAILY_SIZE} שאלות מהשלבים שכבר עברתם. נושאים שבהם טעיתם יותר חוזרים יותר, כדי שהחומר יישאר טרי.</p>
+        <p><b>⚡ XP:</b> כל תשובה נכונה שווה 10 נקודות, וכל סיום של שלב או תרגול שווה עוד 5.</p>
+      </Section>
+
+      <Section id="streak" icon="🔥" title="הסטריק ופורייה">
+        <ul className="list-disc space-y-1 ps-5">
+          <li>יום נספר לסטריק כשמסיימים <b>תרגול אחד</b> באותו יום: שלב, תרגול יומי או קפיצה. גם בלי לעבור.</li>
+          <li>הסטריק נשבר ב<b>חצות</b> של יום בלי תרגול. השורה “סטריק שבועי” מראה ✓ על כל יום של השבוע שבו תרגלתם.</li>
+          <li>כשהסטריק בסכנה מופיע במפה שעון מעורר עם ספירה לאחור עד חצות, ונשמע צלצול פעם אחת ביום (אפשר לכבות צלילים בהגדרות).</li>
+        </ul>
+        <div className="mt-3 grid grid-cols-5 gap-1 text-center text-[12px]">
+          {faces.map((f) => (
+            <div key={f.text} className="flex flex-col items-center gap-1">
+              <Fourier mood={f.mood} gold={f.gold} size={52} />
+              <span className="leading-tight">{f.text}</span>
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="screens" icon="📱" title="איך המסך נראה: תרגלתם או לא">
+        <p className="text-muted">דוגמאות עם מספרים לדוגמה. אצלכם מופיעים המספרים שלכם.</p>
+        <div className="space-y-5">
+          {examples.map((e, i) => (
+            <figure key={i} className="guide-example">
+              <MapHero title={title} run={e.run} xp={e.xp} doneToday={e.done} face={e.face} weekDays={week(e.days, today)} today={today} />
+              {i === 1 && <StreakAlarm streak={e.run} href="#" preview={(2 * 3600 + 14 * 60 + 9) * 1000} />}
+              <figcaption className="mt-1.5 text-[14px] text-muted">{e.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </Section>
+
+      <Section id="notify" icon="🔔" title="התראות בערב">
+        <p>
+          אפשר להפעיל תזכורת בהגדרות (או בהצעה שמופיעה במפה). היא מגיעה <b>בערב, בסביבות 19:00</b>, ורק אם עוד לא תרגלתם באותו יום. ככה היא נראית בטלפון:
+        </p>
+        <div className="phone-lock space-y-2 rounded-3xl p-3">
+          {atRisk && <PhoneNotification title={atRisk.title} body={atRisk.body} time="19:02" />}
+          {broke && <PhoneNotification title={broke.title} body={broke.body} time="19:01" />}
+        </div>
+        <p className="text-[13.5px] text-muted">
+          הראשונה מגיעה כשהסטריק עומד להישבר הלילה, והשנייה ביום אחרי שהוא נשבר. אם תרגלתם כבר, לא מגיע כלום. השרת יודע רק מתי תרגלתם לאחרונה ואת אורך הסטריק, לא תשובות או ציונים.
+        </p>
+      </Section>
+
+      <Section id="notes" icon="📝" title="הערות והדגשות בסיכום">
+        <p>
+          בדף הסיכום לוחצים <b>“לעריכה והוספת הערות”</b>. מתחת לכל קופסה מופיעים “הוספת הערה” ו“הדגשה”. ההערות וההדגשות שלכם בלבד: הן נשמרות בטלפון הזה, ואף אחד אחר לא רואה אותן.
+        </p>
+        <NotesHowTo />
+      </Section>
+
+      <Section id="more" icon="📄" title="PDF, התקדמות וחשבון">
+        <ul className="list-disc space-y-1 ps-5">
+          <li><b>PDF:</b> בדף הסיכום יש כפתור PDF, להורדה ולהדפסה (בצבע או בשחור לבן).</li>
+          <li><b>ההתקדמות</b> (כוכבים, XP, סטריק ונושאים חלשים) נשמרת בטלפון. בטלפון אחר מתחילים מאפס.</li>
+          <li><b>התקנה:</b> כדאי להוסיף את האפליקציה למסך הבית (בתפריט הדפדפן: “הוספה למסך הבית”), ככה היא נפתחת כמו אפליקציה רגילה וההתראות עובדות.</li>
+          <li>בהגדרות: מצב כהה, אנימציות, צלילים, תזכורת, איפוס התקדמות והתנתקות.</li>
+        </ul>
+      </Section>
+      <div className="h-8" />
+    </main>
+  );
+}

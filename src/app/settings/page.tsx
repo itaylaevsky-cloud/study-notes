@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { TopBar, btn, card, formatDate } from "@/components/ui";
 import { CopyButton } from "@/components/CopyButton";
 import { ReminderToggle } from "@/components/ReminderToggle";
@@ -20,6 +21,14 @@ export default async function SettingsPage() {
     return (
       <main>
         <TopBar back={`/c/${student}`} title="הגדרות" />
+        <Link href="/guide" className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+          <span className="text-2xl" aria-hidden>📖</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-bold text-accent">מדריך לאפליקציה</span>
+            <span className="block text-[13.5px] text-muted">שלבים, כוכבים, סטריק, התראות והערות בסיכום</span>
+          </span>
+          <span className="text-muted">‹</span>
+        </Link>
         {session && (
           <section className={`${card} mb-4 p-4`}>
             <div className="text-lg font-bold text-accent">החשבון</div>

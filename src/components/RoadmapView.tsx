@@ -8,7 +8,7 @@ import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { card } from "./ui";
 import { useEffect } from "react";
-import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type Roadmap } from "@/lib/roadmap";
+import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
 import { syncStreak } from "@/lib/streakPush";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
@@ -47,35 +47,7 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
 
   return (
     <>
-      <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="text-[13px] opacity-85">מפת הלמידה</div>
-            <div className="mt-0.5 text-2xl font-bold">{title}</div>
-            <div className="mt-2 flex gap-2">
-            <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
-              <span className="flame">🔥</span>
-              <b>{run}</b>
-            </div>
-            <div className="hero-stat" aria-label={`${p.xp ?? 0} נקודות ניסיון`}>
-              <span>⚡</span>
-              <b>{p.xp ?? 0}</b>
-            </div>
-            </div>
-            <div className="mt-2 text-[13px] opacity-90">{face?.line ?? ""}</div>
-          </div>
-          <Fourier mood={face?.mood ?? "happy"} gold={face?.gold ?? false} size={92} className="hero-fourier shrink-0" />
-        </div>
-        <div className="mt-2 text-[13px] font-semibold opacity-90">סטריק שבועי</div>
-        <div className="mt-1.5 flex justify-between gap-1" aria-label="סטריק שבועי">
-          {(today ? week(days, today) : Array.from({ length: 7 }, () => ({ day: "", done: false }))).map((d, k) => (
-            <span key={k} className="flex flex-1 flex-col items-center gap-1">
-              <span className={`week-dot ${d.done ? "on" : ""} ${d.day === today ? "today" : ""}`}>{d.done ? "✓" : ""}</span>
-              <span className="text-[11px] opacity-80">{d.day ? WEEKDAY[new Date(d.day + "T12:00").getDay()] : ""}</span>
-            </span>
-          ))}
-        </div>
-      </div>
+      <MapHero title={title} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} />
 
       {today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
       {today && days.length > 0 && <ReminderOffer slug={slug} />}
@@ -89,6 +61,10 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
           </span>
         </span>
         <span className="text-muted">‹</span>
+      </Link>
+
+      <Link href="/guide" className="mt-2 flex items-center justify-center gap-1.5 text-[14px] font-medium text-accent">
+        <span aria-hidden>📖</span> איך זה עובד? מדריך קצר
       </Link>
 
       <div className="mt-4 space-y-6 pb-2">
@@ -173,5 +149,57 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
         )}
       </div>
     </>
+  );
+}
+
+/** The top of the map: streak, XP, Fourier and the week. Also drawn with made-up numbers on the guide screen. */
+export function MapHero({
+  title,
+  run,
+  xp,
+  doneToday,
+  face,
+  weekDays,
+  today,
+}: {
+  title: string;
+  run: number;
+  xp: number;
+  doneToday: boolean;
+  face: MascotState | null;
+  weekDays: { day: string; done: boolean }[] | null;
+  today: string | null;
+}) {
+  return (
+      <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] opacity-85">מפת הלמידה</div>
+            <div className="mt-0.5 text-2xl font-bold">{title}</div>
+            <div className="mt-2 flex gap-2">
+            <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
+              <span className="flame">🔥</span>
+              <b>{run}</b>
+            </div>
+            <div className="hero-stat" aria-label={`${xp} נקודות ניסיון`}>
+              <span>⚡</span>
+              <b>{xp}</b>
+            </div>
+            </div>
+            <div className="mt-2 text-[13px] opacity-90">{face?.line ?? ""}</div>
+          </div>
+          <Fourier mood={face?.mood ?? "happy"} gold={face?.gold ?? false} size={92} className="hero-fourier shrink-0" />
+        </div>
+        <div className="mt-2 text-[13px] font-semibold opacity-90">סטריק שבועי</div>
+        <div className="mt-1.5 flex justify-between gap-1" aria-label="סטריק שבועי">
+          {(weekDays ?? Array.from({ length: 7 }, () => ({ day: "", done: false }))).map((d, k) => (
+            <span key={k} className="flex flex-1 flex-col items-center gap-1">
+              <span className={`week-dot ${d.done ? "on" : ""} ${d.day === today ? "today" : ""}`}>{d.done ? "✓" : ""}</span>
+              <span className="text-[11px] opacity-80">{d.day ? WEEKDAY[new Date(d.day + "T12:00").getDay()] : ""}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
   );
 }
