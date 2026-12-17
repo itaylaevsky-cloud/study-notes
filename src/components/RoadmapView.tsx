@@ -28,7 +28,7 @@ function useToday(): string | null {
   );
 }
 
-export function RoadmapView({ slug, title, roadmap }: { slug: string; title: string; roadmap: Roadmap }) {
+export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; title: string; subtitle?: string; roadmap: Roadmap }) {
   const p = useProgress(slug);
   const today = useToday();
   const results = p.stages ?? {};
@@ -52,7 +52,7 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
 
   return (
     <>
-      <MapHero title={title} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} />
+      <MapHero title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} />
 
       {today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
       {today && days.length > 0 && <ReminderOffer slug={slug} />}
@@ -160,6 +160,7 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
 /** The top of the map: streak, XP, Fourier and the week. Also drawn with made-up numbers on the guide screen. */
 export function MapHero({
   title,
+  subtitle = "מפת הלמידה",
   run,
   xp,
   doneToday,
@@ -168,6 +169,8 @@ export function MapHero({
   today,
 }: {
   title: string;
+  /** The small line above the title (the student app shows the course name there). */
+  subtitle?: string;
   run: number;
   xp: number;
   doneToday: boolean;
@@ -179,7 +182,7 @@ export function MapHero({
       <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] opacity-85">מפת הלמידה</div>
+            <div className="text-[13px] opacity-85">{subtitle}</div>
             <div className="mt-0.5 text-2xl font-bold">{title}</div>
             <div className="mt-2 flex gap-2">
             <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>

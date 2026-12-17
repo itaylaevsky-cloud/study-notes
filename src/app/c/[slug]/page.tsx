@@ -7,7 +7,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { conceptTitles, courseMastery, getRoadmap, getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
 import { kindLabel, type Session } from "@/lib/types";
 import { scoreTone } from "@/lib/quiz";
-import { studentCourse } from "@/lib/mode";
+import { appName, studentCourse } from "@/lib/mode";
 import { StudentCourseHeader } from "@/components/StudentProgress";
 import { RoadmapView } from "@/components/RoadmapView";
 
@@ -49,7 +49,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
 
   return (
     <main>
-      <TopBar back={student ? undefined : "/"} title={course.name_he}>
+      <TopBar back={student ? undefined : "/"} title={student ? appName() : course.name_he}>
         {student && (
           <Link href="/settings" aria-label="הגדרות" className="flex h-11 w-11 items-center justify-center rounded-full text-xl active:bg-accent-soft">
             ⚙
@@ -57,7 +57,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         )}
       </TopBar>
       {roadmap ? (
-        <RoadmapView slug={course.slug} title={course.name_he} roadmap={roadmap} />
+        <RoadmapView slug={course.slug} title={student ? appName() : course.name_he} subtitle={student ? `מפת הלמידה · ${course.name_he}` : undefined} roadmap={roadmap} />
       ) : student ? (
         <StudentCourseHeader title={course.name_he} slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
       ) : (

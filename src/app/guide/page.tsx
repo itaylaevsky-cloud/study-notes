@@ -134,7 +134,7 @@ export default async function GuidePage() {
         <div className="space-y-5">
           {examples.map((e, i) => (
             <figure key={i} className="guide-example">
-              <MapHero title={title} run={e.run} xp={e.xp} doneToday={e.done} face={e.face} weekDays={week(e.days, today)} today={today} />
+              <MapHero title={title} subtitle="מפת הלמידה · אנליזה הרמונית" run={e.run} xp={e.xp} doneToday={e.done} face={e.face} weekDays={week(e.days, today)} today={today} />
               {i === 1 && <StreakAlarm streak={e.run} href="#" preview={(2 * 3600 + 14 * 60 + 9) * 1000} />}
               <figcaption className="mt-1.5 text-[14px] text-muted">{e.caption}</figcaption>
             </figure>
