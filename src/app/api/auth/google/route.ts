@@ -21,8 +21,9 @@ export async function GET(request: NextRequest) {
   url.searchParams.set("nonce", nonce);
   url.searchParams.set("prompt", "select_account");
   // Points Google's account picker at the university domain; the server still checks the email.
+  // ?any=1 (staff with other university addresses, e.g. tauex) shows every account instead.
   const domains = allowedDomains();
-  if (domains.length === 1) url.searchParams.set("hd", domains[0]);
+  if (domains.length === 1 && request.nextUrl.searchParams.get("any") !== "1") url.searchParams.set("hd", domains[0]);
 
   const res = NextResponse.redirect(url);
   res.cookies.set(OAUTH_COOKIE, JSON.stringify({ state, nonce, next }), {

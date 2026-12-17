@@ -41,6 +41,9 @@ test("ID token claims are checked", () => {
   assert.deepEqual(bad({ email_verified: false }), { ok: false, error: "unverified" });
   assert.deepEqual(bad({ email: "a@gmail.com" }), { ok: false, error: "domain" });
   assert.deepEqual(checkClaims(decodeIdToken("not.a"), opts), { ok: false, error: "invalid" });
+  // anyDomain leaves the domain to the course list, but every other check still applies.
+  assert.deepEqual(checkClaims(decodeIdToken(jwt({ ...good, email: "T@tauex.tau.ac.il" })), { ...opts, anyDomain: true }), { ok: true, email: "t@tauex.tau.ac.il", name: "S" });
+  assert.deepEqual(checkClaims(decodeIdToken(jwt({ ...good, email: "t@tauex.tau.ac.il", email_verified: false })), { ...opts, anyDomain: true }), { ok: false, error: "unverified" });
 });
 
 test("next only goes to a path on this site; errors have Hebrew text; auth routes are open", () => {

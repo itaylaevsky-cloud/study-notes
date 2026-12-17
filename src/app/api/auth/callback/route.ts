@@ -6,13 +6,14 @@ import {
   SESSION_DAYS,
   USER_COOKIE,
   checkClaims,
+  emailAllowed,
   extraEmails,
   decodeIdToken,
   googleEnabled,
   safeNext,
   signSession,
 } from "@/lib/googleAuth";
-import { recordStudentLogin, rosterAllows } from "@/lib/server/students";
+import { recordStudentLogin, rosterStatus } from "@/lib/server/students";
 
 export const dynamic = "force-dynamic";
 
@@ -62,13 +63,19 @@ export async function GET(request: NextRequest) {
     return fail(request, "failed");
   }
 
-  const result = checkClaims(decodeIdToken(idToken), { clientId, nonce: saved.nonce });
+  const result = checkClaims(decodeIdToken(idToken), { clientId, nonce: saved.nonce, anyDomain: true });
   if (!result.ok) return fail(request, result.error);
 
-  // The course list (study.roster). Addresses in ALLOWED_EMAILS skip it; a database error refuses.
+  // Who may enter: ALLOWED_EMAILS always; anyone on the course list (study.roster), from any domain
+  // (staff with tauex addresses); otherwise an allowed domain, and only while the list is empty.
+  // A database error refuses.
   if (!extraEmails().includes(result.email)) {
     try {
-      if (!(await rosterAllows(result.email))) return fail(request, "roster");
+      const { empty, listed } = await rosterStatus(result.email);
+      if (!listed) {
+        if (!emailAllowed(result.email)) return fail(request, "domain");
+        if (!empty) return fail(request, "roster");
+      }
     } catch (e) {
       console.error("roster check", e);
       return fail(request, "failed");

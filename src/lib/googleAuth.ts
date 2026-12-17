@@ -3,7 +3,8 @@
 //   - any verified Google account whose email ends with a domain in ALLOWED_EMAIL_DOMAINS
 //     (default "mail.tau.ac.il", comma separated), and
 //   - any email listed in ALLOWED_EMAILS (comma separated), for the owner or guests.
-// When the course list (study.roster) has rows, a domain email must also be on it (checked in the callback).
+// When the course list (study.roster) has rows, a domain email must also be on it, and an email on the
+// list may enter from any domain (staff with tauex addresses). Checked in the callback.
 // The session cookie holds the email, name and expiry, signed with HMAC-SHA256. The key is derived
 // from GOOGLE_CLIENT_SECRET, so a new client secret logs every device out.
 // Web APIs only: used in the proxy, route handlers and the tests.
@@ -142,7 +143,8 @@ export type ClaimError = "invalid" | "unverified" | "domain";
 /** Checks the claims; returns the signed-in person or why not. */
 export function checkClaims(
   c: IdClaims | null,
-  opts: { clientId: string; nonce: string; now?: number; domains?: string[]; extra?: string[] },
+  /** anyDomain: skip the domain check (the callback then decides with the course list). */
+  opts: { clientId: string; nonce: string; now?: number; domains?: string[]; extra?: string[]; anyDomain?: boolean },
 ): { ok: true; email: string; name: string } | { ok: false; error: ClaimError } {
   const now = Math.floor((opts.now ?? Date.now()) / 1000);
   if (!c) return { ok: false, error: "invalid" };
@@ -153,7 +155,7 @@ export function checkClaims(
   if (typeof c.email !== "string") return { ok: false, error: "invalid" };
   if (c.email_verified !== true && c.email_verified !== "true") return { ok: false, error: "unverified" };
   const email = c.email.trim().toLowerCase();
-  if (!emailAllowed(email, opts.domains, opts.extra)) return { ok: false, error: "domain" };
+  if (!opts.anyDomain && !emailAllowed(email, opts.domains, opts.extra)) return { ok: false, error: "domain" };
   return { ok: true, email, name: typeof c.name === "string" ? c.name.slice(0, 120) : "" };
 }
 

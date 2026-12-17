@@ -30,6 +30,11 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-3 text-center text-[14px] text-muted">
             בוחרים את החשבון שמסתיים ב-<span dir="ltr">@mail.tau.ac.il</span> (המייל של הסטודנטים).
           </p>
+          <p className="mt-2 text-center text-[13px]">
+            <a href={`/api/auth/google?any=1&next=${encodeURIComponent(next)}`} className="text-muted underline">
+              סגל עם חשבון tauex? כניסה מכאן
+            </a>
+          </p>
           {error && (
             <p className="mt-4 text-center text-[15px]" style={{ color: "var(--c-important)" }}>
               {error}

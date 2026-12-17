@@ -9,11 +9,14 @@ export async function recordStudentLogin(email: string, name: string): Promise<v
   if (error) throw new Error(error.message);
 }
 
-/** Is this email on the course list (or is the list empty)? Throws if the database cannot answer,
- *  so the sign-in fails closed. */
-export async function rosterAllows(email: string): Promise<boolean> {
-  if (!dbConfigured()) return true;
-  const { data, error } = await db().rpc("roster_allows", { p_email: email });
-  if (error) throw new Error(error.message);
-  return data === true;
+/** Is the course list empty, and is this email on it? Throws if the database cannot answer. */
+export async function rosterStatus(email: string): Promise<{ empty: boolean; listed: boolean }> {
+  if (!dbConfigured()) return { empty: true, listed: false };
+  const [all, me] = await Promise.all([
+    db().from("roster").select("email", { count: "exact", head: true }),
+    db().from("roster").select("email").eq("email", email.toLowerCase()).maybeSingle(),
+  ]);
+  if (all.error) throw new Error(all.error.message);
+  if (me.error) throw new Error(me.error.message);
+  return { empty: (all.count ?? 0) === 0, listed: !!me.data };
 }
