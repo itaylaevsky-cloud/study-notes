@@ -22,7 +22,7 @@ export default function PrivacyPage() {
   return (
     <main>
       <h1 className="mt-4 text-2xl font-bold text-accent">מדיניות פרטיות</h1>
-      <p className="mt-1 text-[14px] text-muted">{appName()} · עודכן בדצמבר 2026</p>
+      <p className="mt-1 text-[14px] text-muted">{appName()} · עודכן ב-17 בדצמבר 2026</p>
 
       <Part title="מי אנחנו">
         <p>
@@ -39,8 +39,8 @@ export default function PrivacyPage() {
 
       <Part title="מה נשמר בשרת">
         <ul className="list-disc space-y-1 ps-5">
-          <li>המייל והשם, ומתי נכנסתם (מועד כניסה ראשון ואחרון ומספר הכניסות).</li>
-          <li>סיכום התקדמות: אילו שלבים עברתם וכמה כוכבים, נקודות XP, אורך הסטריק, יום התרגול האחרון ומספר ימי התרגול. <b>התשובות עצמן לא נשמרות בשרת.</b></li>
+          <li>המייל והשם, ומתי נכנסתם (מועד כניסה ראשון ואחרון ומספר הכניסות), ומתי האפליקציה הייתה פתוחה לאחרונה.</li>
+          <li>סיכום התקדמות מכל מכשיר: אילו שלבים עברתם וכמה כוכבים, נקודות XP, הימים שבהם תרגלתם, ואם הפעלתם למידה רגועה. <b>התשובות עצמן לא נשמרות בשרת.</b></li>
           <li>ביקורות ששלחתם בעצמכם מתוך ההגדרות.</li>
           <li>אם הפעלתם תזכורת ערב: כתובת ההתראות של הטלפון, יום התרגול האחרון ואורך הסטריק.</li>
         </ul>
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
         <h2 className="text-[16px] font-bold text-accent">In English</h2>
         <p className="mt-1.5 text-[14px] leading-relaxed">
           A practice app for students of one course, run by the teaching assistant Itay Laevsky (not an official Tel Aviv University service). Google sign-in gives us only your
-          email and name, used to check you are enrolled. The server keeps your email, name, sign-in times, a progress summary (stages passed, stars, XP, streak, practice days),
+          email and name, used to check you are enrolled. The server keeps your email, name, sign-in times, when the app was last open, a progress summary per device (stages passed, stars, XP, practice days, calm mode),
           feedback you send, and, if you turn on reminders, your push subscription. Answers, notes and highlights stay on your phone. Only the teaching assistant sees this data; it
           is not sold or shared. Hosting: Supabase (EU) and Vercel. To delete your data, email {CONTACT}. Data is deleted at the end of the semester.
         </p>

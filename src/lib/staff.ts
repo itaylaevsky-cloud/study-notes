@@ -10,7 +10,13 @@ export type ProgressReport = {
   last_day: string | null;
   practice_days: number;
   lessons: number;
+  /** The practice days themselves (so several devices give one streak). Empty in old reports. */
+  days: string[];
+  /** Calm learning mode is on (no streak pressure, out of the competition). */
+  calm: boolean;
 };
+
+const MAX_DAYS = 400;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const KEY = /^[a-z0-9][a-z0-9-]{0,40}$/;
@@ -20,8 +26,8 @@ function int(v: unknown, max: number): number {
 }
 
 /** A phone's summary from its local progress: stars per passed stage, XP, streak, practice days. */
-export function progressReport(p: Progress, today: string): ProgressReport {
-  const days = p.days ?? [];
+export function progressReport(p: Progress, today: string, calm = false): ProgressReport {
+  const days = [...new Set(p.days ?? [])].sort().slice(-MAX_DAYS);
   return {
     stages: Object.fromEntries(Object.entries(p.stages ?? {}).map(([k, r]) => [k, r.stars])),
     xp: p.xp ?? 0,
@@ -29,6 +35,8 @@ export function progressReport(p: Progress, today: string): ProgressReport {
     last_day: [...days].sort().pop() ?? null,
     practice_days: days.length,
     lessons: p.attempts.length,
+    days,
+    calm,
   };
 }
 
@@ -41,6 +49,7 @@ export function cleanProgressReport(v: unknown): ProgressReport | null {
     for (const [k, s] of Object.entries(r.stages as Record<string, unknown>).slice(0, 200)) if (KEY.test(k)) stages[k] = int(s, 3);
   }
   const last = typeof r.last_day === "string" && DAY.test(r.last_day) ? r.last_day : null;
+  const days = Array.isArray(r.days) ? [...new Set(r.days.filter((d): d is string => typeof d === "string" && DAY.test(d)))].sort().slice(-MAX_DAYS) : [];
   return {
     stages,
     xp: int(r.xp, 10_000_000),
@@ -48,7 +57,45 @@ export function cleanProgressReport(v: unknown): ProgressReport | null {
     last_day: last,
     practice_days: int(r.practice_days, 10_000),
     lessons: int(r.lessons, 100_000),
+    days,
+    calm: r.calm === true,
   };
+}
+
+/** A device id sent by a phone; anything else counts as the old single-report row. */
+export function cleanDevice(v: unknown): string {
+  return typeof v === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(v) ? v : "legacy";
+}
+
+export type DeviceReport = ProgressReport & { email: string; device: string; updated_at: string };
+
+/** One summary per student from the reports of all their devices: every stage with its best stars,
+ *  XP and lessons added up, practice days joined into one streak. The old single-report row
+ *  ("legacy") counts only while the student has no per-device report yet (it is the same phone). */
+export function mergeProgress(rows: DeviceReport[], today: string): (ProgressReport & { email: string })[] {
+  const by = new Map<string, DeviceReport[]>();
+  for (const r of rows) by.set(r.email, [...(by.get(r.email) ?? []), r]);
+  const out: (ProgressReport & { email: string })[] = [];
+  for (const [email, all] of by) {
+    const fresh = all.filter((r) => r.device !== "legacy");
+    const use = fresh.length ? fresh : all;
+    const stages: Record<string, number> = {};
+    for (const r of use) for (const [k, v] of Object.entries(r.stages ?? {})) stages[k] = Math.max(stages[k] ?? 0, v);
+    const days = [...new Set(use.flatMap((r) => r.days ?? []))].sort();
+    const latest = [...use].sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+    out.push({
+      email,
+      stages,
+      xp: use.reduce((a, r) => a + (r.xp ?? 0), 0),
+      lessons: use.reduce((a, r) => a + (r.lessons ?? 0), 0),
+      days,
+      streak: days.length ? streakOf(days, today) : Math.max(...use.map((r) => r.streak ?? 0)),
+      practice_days: days.length ? days.length : Math.max(...use.map((r) => r.practice_days ?? 0)),
+      last_day: days.length ? days[days.length - 1] : use.map((r) => r.last_day).filter((d): d is string => !!d).sort().pop() ?? null,
+      calm: !!latest?.calm,
+    });
+  }
+  return out;
 }
 
 export type RosterEntry = { email: string; first_name: string; last_name: string };
@@ -77,10 +124,14 @@ export function parseRosterInput(text: string): { ok: RosterEntry[]; bad: string
   return { ok, bad };
 }
 
+export type Role = "student" | "staff" | "lecturer";
+export const isStaffRole = (r: string | null | undefined) => r === "staff" || r === "lecturer";
+export const roleLabel = (r: string | null | undefined) => (r === "lecturer" ? "מרצה" : r === "staff" ? "מתרגל" : "");
+
 export type StudentRow = {
   email: string;
   name: string;
-  role: "student" | "staff";
+  role: Role;
   on_roster: boolean;
   last_login: string | null;
   logins: number;
@@ -91,6 +142,8 @@ export type StudentRow = {
 
 export type Stats = {
   roster: number;
+  /** Students with the app open in the last 5 minutes. */
+  online: number;
   signed_in: number;
   practiced: number;
   active_week: number;
@@ -103,18 +156,19 @@ export type Stats = {
 export function buildStats(
   roadmap: Roadmap | null,
   roster: { email: string; first_name: string; last_name: string; role: string }[],
-  logins: { email: string; name: string; last_login: string; logins: number }[],
+  logins: { email: string; name: string; last_login: string; logins: number; last_seen?: string | null }[],
   progress: (ProgressReport & { email: string })[],
   today: string,
+  now: Date = new Date(),
 ): Stats {
   const order = (roadmap?.units ?? []).flatMap((u) => u.stages.map((s) => ({ key: s.key, title: s.title, unit: u.title })));
   const byEmail = new Map<string, StudentRow>();
-  const staff = new Set(roster.filter((r) => r.role === "staff").map((r) => r.email));
+  const staff = new Set(roster.filter((r) => isStaffRole(r.role)).map((r) => r.email));
   for (const r of roster) {
     byEmail.set(r.email, {
       email: r.email,
       name: `${r.first_name} ${r.last_name}`.trim(),
-      role: r.role === "staff" ? "staff" : "student",
+      role: r.role === "lecturer" ? "lecturer" : r.role === "staff" ? "staff" : "student",
       on_roster: true,
       last_login: null,
       logins: 0,
@@ -144,8 +198,10 @@ export function buildStats(
   weekAgo.setUTCDate(weekAgo.getUTCDate() - 6);
   const weekStart = weekAgo.toISOString().slice(0, 10);
   const practiced = students.filter((r) => (r.progress?.practice_days ?? 0) > 0);
+  const fiveMin = now.getTime() - 5 * 60 * 1000;
   return {
-    roster: roster.filter((r) => r.role !== "staff").length,
+    roster: roster.filter((r) => !isStaffRole(r.role)).length,
+    online: logins.filter((l) => !staff.has(l.email) && l.last_seen && new Date(l.last_seen).getTime() >= fiveMin).length,
     signed_in: students.filter((r) => r.logins > 0).length,
     practiced: practiced.length,
     active_week: practiced.filter((r) => (r.progress?.last_day ?? "") >= weekStart).length,

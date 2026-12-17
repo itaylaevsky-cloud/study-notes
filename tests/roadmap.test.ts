@@ -117,6 +117,9 @@ test("Fourier's mood follows the streak", async () => {
   const { mascotState, msToMidnight, daysBetween } = await import("../src/lib/roadmap");
   const T = "2026-12-14";
   assert.deepEqual(mascotState([], T).mood, "happy");
+  // Before the first practice: happy on the first day the map was opened, worried after it.
+  assert.equal(mascotState([], T, T).mood, "happy");
+  assert.equal(mascotState([], T, "2026-12-10").mood, "worried");
   assert.equal(mascotState(["2026-12-14"], T).gold, false);
   const g = mascotState(["2026-12-12", "2026-12-13", "2026-12-14"], T);
   assert.equal(g.mood, "happy");

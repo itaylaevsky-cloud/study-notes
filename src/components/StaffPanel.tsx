@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { btn, card, field } from "./ui";
-import type { Stats, StudentRow } from "@/lib/staff";
+import { roleLabel, type Stats, type StudentRow } from "@/lib/staff";
 import type { FeedbackRow } from "@/lib/server/staff";
 
 type Tab = "stats" | "feedback" | "roster";
@@ -42,7 +42,8 @@ function StudentLine({ r, onRemove }: { r: StudentRow; onRemove: (email: string)
       <summary className="flex cursor-pointer items-center gap-2 text-[14.5px]">
         <span className="min-w-0 flex-1 truncate font-semibold">
           {r.name || r.email}
-          {r.role === "staff" && <span className="ms-1.5 rounded-full bg-accent-soft px-2 text-[11.5px] font-semibold text-accent">מתרגל</span>}
+          {r.role !== "student" && <span className="ms-1.5 rounded-full bg-accent-soft px-2 text-[11.5px] font-semibold text-accent">{roleLabel(r.role)}</span>}
+          {p?.calm && <span className="ms-1.5 rounded-full px-2 text-[11.5px]" style={{ background: "color-mix(in srgb, var(--good) 18%, transparent)" }}>🌿 למידה רגועה</span>}
           {!r.on_roster && <span className="ms-1.5 rounded-full px-2 text-[11.5px]" style={{ background: "color-mix(in srgb, var(--c-important) 15%, transparent)" }}>לא ברשימה</span>}
         </span>
         {p ? (
@@ -58,7 +59,7 @@ function StudentLine({ r, onRemove }: { r: StudentRow; onRemove: (email: string)
         <div>שלב נוכחי: <b>{r.at_stage ?? "-"}</b></div>
         <div>שלבים שעברו: {p ? Object.keys(p.stages).length : 0} · ימי תרגול: {p?.practice_days ?? 0} · תרגולים: {p?.lessons ?? 0}</div>
         <div>תרגול אחרון: {when(p?.last_day ?? null)} · כניסה אחרונה: {when(r.last_login)} ({r.logins} כניסות)</div>
-        {r.on_roster && r.role !== "staff" && (
+        {r.on_roster && r.role === "student" && (
           <button type="button" className="mt-1 text-[13px] underline" style={{ color: "var(--c-important)" }} onClick={() => onRemove(r.email)}>
             הסרה מרשימת הקורס
           </button>
@@ -132,6 +133,16 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
 
       {tab === "stats" && (
         <>
+          <div className={`${card} flex items-center gap-2 px-4 py-3`}>
+            <span className="relative flex h-3 w-3">
+              {stats.online > 0 && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: "var(--good)" }} />}
+              <span className="relative inline-flex h-3 w-3 rounded-full" style={{ background: stats.online > 0 ? "var(--good)" : "var(--line)" }} />
+            </span>
+            <span className="text-[15px]">
+              <b className="tabular-nums">{stats.online}</b> פעילים עכשיו
+            </span>
+            <span className="ms-auto text-[12px] text-muted">האפליקציה פתוחה ב-5 הדקות האחרונות</span>
+          </div>
           <div className="grid grid-cols-3 gap-2">
             <Tile n={stats.roster} label="ברשימה" />
             <Tile n={stats.signed_in} label="נכנסו" of={stats.roster} />
@@ -191,7 +202,7 @@ export function StaffPanel({ stats, feedback }: { stats: Stats; feedback: Feedba
               {rows.length > 300 && <p className="text-center text-[13px] text-muted">מוצגים 300 הראשונים. אפשר לחפש.</p>}
             </div>
             <p className="text-[12.5px] text-muted">
-              ההתקדמות מגיעה מהטלפון של כל סטודנט כשהוא פותח את המפה: שלבים, כוכבים, XP, סטריק וימי תרגול. תשובות לשאלות לא נשלחות.
+              ההתקדמות מגיעה מכל מכשיר של הסטודנט כשהוא פותח את המפה, ומאוחדת לשורה אחת: כל שלב עם הכוכבים הכי טובים, XP מכל המכשירים יחד, וסטריק מכל ימי התרגול. תשובות לשאלות לא נשלחות.
             </p>
           </section>
         </>

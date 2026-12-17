@@ -192,7 +192,9 @@ export type MascotState = { mood: "happy" | "worried" | "sad" | "dead"; gold: bo
  * Fourier's face on the map. Practised today: happy (gold from a 3 day streak). Not yet today: worried while
  * the streak can still be saved, sad when it broke a day or two ago, a skull after 4 or more days away.
  */
-export function mascotState(days: string[], today: string): MascotState {
+/** `firstSeen`: the day this phone first opened the map. Before any practice Fourier is happy and
+ *  waiting on that day, and worried on the days after it. */
+export function mascotState(days: string[], today: string, firstSeen: string | null = null): MascotState {
   const run = streak(days, today);
   if (days.includes(today)) {
     return run >= GOLD_STREAK
@@ -201,7 +203,10 @@ export function mascotState(days: string[], today: string): MascotState {
   }
   if (run > 0) return { mood: "worried", gold: run >= GOLD_STREAK, line: `פורייה דואג... הסטריק של ${run} ימים בסכנה` };
   const last = [...days].sort().pop();
-  if (!last) return { mood: "happy", gold: false, line: "פורייה מחכה לתרגול הראשון שלכם" };
+  if (!last)
+    return !firstSeen || firstSeen >= today
+      ? { mood: "happy", gold: false, line: "פורייה מחכה לתרגול הראשון שלכם!" }
+      : { mood: "worried", gold: false, line: "פורייה עדיין מחכה לתרגול הראשון... מתחילים?" };
   const away = daysBetween(last, today);
   return away >= 4
     ? { mood: "dead", gold: false, line: `${away} ימים בלי תרגול. פורייה... כבר לא איתנו. תחיו אותו?` }

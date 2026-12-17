@@ -8,11 +8,12 @@ import { db, must } from "./db";
 import { AUTH_COOKIE, authToken, passwordEnabled, sameToken } from "../auth";
 import { USER_COOKIE, sessionFrom } from "../googleAuth";
 import { studentCourse } from "../mode";
-import { buildStats, type ProgressReport, type RosterEntry, type Stats } from "../staff";
+import type { ProgressReport } from "../staff";
+import { buildStats, isStaffRole, mergeProgress, type DeviceReport, type Role, type RosterEntry, type Stats } from "../staff";
 import { israelDay } from "../streakReminder";
 import { conceptTitles, getCourse, getRoadmap } from "./study";
 
-export type Viewer = { email: string | null; name: string; staff: boolean; password: boolean };
+export type Viewer = { email: string | null; name: string; staff: boolean; role: Role | null; password: boolean };
 
 /** The person behind this request, from the cookies. Null if nobody is signed in. */
 export async function viewer(): Promise<Viewer | null> {
@@ -22,11 +23,13 @@ export async function viewer(): Promise<Viewer | null> {
   if (passwordEnabled()) password = sameToken(jar.get(AUTH_COOKIE)?.value, await authToken(process.env.APP_PASSWORD!));
   if (!session && !password) return null;
   let staff = password;
-  if (!staff && session) {
+  let role: Role | null = password ? "staff" : null;
+  if (session) {
     const { data } = await db().from("roster").select("role").eq("email", session.email).maybeSingle();
-    staff = data?.role === "staff";
+    if (data?.role) role = data.role as Role;
+    staff = staff || isStaffRole(data?.role);
   }
-  return { email: session?.email ?? null, name: session?.name ?? "", staff, password };
+  return { email: session?.email ?? null, name: session?.name ?? "", staff, role, password };
 }
 
 /** Staff in the student app, or null (then the caller answers 403 / not found). */
@@ -36,8 +39,13 @@ export async function staffViewer(): Promise<Viewer | null> {
   return v?.staff ? v : null;
 }
 
-export async function saveProgress(email: string, r: ProgressReport): Promise<void> {
-  must(await db().from("student_progress").upsert({ email, ...r, updated_at: new Date().toISOString() }));
+export async function saveProgress(email: string, device: string, r: ProgressReport): Promise<void> {
+  must(await db().from("student_progress").upsert({ email, device, ...r, updated_at: new Date().toISOString() }, { onConflict: "email,device" }));
+}
+
+/** The app is open on a signed-in phone (for "active now" on the staff screen). */
+export async function touchPresence(email: string): Promise<void> {
+  must(await db().from("students").update({ last_seen: new Date().toISOString() }).eq("email", email));
 }
 
 /** Saves one feedback message; false when this email sent too many today (10). */
@@ -86,14 +94,15 @@ export async function staffStats(slug: string): Promise<Stats> {
   const roadmap = course ? await getRoadmap(course.id, new Set(Object.keys(await conceptTitles(course.id)))) : null;
   const [roster, logins, progress] = await Promise.all([
     db().from("roster").select("email, first_name, last_name, role").limit(5000),
-    db().from("students").select("email, name, last_login, logins").limit(5000),
-    db().from("student_progress").select("email, stages, xp, streak, last_day, practice_days, lessons").limit(5000),
+    db().from("students").select("email, name, last_login, logins, last_seen").limit(5000),
+    db().from("student_progress").select("email, device, stages, xp, streak, last_day, practice_days, lessons, days, calm, updated_at").limit(10000),
   ]);
+  const today = israelDay(new Date());
   return buildStats(
     roadmap,
     must(roster) as { email: string; first_name: string; last_name: string; role: string }[],
-    must(logins) as { email: string; name: string; last_login: string; logins: number }[],
-    must(progress) as (ProgressReport & { email: string })[],
-    israelDay(new Date()),
+    must(logins) as { email: string; name: string; last_login: string; logins: number; last_seen: string | null }[],
+    mergeProgress(must(progress) as DeviceReport[], today),
+    today,
   );
 }

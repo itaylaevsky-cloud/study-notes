@@ -1,3 +1,4 @@
+import { Presence } from "@/components/Presence";
 import { appName, studentCourse } from "@/lib/mode";
 import { MathBackdrop } from "@/components/MathBackdrop";
 import type { Metadata, Viewport } from "next";
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {studentCourse() && <MathBackdrop />}
         <div className="mx-auto max-w-2xl px-4 pb-16">{children}</div>
+        {studentCourse() && <Presence />}
       </body>
     </html>
   );

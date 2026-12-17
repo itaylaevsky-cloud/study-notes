@@ -9,6 +9,8 @@ import { studentCourse } from "@/lib/mode";
 import { ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
 import { FeedbackForm } from "@/components/FeedbackForm";
+import { CalmModeToggle, HideWhenCalm } from "@/components/CalmMode";
+import { roleLabel } from "@/lib/staff";
 import { unreadFeedback, viewer } from "@/lib/server/staff";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,7 @@ export default async function SettingsPage() {
           <Link href="/staff" className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
             <span className="text-2xl" aria-hidden>🧑‍🏫</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[17px] font-bold text-accent">מסך מתרגל</span>
+              <span className="block text-[17px] font-bold text-accent">מסך {me.role === "lecturer" ? "מרצה" : "מתרגל"}</span>
               <span className="block text-[13.5px] text-muted">סטטיסטיקה, ביקורות ורשימת הקורס{unread ? ` · ${unread} ביקורות חדשות` : ""}</span>
             </span>
             <span className="text-muted">‹</span>
@@ -45,7 +47,7 @@ export default async function SettingsPage() {
           <section className={`${card} mb-4 p-4`}>
             <div className="flex items-center gap-2 text-lg font-bold text-accent">
               החשבון
-              {me.staff && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[12.5px] font-semibold text-[var(--on-accent)]">מתרגל</span>}
+              {me.staff && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[12.5px] font-semibold text-[var(--on-accent)]">{roleLabel(me.role) || "מתרגל"}</span>}
             </div>
             <p className="mt-1 mb-3 text-[15px]">
               {me.email ? (
@@ -67,14 +69,23 @@ export default async function SettingsPage() {
           <DisplaySettings sounds />
         </section>
         <section className={`${card} mt-4 p-4`}>
+          <div className="text-lg font-bold text-accent">🌿 למידה רגועה</div>
+          <p className="mt-1 mb-3 text-[15px]">
+            למי שמעדיף ללמוד בלי לחץ: בלי סטריק, בלי שעון מעורר ותזכורות, ומחוץ לתחרות. המפה, השלבים והסיכום נשארים, ומתקדמים מתי שרוצים. אפשר לחזור בכל רגע בלי לאבד כלום.
+          </p>
+          <CalmModeToggle />
+        </section>
+        <HideWhenCalm>
+          <section className={`${card} mt-4 p-4`}>
           <div className="text-lg font-bold text-accent">תזכורת סטריק</div>
           <p className="mt-1 mb-3 text-[15px]">התראה בערב (בסביבות 19:00) רק אם עוד לא תרגלתם היום והסטריק עומד להישבר. בשביל התזכורת השרת צריך רק את יום התרגול האחרון ואת אורך הסטריק.</p>
           <StreakReminderToggle slug={student} />
         </section>
+        </HideWhenCalm>
         <section className={`${card} mt-4 p-4`}>
           <div className="text-lg font-bold text-accent">ההתקדמות שלי</div>
           <p className="mt-1 mb-3 text-[15px]">
-            ההתקדמות נשמרת בטלפון הזה. המתרגל רואה רק סיכום: באיזה שלב אתם, כוכבים, XP, סטריק ומתי תרגלתם. התשובות עצמן לא נשלחות לאף אחד.
+            ההתקדמות נשמרת בטלפון הזה. המתרגל רואה רק סיכום: באיזה שלב אתם, כוכבים, XP, סטריק וימי תרגול, מכל המכשירים שלכם יחד. התשובות עצמן לא נשלחות לאף אחד.
           </p>
           <ResetProgress slug={student} />
         </section>

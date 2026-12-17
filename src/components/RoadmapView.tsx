@@ -11,6 +11,7 @@ import { useEffect } from "react";
 import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
 import { syncStreak } from "@/lib/streakPush";
 import { reportProgress } from "@/lib/progressReport";
+import { useCalm } from "@/lib/useCalm";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
 
@@ -28,6 +29,29 @@ function useToday(): string | null {
   );
 }
 
+/** The day this phone first opened the map (saved once), for Fourier before the first practice. */
+function useFirstSeen(slug: string, today: string | null): string | null {
+  const key = `sn-first-seen:${slug}`;
+  const seen = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    () => null,
+  );
+  useEffect(() => {
+    if (!today || seen) return;
+    try {
+      localStorage.setItem(key, today);
+    } catch {}
+  }, [key, today, seen]);
+  return seen ?? today;
+}
+
 export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; title: string; subtitle?: string; roadmap: Roadmap }) {
   const p = useProgress(slug);
   const today = useToday();
@@ -39,7 +63,13 @@ export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; 
   const days = p.days ?? [];
   const run = today ? streak(days, today) : 0;
   const doneToday = !!today && days.includes(today);
-  const face = today ? mascotState(days, today) : null;
+  const calm = useCalm();
+  const firstSeen = useFirstSeen(slug, today);
+  const face: MascotState | null = !today
+    ? null
+    : calm
+      ? { mood: "happy", gold: false, line: "למידה רגועה: מתקדמים בקצב שלכם 🌿" }
+      : mascotState(days, today, firstSeen);
   // Keep the server's copy of this phone's streak fresh (only if the reminder is on).
   useEffect(() => {
     void syncStreak(slug);
@@ -47,15 +77,25 @@ export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; 
   // Keep the staff screen's summary of this phone fresh (stars, XP, streak; never answers).
   useEffect(() => {
     if (today) void reportProgress(slug, p, today);
-  }, [slug, p, today]);
+  }, [slug, p, today, calm]);
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (
     <>
-      <MapHero title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} />
+      <MapHero title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} calm={calm} />
 
-      {today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
-      {today && days.length > 0 && <ReminderOffer slug={slug} />}
+      {!calm && today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
+      {!calm && today && days.length > 0 && <ReminderOffer slug={slug} />}
+      {calm && (
+        <Link href={`/c/${slug}/sheet`} className={`${card} lift rise mt-3 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+          <span className="text-2xl" aria-hidden>📖</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[17px] font-bold text-accent">דף הסיכום</span>
+            <span className="block text-[13.5px] text-muted">כל החומר במקום אחד, עם ההערות שלכם</span>
+          </span>
+          <span className="text-muted">‹</span>
+        </Link>
+      )}
 
       <Link href={`/c/${slug}/learn/daily`} className={`${card} lift rise mt-3 flex items-center gap-3 p-4 active:bg-accent-soft`}>
         <span className="daily-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl">{doneToday ? "✓" : "🎯"}</span>
@@ -167,6 +207,7 @@ export function MapHero({
   face,
   weekDays,
   today,
+  calm = false,
 }: {
   title: string;
   /** The small line above the title (the student app shows the course name there). */
@@ -177,6 +218,8 @@ export function MapHero({
   face: MascotState | null;
   weekDays: { day: string; done: boolean }[] | null;
   today: string | null;
+  /** Calm learning mode: no streak count and no week row. */
+  calm?: boolean;
 }) {
   return (
       <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
@@ -185,10 +228,12 @@ export function MapHero({
             <div className="text-[13px] opacity-85">{subtitle}</div>
             <div className="mt-0.5 text-2xl font-bold">{title}</div>
             <div className="mt-2 flex gap-2">
-            <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
-              <span className="flame">🔥</span>
-              <b>{run}</b>
-            </div>
+            {!calm && (
+              <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
+                <span className="flame">🔥</span>
+                <b>{run}</b>
+              </div>
+            )}
             <div className="hero-stat" aria-label={`${xp} נקודות ניסיון`}>
               <span>⚡</span>
               <b>{xp}</b>
@@ -198,6 +243,8 @@ export function MapHero({
           </div>
           <Fourier mood={face?.mood ?? "happy"} gold={face?.gold ?? false} size={92} className="hero-fourier shrink-0" />
         </div>
+        {!calm && (
+        <>
         <div className="mt-2 text-[13px] font-semibold opacity-90">סטריק שבועי</div>
         <div className="mt-1.5 flex justify-between gap-1" aria-label="סטריק שבועי">
           {(weekDays ?? Array.from({ length: 7 }, () => ({ day: "", done: false }))).map((d, k) => (
@@ -207,6 +254,8 @@ export function MapHero({
             </span>
           ))}
         </div>
+        </>
+        )}
       </div>
 
   );

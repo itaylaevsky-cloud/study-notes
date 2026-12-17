@@ -4,9 +4,10 @@
 export type Theme = "system" | "light" | "dark";
 export type Motion = "on" | "off";
 export type PdfColor = "color" | "bw";
-export type Prefs = { theme: Theme; motion: Motion; pdf: PdfColor; sound: "on" | "off" };
+/** calm: calm learning mode in the student app (no streak, alarm or reminder; out of the competition). */
+export type Prefs = { theme: Theme; motion: Motion; pdf: PdfColor; sound: "on" | "off"; calm: "on" | "off" };
 
-export const DEFAULT_PREFS: Prefs = { theme: "system", motion: "on", pdf: "color", sound: "on" };
+export const DEFAULT_PREFS: Prefs = { theme: "system", motion: "on", pdf: "color", sound: "on", calm: "off" };
 const KEY = "sn-prefs";
 
 export function readPrefs(): Prefs {
@@ -17,6 +18,7 @@ export function readPrefs(): Prefs {
       motion: raw.motion === "off" ? "off" : "on",
       pdf: raw.pdf === "bw" ? "bw" : "color",
       sound: raw.sound === "off" ? "off" : "on",
+      calm: raw.calm === "on" ? "on" : "off",
     };
   } catch {
     return DEFAULT_PREFS;
