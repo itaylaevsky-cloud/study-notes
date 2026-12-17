@@ -112,3 +112,13 @@ export function Chip({ children, color }: { children: ReactNode; color?: string 
     </span>
   );
 }
+
+/** Ownership line for the student app (login, settings, guide). `full` adds the no-copying sentence. */
+export function Copyright({ full = false }: { full?: boolean }) {
+  return (
+    <footer className="mt-8 mb-4 text-center text-[12.5px] leading-relaxed text-muted">
+      <div>© 2026 איתי לאבסקי. כל הזכויות שמורות.</div>
+      {full && <div>התכנים באפליקציה (סיכומים, שאלות, שרטוטים והנפשות) נכתבו על ידי איתי לאבסקי. אין להעתיק או להפיץ אותם בלי רשות.</div>}
+    </footer>
+  );
+}

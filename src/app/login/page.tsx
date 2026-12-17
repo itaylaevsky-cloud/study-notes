@@ -2,8 +2,8 @@
 // app password tucked under "כניסת מתרגל" when it is set. Otherwise the password field alone.
 import { passwordEnabled } from "@/lib/auth";
 import { googleEnabled, loginError, safeNext } from "@/lib/googleAuth";
-import { appName } from "@/lib/mode";
-import { btn } from "@/components/ui";
+import { appName, studentCourse } from "@/lib/mode";
+import { Copyright, btn } from "@/components/ui";
 import { PasswordForm } from "./PasswordForm";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +52,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         </>
       )}
+      {studentCourse() && <Copyright />}
     </main>
   );
 }

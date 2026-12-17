@@ -6,12 +6,13 @@ import {
   SESSION_DAYS,
   USER_COOKIE,
   checkClaims,
+  extraEmails,
   decodeIdToken,
   googleEnabled,
   safeNext,
   signSession,
 } from "@/lib/googleAuth";
-import { recordStudentLogin } from "@/lib/server/students";
+import { recordStudentLogin, rosterAllows } from "@/lib/server/students";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,16 @@ export async function GET(request: NextRequest) {
 
   const result = checkClaims(decodeIdToken(idToken), { clientId, nonce: saved.nonce });
   if (!result.ok) return fail(request, result.error);
+
+  // The course list (study.roster). Addresses in ALLOWED_EMAILS skip it; a database error refuses.
+  if (!extraEmails().includes(result.email)) {
+    try {
+      if (!(await rosterAllows(result.email))) return fail(request, "roster");
+    } catch (e) {
+      console.error("roster check", e);
+      return fail(request, "failed");
+    }
+  }
 
   // Keep a list of who signed in; never blocks the login.
   await recordStudentLogin(result.email, result.name).catch((e) => console.error("record login", e));

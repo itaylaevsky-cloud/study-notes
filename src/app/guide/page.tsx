@@ -4,7 +4,7 @@
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { TopBar, card } from "@/components/ui";
+import { Copyright, TopBar, card } from "@/components/ui";
 import { MapHero } from "@/components/RoadmapView";
 import { StreakAlarm } from "@/components/StreakAlarm";
 import { Fourier } from "@/components/Fourier";
@@ -170,7 +170,7 @@ export default async function GuidePage() {
           <li>בהגדרות: מצב כהה, אנימציות, צלילים, תזכורת, איפוס התקדמות והתנתקות.</li>
         </ul>
       </Section>
-      <div className="h-8" />
+      <Copyright full />
     </main>
   );
 }

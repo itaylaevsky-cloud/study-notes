@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TopBar, btn, card, formatDate } from "@/components/ui";
+import { Copyright, TopBar, btn, card, formatDate } from "@/components/ui";
 import { CopyButton } from "@/components/CopyButton";
 import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
@@ -55,6 +55,7 @@ export default async function SettingsPage() {
           <p className="mt-1 mb-3 text-[15px]">תוצאות המבחנים והנושאים החלשים נשמרים רק בטלפון הזה, ואף אחד אחר לא רואה אותם.</p>
           <ResetProgress slug={student} />
         </section>
+      <Copyright full />
       </main>
     );
   }

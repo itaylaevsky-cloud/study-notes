@@ -3,6 +3,7 @@
 //   - any verified Google account whose email ends with a domain in ALLOWED_EMAIL_DOMAINS
 //     (default "mail.tau.ac.il", comma separated), and
 //   - any email listed in ALLOWED_EMAILS (comma separated), for the owner or guests.
+// When the course list (study.roster) has rows, a domain email must also be on it (checked in the callback).
 // The session cookie holds the email, name and expiry, signed with HMAC-SHA256. The key is derived
 // from GOOGLE_CLIENT_SECRET, so a new client secret logs every device out.
 // Web APIs only: used in the proxy, route handlers and the tests.
@@ -29,8 +30,13 @@ export function allowedDomains(): string[] {
   return d.length ? d : ["mail.tau.ac.il"];
 }
 
+/** Addresses that may always enter (ALLOWED_EMAILS), past the domain and the course list. */
+export function extraEmails(): string[] {
+  return list(process.env.ALLOWED_EMAILS);
+}
+
 /** May this email enter? Domain match is exact (no subdomains, no look-alikes). */
-export function emailAllowed(email: string, domains = allowedDomains(), extra = list(process.env.ALLOWED_EMAILS)): boolean {
+export function emailAllowed(email: string, domains = allowedDomains(), extra = extraEmails()): boolean {
   const e = email.trim().toLowerCase();
   const at = e.lastIndexOf("@");
   if (at < 1 || at === e.length - 1) return false;
@@ -156,6 +162,8 @@ export function loginError(code: string | null | undefined): string | null {
   switch (code) {
     case "domain":
       return "אפשר להיכנס רק עם חשבון האוניברסיטה (‎@mail.tau.ac.il). נסו שוב ובחרו את החשבון הזה.";
+    case "roster":
+      return "החשבון הזה לא נמצא ברשימת הסטודנטים של הקורס. אם אתם רשומים לקורס, פנו למתרגל.";
     case "unverified":
       return "כתובת המייל של החשבון לא מאומתת אצל Google.";
     case "cancelled":

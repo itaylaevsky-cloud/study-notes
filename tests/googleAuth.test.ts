@@ -47,6 +47,7 @@ test("next only goes to a path on this site; errors have Hebrew text; auth route
   assert.equal(safeNext("/c/x"), "/c/x");
   for (const n of ["//evil.com", "https://evil.com", "/\\evil.com", null, ""]) assert.equal(safeNext(n), "/");
   assert.ok(loginError("domain")?.includes("mail.tau.ac.il"));
+  assert.ok(loginError("roster")?.includes("רשימת הסטודנטים"));
   assert.equal(loginError(undefined), null);
   for (const p of ["/api/auth/google", "/api/auth/callback", "/api/auth/logout"]) assert.ok(isPublicPath(p), p);
 });
