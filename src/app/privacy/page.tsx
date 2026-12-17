@@ -1,0 +1,86 @@
+// Privacy policy of the student app. Open without signing in (Google asks for its address before the
+// sign-in can be published). Plain Hebrew, with a short English summary at the end.
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Copyright, card } from "@/components/ui";
+import { appName } from "@/lib/mode";
+
+const CONTACT = "itaylaevsky@mail.tau.ac.il";
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={`${card} mt-3 p-4`}>
+      <h2 className="text-[17px] font-bold text-accent">{title}</h2>
+      <div className="mt-1.5 space-y-1.5 text-[15px] leading-relaxed">{children}</div>
+    </section>
+  );
+}
+
+export const metadata = { title: "מדיניות פרטיות" };
+
+export default function PrivacyPage() {
+  return (
+    <main>
+      <h1 className="mt-4 text-2xl font-bold text-accent">מדיניות פרטיות</h1>
+      <p className="mt-1 text-[14px] text-muted">{appName()} · עודכן בדצמבר 2026</p>
+
+      <Part title="מי אנחנו">
+        <p>
+          האפליקציה היא כלי תרגול לסטודנטים בקורס, שנבנה ומופעל על ידי המתרגל איתי לאבסקי. היא לא שירות רשמי של אוניברסיטת תל אביב. לשאלות ולבקשות:{" "}
+          <a href={`mailto:${CONTACT}`} dir="ltr" className="text-accent underline">{CONTACT}</a>.
+        </p>
+      </Part>
+
+      <Part title="כניסה עם Google">
+        <p>
+          הכניסה נעשית עם חשבון האוניברסיטה דרך Google. מ-Google מתקבלים רק <b>כתובת המייל והשם</b>, כדי לוודא שאתם רשומים לקורס. אין גישה למיילים, לקבצים או לכל מידע אחר בחשבון.
+        </p>
+      </Part>
+
+      <Part title="מה נשמר בשרת">
+        <ul className="list-disc space-y-1 ps-5">
+          <li>המייל והשם, ומתי נכנסתם (מועד כניסה ראשון ואחרון ומספר הכניסות).</li>
+          <li>סיכום התקדמות: אילו שלבים עברתם וכמה כוכבים, נקודות XP, אורך הסטריק, יום התרגול האחרון ומספר ימי התרגול. <b>התשובות עצמן לא נשמרות בשרת.</b></li>
+          <li>ביקורות ששלחתם בעצמכם מתוך ההגדרות.</li>
+          <li>אם הפעלתם תזכורת ערב: כתובת ההתראות של הטלפון, יום התרגול האחרון ואורך הסטריק.</li>
+        </ul>
+      </Part>
+
+      <Part title="מה נשאר רק בטלפון">
+        <p>התשובות, הנושאים החלשים, ההערות וההדגשות שלכם בסיכום נשמרים רק בטלפון ולא נשלחים לאף אחד.</p>
+      </Part>
+
+      <Part title="מי רואה את המידע ולמה">
+        <p>
+          רק המתרגל, כדי לראות מי משתמש באפליקציה, איפה הקורס עומד ומה כדאי לשפר. המידע לא נמכר, לא משמש לפרסום ולא מועבר לאחרים. הוא לא משפיע על הציון בקורס.
+        </p>
+        <p className="text-[14px] text-muted">
+          המידע נשמר אצל ספקי תשתית: Supabase (מסד הנתונים, באירופה) ו-Vercel (שרת האפליקציה).
+        </p>
+      </Part>
+
+      <Part title="מחיקה">
+        <p>
+          אפשר לבקש בכל זמן למחוק את כל המידע שלכם מהשרת, במייל ל-<a href={`mailto:${CONTACT}`} dir="ltr" className="text-accent underline">{CONTACT}</a>. את מה שבטלפון אפשר למחוק בעצמכם: בהגדרות, “איפוס התקדמות”. המידע בשרת נמחק בסוף הסמסטר.
+        </p>
+      </Part>
+
+      <section className={`${card} mt-3 p-4`} dir="ltr" lang="en">
+        <h2 className="text-[16px] font-bold text-accent">In English</h2>
+        <p className="mt-1.5 text-[14px] leading-relaxed">
+          A practice app for students of one course, run by the teaching assistant Itay Laevsky (not an official Tel Aviv University service). Google sign-in gives us only your
+          email and name, used to check you are enrolled. The server keeps your email, name, sign-in times, a progress summary (stages passed, stars, XP, streak, practice days),
+          feedback you send, and, if you turn on reminders, your push subscription. Answers, notes and highlights stay on your phone. Only the teaching assistant sees this data; it
+          is not sold or shared. Hosting: Supabase (EU) and Vercel. To delete your data, email {CONTACT}. Data is deleted at the end of the semester.
+        </p>
+      </section>
+
+      <p className="mt-4 text-center">
+        <Link href="/login" className="text-accent underline">
+          למסך הכניסה
+        </Link>
+      </p>
+      <Copyright />
+    </main>
+  );
+}

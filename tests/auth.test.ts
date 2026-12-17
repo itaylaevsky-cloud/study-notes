@@ -13,6 +13,6 @@ test("the cookie token is a stable hash, never the password", async () => {
 });
 
 test("only login, app files and secret-carrying routes are open", () => {
-  for (const p of ["/login", "/api/login", "/sw.js", "/manifest.webmanifest", "/api/cron/daily", "/api/backup/export", "/icons/x.png"]) assert.ok(isPublicPath(p), p);
+  for (const p of ["/login", "/privacy", "/api/login", "/sw.js", "/manifest.webmanifest", "/api/cron/daily", "/api/backup/export", "/icons/x.png"]) assert.ok(isPublicPath(p), p);
   for (const p of ["/", "/c/x/sheet", "/api/fig/123", "/api/pdf/x", "/api/import", "/api/rules", "/settings"]) assert.ok(!isPublicPath(p), p);
 });

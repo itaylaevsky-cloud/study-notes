@@ -52,7 +52,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         </>
       )}
-      {studentCourse() && <Copyright />}
+      {studentCourse() && (
+        <>
+          <p className="mt-6 text-center text-[13px]">
+            <a href="/privacy" className="text-muted underline">מדיניות פרטיות</a>
+          </p>
+          <Copyright />
+        </>
+      )}
     </main>
   );
 }

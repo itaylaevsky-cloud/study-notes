@@ -85,6 +85,9 @@ export default async function SettingsPage() {
             <FeedbackForm />
           </section>
         )}
+        <p className="mt-6 text-center text-[13px]">
+          <Link href="/privacy" className="text-muted underline">מדיניות פרטיות</Link>
+        </p>
         <Copyright full />
       </main>
     );
