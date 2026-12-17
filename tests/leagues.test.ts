@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanNickname, daysLeft, nicknameKey, settleWeek, weekStart, weekXp, zones, type Member } from "../src/lib/leagues";
+import { cleanNickname, daysLeft, leaguesOpen, nicknameKey, settleWeek, weekStart, weekWinners, weekXp, winnersText, zones, type Member } from "../src/lib/leagues";
 import { applyLesson, EMPTY } from "../src/lib/localProgress";
 
 test("weeks start on Sunday; weekly XP counts only this week", () => {
@@ -62,4 +62,24 @@ test("rude nicknames are refused, innocent ones pass", async () => {
   const { isRudeNickname } = await import("../src/lib/nicknameFilter");
   for (const bad of ["shit", "Sh1t happens", "f u c k", "fuuuck", "בן זונה", "זונהההה", "כוס", "יא חרא", "sh!t", "מזדיין", "a s s", "Hitler99"]) assert.equal(isRudeNickname(bad), true, bad);
   for (const ok of ["קוסינוס", "גאוס הגדול", "Parseval", "Cassius", "Dickens", "מזין פורייה", "כוסות קפה", "תחתית הטבלה", "רימן 3", "Sextant", "Assaf"]) assert.equal(isRudeNickname(ok), false, ok);
+});
+
+test("leagues open on Sunday 20.12.2026, and the lock date is a Sunday", () => {
+  assert.equal(leaguesOpen("2026-12-19"), false);
+  assert.equal(leaguesOpen("2026-12-20"), true);
+  assert.equal(weekStart("2026-12-20"), "2026-12-20");
+});
+
+test("one winner per league, only with XP, ties by email", () => {
+  const members: Member[] = [
+    { email: "b@x", league: 1 },
+    { email: "a@x", league: 1 },
+    { email: "c@x", league: 2 },
+    { email: "d@x", league: 3 },
+  ];
+  const w = weekWinners(members, new Map([["a@x", 40], ["b@x", 40], ["c@x", 0], ["d@x", 7]]));
+  assert.deepEqual(w.get(1), { email: "a@x", xp: 40 });
+  assert.equal(w.has(2), false);
+  assert.deepEqual(w.get(3), { email: "d@x", xp: 7 });
+  assert.equal(winnersText([{ league: 1, nickname: "גאוס", xp: 40 }, { league: 3, nickname: "פרסבל", xp: 7 }]), "🥇 ליגת פורייה: פרסבל, עם \u20667\u00a0XP\u2069\n🥉 ליגת רימן: גאוס, עם \u206640\u00a0XP\u2069");
 });

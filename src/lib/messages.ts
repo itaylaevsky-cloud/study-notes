@@ -28,6 +28,8 @@ export function linkUrl(key: string, slug: string): string {
   }
 }
 
+export const STAFF_ALL = "staff:all";
+
 export type NewMessage = { to: string | null; title: string; body: string; link: MessageLink; push: boolean };
 
 /** Checks a message from the staff screen; returns it cleaned, or an error in Hebrew. */
@@ -39,7 +41,8 @@ export function cleanMessage(v: unknown): NewMessage | { error: string } {
   if (!title) return { error: "צריך כותרת" };
   if (title.length > 60) return { error: "הכותרת ארוכה מדי (עד 60 תווים)" };
   if (body.length > 300) return { error: "ההודעה ארוכה מדי (עד 300 תווים)" };
-  const to = typeof r.to === "string" && r.to.includes("@") ? r.to.trim().toLowerCase() : null;
+  // An email, "staff:all" (every staff member but the sender), or null for every student.
+  const to = r.to === STAFF_ALL ? STAFF_ALL : typeof r.to === "string" && r.to.includes("@") ? r.to.trim().toLowerCase() : null;
   const link = MESSAGE_LINKS.some((l) => l.key === r.link) ? (r.link as MessageLink) : "none";
   return { to, title, body, link, push: r.push === true };
 }

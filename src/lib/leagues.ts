@@ -10,6 +10,11 @@ export const LEAGUES: Record<LeagueId, { name: string; metal: string; short: str
 };
 export const MOVE = 5;
 
+/** The first league week (a Sunday, Israel time). Before it the leagues are locked: no joining,
+ *  no weekly XP saved, and no week is settled, so everyone starts the same day. */
+export const LEAGUES_OPEN = "2026-12-20";
+export const leaguesOpen = (today: string) => today >= LEAGUES_OPEN;
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The Sunday that starts the week of `day` ("YYYY-MM-DD"). */
@@ -74,7 +79,8 @@ export function settleWeek(members: Member[], xp: Map<string, number>): Map<stri
   return moves;
 }
 
-export type BoardRow = { nickname: string; xp: number; me: boolean };
+/** One row of a league board; `wins` = the league of each week this member came first, oldest first. */
+export type BoardRow = { nickname: string; xp: number; me: boolean; wins?: LeagueId[] };
 
 /** Sorted board with ranks and the zone of each place (up / down / stay) for this league. */
 export function zones(rows: BoardRow[], league: LeagueId): (BoardRow & { rank: number; zone: "up" | "down" | "stay" })[] {
@@ -86,4 +92,25 @@ export function zones(rows: BoardRow[], league: LeagueId): (BoardRow & { rank: n
     else if (league > 1 && (n > 2 * MOVE ? i >= n - MOVE : r.xp === 0)) zone = "down";
     return { ...r, rank: i + 1, zone };
   });
+}
+
+/** First place of each league in a finished week: the member with the most XP (more than 0).
+ *  Ties go to the same order as settleWeek (email), so the winner is always one person. */
+export function weekWinners(members: Member[], xp: Map<string, number>): Map<LeagueId, { email: string; xp: number }> {
+  const out = new Map<LeagueId, { email: string; xp: number }>();
+  for (const m of members) {
+    const v = xp.get(m.email) ?? 0;
+    if (v <= 0) continue;
+    const best = out.get(m.league);
+    if (!best || v > best.xp || (v === best.xp && m.email.localeCompare(best.email) < 0)) out.set(m.league, { email: m.email, xp: v });
+  }
+  return out;
+}
+
+/** Text of the winners announcement, Fourier league first. */
+export function winnersText(winners: { league: LeagueId; nickname: string; xp: number }[]): string {
+  return [...winners]
+    .sort((a, b) => b.league - a.league)
+    .map((w) => `${["", "🥉", "🥈", "🥇"][w.league]} ${LEAGUES[w.league].name}: ${w.nickname}, עם \u2066${w.xp}\u00a0XP\u2069`)
+    .join("\n");
 }

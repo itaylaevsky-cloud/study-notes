@@ -3,10 +3,11 @@
 import "server-only";
 import { db, must } from "./db";
 import { israelDay } from "../streakReminder";
-import { addDays, daysLeft, nicknameKey, settleWeek, weekStart, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
-import { isStaffRole } from "../staff";
+import { addDays, daysLeft, LEAGUES_OPEN, leaguesOpen, nicknameKey, settleWeek, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
+import { sendMessage } from "./messages";
 
 export async function saveWeekXp(email: string, device: string, week: string, xp: number): Promise<void> {
+  if (week < LEAGUES_OPEN) return; // locked: practice before the opening day does not count
   must(await db().from("week_xp").upsert({ email, device, week_start: week, xp, updated_at: new Date().toISOString() }, { onConflict: "email,device,week_start" }));
 }
 
@@ -30,6 +31,7 @@ async function calmEmails(): Promise<Set<string>> {
 
 /** Settles last week once, the first time anyone looks at the leagues in a new week. */
 export async function ensureSettled(today = israelDay(new Date())): Promise<void> {
+  if (!leaguesOpen(today)) return;
   const week = weekStart(today);
   const { data: done } = await db().from("league_settled").select("week_start").eq("week_start", week).maybeSingle();
   if (done) return;
@@ -38,9 +40,13 @@ export async function ensureSettled(today = israelDay(new Date())): Promise<void
   const claimed = must(await db().from("league_settled").upsert({ week_start: week }, { onConflict: "week_start", ignoreDuplicates: true }).select("week_start")) as unknown[];
   if (!claimed.length || !before) return;
   const prev = addDays(week, -7);
+  if (prev < LEAGUES_OPEN) return; // the week before the opening is not a league week
   const calm = await calmEmails();
-  const members = (must(await db().from("league_members").select("email, league").limit(10000)) as Member[]).filter((m) => !calm.has(m.email));
-  const moves = settleWeek(members, await xpOfWeek(prev));
+  const all = must(await db().from("league_members").select("email, nickname, league").limit(10000)) as (Member & { nickname: string })[];
+  const members = all.filter((m) => !calm.has(m.email));
+  const xp = await xpOfWeek(prev);
+  await announceWinners(prev, members, xp);
+  const moves = settleWeek(members, xp);
   const byLeague = new Map<number, string[]>();
   for (const [email, league] of moves) byLeague.set(league, [...(byLeague.get(league) ?? []), email]);
   const current = new Map(members.map((m) => [m.email, m.league]));
@@ -52,7 +58,31 @@ export async function ensureSettled(today = israelDay(new Date())): Promise<void
   }
 }
 
+/** Saves first place of each league for the medals, and posts one announcement for everyone. */
+async function announceWinners(week: string, members: (Member & { nickname: string })[], xp: Map<string, number>): Promise<void> {
+  const nick = new Map(members.map((m) => [m.email, m.nickname]));
+  const rows = [...weekWinners(members, xp)].map(([league, w]) => ({ week_start: week, league, email: w.email, nickname: nick.get(w.email) ?? "", xp: w.xp }));
+  if (!rows.length) return;
+  must(await db().from("league_wins").upsert(rows, { onConflict: "week_start,league", ignoreDuplicates: true }));
+  await sendMessage(
+    { to: null, title: "🏆 הזוכים של השבוע בליגות", body: `${winnersText(rows)}\nכל הכבוד! המדליה כבר מחכה ליד הכינוי שלכם. שבוע חדש התחיל, בהצלחה לכולם 💪`, link: "leagues", push: false, url: "/leagues", kind: "winners" },
+    { email: "system", name: process.env.NEXT_PUBLIC_APP_NAME || "FourierLingo" },
+  );
+}
+
+/** Leagues of every week this person won, oldest first. */
+async function winsByEmail(emails: string[]): Promise<Map<string, LeagueId[]>> {
+  const out = new Map<string, LeagueId[]>();
+  if (!emails.length) return out;
+  const rows = must(await db().from("league_wins").select("email, league, week_start").in("email", emails).order("week_start").limit(10000)) as { email: string; league: LeagueId }[];
+  for (const r of rows) out.set(r.email, [...(out.get(r.email) ?? []), r.league]);
+  return out;
+}
+
+export type LockedLeagues = { locked: true; opens: string; days_to_open: number };
+
 export type LeagueView = {
+  locked?: false;
   member: { nickname: string; league: LeagueId; last_move: number; moved_this_week: boolean } | null;
   league: LeagueId;
   days_left: number;
@@ -62,23 +92,26 @@ export type LeagueView = {
 };
 
 /** What the leagues screen shows for this person (staff: pass `league` to look at any league). */
-export async function leagueView(email: string, staffLeague?: LeagueId): Promise<LeagueView> {
-  await ensureSettled();
+export async function leagueView(email: string, staffLeague?: LeagueId): Promise<LeagueView | LockedLeagues> {
   const today = israelDay(new Date());
+  if (!leaguesOpen(today)) {
+    const days = Math.round((Date.parse(`${LEAGUES_OPEN}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 864e5);
+    return { locked: true, opens: LEAGUES_OPEN, days_to_open: days };
+  }
+  await ensureSettled(today);
   const week = weekStart(today);
-  const [membersRes, xp, calm, rosterRes] = await Promise.all([
+  // Staff who chose to join play like everyone else.
+  const [membersRes, xp, calm] = await Promise.all([
     db().from("league_members").select("email, nickname, league, last_move, last_move_week").limit(10000),
     xpOfWeek(week),
     calmEmails(),
-    db().from("roster").select("email, role").in("role", ["staff", "lecturer"]),
   ]);
-  const staff = new Set((must(rosterRes) as { email: string; role: string }[]).filter((r) => isStaffRole(r.role)).map((r) => r.email));
-  const members = (must(membersRes) as { email: string; nickname: string; league: LeagueId; last_move: number; last_move_week: string | null }[]).filter(
-    (m) => !calm.has(m.email) && !staff.has(m.email),
-  );
+  const members = (must(membersRes) as { email: string; nickname: string; league: LeagueId; last_move: number; last_move_week: string | null }[]).filter((m) => !calm.has(m.email));
   const me = members.find((m) => m.email === email) ?? null;
   const league = (staffLeague ?? me?.league ?? 1) as LeagueId;
-  const rows: BoardRow[] = members.filter((m) => m.league === league).map((m) => ({ nickname: m.nickname, xp: xp.get(m.email) ?? 0, me: m.email === email }));
+  const inLeague = members.filter((m) => m.league === league);
+  const wins = await winsByEmail(inLeague.map((m) => m.email));
+  const rows: BoardRow[] = inLeague.map((m) => ({ nickname: m.nickname, xp: xp.get(m.email) ?? 0, me: m.email === email, wins: wins.get(m.email) ?? [] }));
   const counts = { 1: 0, 2: 0, 3: 0 } as Record<LeagueId, number>;
   for (const m of members) counts[m.league]++;
   return {

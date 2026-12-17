@@ -14,6 +14,7 @@ import { LEAGUES } from "@/lib/leagues";
 import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, studentCourse } from "@/lib/mode";
+import { staffViewer } from "@/lib/server/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +56,7 @@ function PhoneNotification({ title, body, time }: { title: string; body: string;
 export default async function GuidePage() {
   const slug = studentCourse();
   if (!slug) notFound();
+  const staff = !!(await staffViewer().catch(() => null));
   const today = dayOf(new Date());
   const title = appName();
   const lastDays = (n: number, from: number) => Array.from({ length: n }, (_, i) => shift(today, from - i));
@@ -119,7 +121,7 @@ export default async function GuidePage() {
 
       <Section id="leagues" icon="🏆" title="ליגות: רימן, לבג ופורייה">
         <p>
-          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. כל שבוע (מיום ראשון עד מוצאי שבת) מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. בסוף השבוע 5 הראשונים עולים ליגה ו-5 האחרונים יורדים.
+          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. כל שבוע (מיום ראשון עד מוצאי שבת) מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. בסוף השבוע 5 הראשונים עולים ליגה ו-5 האחרונים יורדים. המקום הראשון בכל ליגה הוא המנצח של השבוע: ביום ראשון מתפרסמת הודעה עם פורייה הזהוב, והמנצח מקבל מדליה בצבע הליגה ליד הכינוי (כל ניצחון מוסיף מדליה). הליגות נפתחות ביום ראשון, 20.12.
         </p>
         <div className="mt-2 flex items-end justify-around text-center text-[12.5px]">
           {([1, 2, 3] as const).map((l) => (
@@ -130,7 +132,7 @@ export default async function GuidePage() {
             </div>
           ))}
         </div>
-        <p className="text-[13.5px] text-muted">בטבלה רואים רק כינויים. מי שבלמידה רגועה לא משתתף בליגות.</p>
+        <p className="text-[13.5px] text-muted">בטבלה רואים רק כינויים. מי שבלמידה רגועה לא משתתף בליגות. גם אנשי הצוות יכולים להצטרף ולהתחרות.</p>
       </Section>
 
       <Section id="streak" icon="🔥" title="הסטריק ופורייה">
@@ -202,6 +204,17 @@ export default async function GuidePage() {
           <li>בהגדרות: מצב כהה, אנימציות, צלילים, תזכורת, למידה רגועה, איפוס התקדמות והתנתקות.</li>
         </ul>
       </Section>
+      {staff && (
+        <Section id="staff" icon="🧑‍🏫" title="לצוות בלבד">
+          <ul className="list-disc space-y-1 ps-5">
+            <li><b>מסך הצוות</b> (בהגדרות): סטטיסטיקה, הודעות, ביקורות ורשימת הקורס.</li>
+            <li><b>ליגות:</b> אפשר להצטרף ולהתחרות כמו כולם, או רק לצפות. בלשונית הליגות לוחצים על מדליה כדי לראות כל אחת משלוש הליגות.</li>
+            <li><b>כינוי לא מתאים:</b> במסך הצוות ← סטטיסטיקה ← פותחים את הסטודנט ← “איפוס כינוי”.</li>
+            <li><b>הודעות:</b> לכל הסטודנטים, לסטודנט מסוים או לאנשי צוות. התראה לטלפון מגיעה רק למי שהפעיל תזכורות, וכרטיס בראש המפה מגיע לכולם.</li>
+            <li><b>עריכת הסיכום:</b> בדף הסיכום “עריכת הדף”. השינוי מופיע אצל כל הסטודנטים.</li>
+          </ul>
+        </Section>
+      )}
       <Copyright full />
     </main>
   );

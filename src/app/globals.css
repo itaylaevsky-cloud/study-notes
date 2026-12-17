@@ -497,7 +497,15 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
   opacity: 0.09;
   transition: background-color 0.6s ease;
 }
-.math-backdrop svg { transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transform: translateX(calc(var(--tab-i, 0) * 46px)) scale(1.06); }
+/* The waves are drawn wider than the screen so a sideways shift never shows where they end. */
+:root[data-app="student"] .math-backdrop svg {
+  position: absolute;
+  top: 0;
+  left: -25%;
+  width: 150%;
+  height: 100%;
+}
+.math-backdrop svg { transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); transform: translateX(calc(var(--tab-i, 0) * 5%)); }
 :root[data-tab="map"] { --tab-tint: #6d4ae0; --tab-i: 0; }
 :root[data-tab="sheet"] { --tab-tint: #1d7fd1; --tab-i: 1; }
 :root[data-tab="leagues"] { --tab-tint: #e0a100; --tab-i: 2; }
@@ -575,6 +583,35 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
 /* Staff messages on the map. */
 .msg-card { color: #fff; background: linear-gradient(135deg, #1d7fd1, #4a2fa3); box-shadow: 0 10px 24px -14px rgba(29, 60, 160, 0.7); }
 .msg-card.personal { background: linear-gradient(135deg, #0f8f82, #1d7fd1); }
+.msg-card.winners { background: linear-gradient(135deg, #d99a00, #8f5a00); box-shadow: 0 10px 26px -12px rgba(170, 110, 0, 0.75); }
 .msg-btn { border-radius: 12px; padding: 6px 14px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, 0.18); }
 .msg-btn.primary { background: #fff; color: #2b3a8f; }
 .msg-btn:active { transform: scale(0.97); }
+
+/* Tab switch in progress: a moving bar at the top and the old page fades a little. */
+.tab-loading {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 60;
+  height: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.tab-loading::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--tab-tint, var(--accent)), transparent);
+  animation: tab-loading 0.9s ease-in-out infinite;
+}
+@keyframes tab-loading { from { transform: translateX(-120%); } to { transform: translateX(320%); } }
+.tab-pending { opacity: 0.55; transition: opacity 0.25s ease 0.08s; pointer-events: none; }
+[data-motion="off"] .tab-loading::after { animation-duration: 2s; }
+
+/* Medals won as first place of a week, next to the nickname on the board. */
+.win-medals { display: inline-flex; align-items: center; gap: 1px; margin-inline-start: 6px; vertical-align: -3px; }
+.win-medals .more { font-size: 11.5px; font-weight: 700; margin-inline-start: 2px; color: var(--muted); }

@@ -10,12 +10,13 @@ export const dynamic = "force-dynamic";
 
 export default async function StaffPage() {
   const slug = studentCourse();
-  if (!slug || !(await staffViewer())) notFound();
+  const v = slug ? await staffViewer() : null;
+  if (!slug || !v) notFound();
   const [stats, feedback, sent, reach] = await Promise.all([staffStats(slug), listFeedback(), sentMessages(), pushReach()]);
   return (
     <main>
       <TopBar back="/settings" title="מסך הצוות" />
-      <StaffPanel stats={stats} feedback={feedback} sent={sent} reach={reach} />
+      <StaffPanel stats={stats} feedback={feedback} sent={sent} reach={reach} me={v.email} />
     </main>
   );
 }

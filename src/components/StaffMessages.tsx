@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { btn, card, field } from "./ui";
-import { MESSAGE_LINKS, type MessageLink } from "@/lib/messages";
+import { MESSAGE_LINKS, STAFF_ALL, type MessageLink } from "@/lib/messages";
 import type { SentMessage } from "@/lib/server/messages";
 import type { StudentRow } from "@/lib/staff";
 
@@ -14,9 +14,10 @@ function when(iso: string) {
   return `${d.toLocaleDateString("he-IL", { day: "numeric", month: "numeric" })} ${d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}`;
 }
 
-export function StaffMessages({ sent, reach, students, rosterSize }: { sent: SentMessage[]; reach: number; students: StudentRow[]; rosterSize: number }) {
+export function StaffMessages({ sent, reach, students, rosterSize, me }: { sent: SentMessage[]; reach: number; students: StudentRow[]; rosterSize: number; me: string | null }) {
   const router = useRouter();
-  const [toAll, setToAll] = useState(true);
+  const [mode, setMode] = useState<"all" | "student" | "staff">("all");
+  const toAll = mode === "all";
   const [who, setWho] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -25,12 +26,16 @@ export function StaffMessages({ sent, reach, students, rosterSize }: { sent: Sen
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
 
-  const options = useMemo(() => students.filter((s) => s.on_roster && s.role === "student"), [students]);
+  const options = useMemo(
+    () => students.filter((s) => s.on_roster && (mode === "staff" ? s.role !== "student" && s.email !== me : s.role === "student")),
+    [students, mode, me],
+  );
+  const allStaff = mode === "staff" && who === "כל הצוות";
   const picked = options.find((s) => who && (s.email === who.trim().toLowerCase() || `${s.name} · ${s.email}` === who));
   const nameOf = (email: string | null) => (email ? (students.find((s) => s.email === email)?.name || email) : "כל הסטודנטים");
 
   async function sendIt() {
-    if (!toAll && !picked) return setMsg("בחרו סטודנט מהרשימה");
+    if (!toAll && !picked && !allStaff) return setMsg(mode === "staff" ? "בחרו איש צוות מהרשימה" : "בחרו סטודנט מהרשימה");
     if (toAll && !confirm(`לשלוח את ההודעה לכל ${rosterSize} הסטודנטים?`)) return;
     setBusy(true);
     setMsg(null);
@@ -38,11 +43,11 @@ export function StaffMessages({ sent, reach, students, rosterSize }: { sent: Sen
       const res = await fetch("/api/staff/messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: toAll ? null : picked!.email, title, body, link, push }),
+        body: JSON.stringify({ to: toAll ? null : allStaff ? STAFF_ALL : picked!.email, title, body, link, push }),
       });
       const a = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(a.error ?? "השליחה נכשלה");
-      setMsg(`✓ נשלח. ${push ? `התראה הגיעה ל-${a.pushed} טלפונים. ` : ""}ההודעה תופיע במפה למי שייכנס.`);
+      setMsg(`✓ נשלח${a.count ? ` ל-${a.count} אנשי צוות` : ""}. ${push ? `התראה הגיעה ל-${a.pushed} טלפונים. ` : ""}ההודעה תופיע במפה למי שייכנס.`);
       setTitle("");
       setBody("");
       router.refresh();
@@ -64,25 +69,47 @@ export function StaffMessages({ sent, reach, students, rosterSize }: { sent: Sen
       <section className={`${card} space-y-3 p-4`}>
         <div className="font-bold text-accent">הודעה חדשה</div>
         <div className="flex rounded-xl bg-accent-soft p-1 text-[14.5px]">
-          {[
-            [true, "לכל הסטודנטים"],
-            [false, "לסטודנט מסוים"],
-          ].map(([v, label]) => (
-            <button key={String(v)} type="button" onClick={() => setToAll(v as boolean)} className={`flex-1 rounded-lg py-2 font-semibold ${toAll === v ? "bg-card text-accent shadow-sm" : "text-muted"}`}>
-              {label as string}
+          {(
+            [
+              ["all", "כל הסטודנטים"],
+              ["student", "סטודנט מסוים"],
+              ["staff", "צוות"],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => {
+                setMode(v);
+                setWho("");
+              }}
+              className={`flex-1 rounded-lg py-2 font-semibold ${mode === v ? "bg-card text-accent shadow-sm" : "text-muted"}`}
+            >
+              {label}
             </button>
           ))}
         </div>
         {!toAll && (
           <>
-            <input className={field} list="staff-students" placeholder="שם או מייל של הסטודנט" value={who} onChange={(e) => setWho(e.target.value)} />
+            <input
+              className={field}
+              list="staff-students"
+              placeholder={mode === "staff" ? "איש צוות, או “כל הצוות”" : "שם או מייל של הסטודנט"}
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+            />
             <datalist id="staff-students">
+              {mode === "staff" && <option value="כל הצוות" />}
               {options.map((s) => (
                 <option key={s.email} value={`${s.name} · ${s.email}`} />
               ))}
             </datalist>
-            {who && !picked && <p className="text-[13px] text-muted">בחרו מהרשימה שנפתחת</p>}
-            {picked && <p className="text-[13.5px]">ל: <b>{picked.name || picked.email}</b></p>}
+            {who && !picked && !allStaff && <p className="text-[13px] text-muted">בחרו מהרשימה שנפתחת</p>}
+            {(picked || allStaff) && (
+              <p className="text-[13.5px]">
+                ל: <b>{allStaff ? `כל הצוות (${options.length})` : picked!.name || picked!.email}</b>
+              </p>
+            )}
           </>
         )}
         <input className={field} maxLength={60} placeholder="כותרת (למשל: יצא עדכון לאפליקציה 🎉)" value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -116,7 +143,7 @@ export function StaffMessages({ sent, reach, students, rosterSize }: { sent: Sen
           </div>
         )}
         {msg && <p className="rounded-xl bg-accent-soft px-3 py-2 text-[14px]">{msg}</p>}
-        <button type="button" className={`${btn.primary} w-full`} disabled={busy || !title.trim() || (!toAll && !picked)} onClick={() => void sendIt()}>
+        <button type="button" className={`${btn.primary} w-full`} disabled={busy || !title.trim() || (!toAll && !picked && !allStaff)} onClick={() => void sendIt()}>
           {busy ? "שולח..." : toAll ? "שליחה לכולם" : "שליחה"}
         </button>
       </section>

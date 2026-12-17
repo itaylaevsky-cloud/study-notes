@@ -79,7 +79,7 @@ function StudentLine({ r, onRemove, onResetNick }: { r: StudentRow; onRemove: (e
   );
 }
 
-export function StaffPanel({ stats, feedback, sent = [], reach = 0 }: { stats: Stats; feedback: FeedbackRow[]; sent?: SentMessage[]; reach?: number }) {
+export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }: { stats: Stats; feedback: FeedbackRow[]; sent?: SentMessage[]; reach?: number; me?: string | null }) {
   const router = useRouter();
   const unread = feedback.filter((f) => !f.read).length;
   const [tab, setTab] = useState<Tab>("stats");
@@ -227,7 +227,7 @@ export function StaffPanel({ stats, feedback, sent = [], reach = 0 }: { stats: S
         </>
       )}
 
-      {tab === "messages" && <StaffMessages sent={sent} reach={reach} students={stats.rows} rosterSize={stats.roster} />}
+      {tab === "messages" && <StaffMessages sent={sent} reach={reach} students={stats.rows} rosterSize={stats.roster} me={me} />}
 
       {tab === "feedback" && (
         <section className="space-y-2">

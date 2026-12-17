@@ -3,7 +3,8 @@
 import { studentCourse } from "@/lib/mode";
 import { viewer } from "@/lib/server/staff";
 import { leagueView, setNickname } from "@/lib/server/leagues";
-import { cleanNickname, type LeagueId } from "@/lib/leagues";
+import { cleanNickname, leaguesOpen, type LeagueId } from "@/lib/leagues";
+import { israelDay } from "@/lib/streakReminder";
 import { isRudeNickname } from "@/lib/nicknameFilter";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function POST(request: Request) {
   try {
     const v = await viewer();
     if (!v?.email) return Response.json({ error: "צריך להתחבר עם חשבון האוניברסיטה" }, { status: 401 });
-    if (v.staff) return Response.json({ error: "הצוות לא משתתף בליגות" }, { status: 403 });
+    if (!leaguesOpen(israelDay(new Date()))) return Response.json({ error: "הליגות עוד לא נפתחו" }, { status: 403 });
     const nickname = cleanNickname((await request.json())?.nickname);
     if (!nickname) return Response.json({ error: "כינוי של 2 עד 16 תווים: אותיות, מספרים ורווחים" }, { status: 400 });
     if (isRudeNickname(nickname)) return Response.json({ error: "הכינוי הזה לא מתאים לליגה. נסו משהו אחר 🙂" }, { status: 400 });

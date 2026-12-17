@@ -5,15 +5,16 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { LeagueMedal } from "./LeagueMedal";
+import { LeaguesInfo, WinMedals } from "./LeaguesInfo";
 import { btn, card, field } from "./ui";
 import { useProgress } from "./StudentProgress";
 import { useCalm } from "@/lib/useCalm";
 import { reportProgress } from "@/lib/progressReport";
 import { dayOf } from "@/lib/roadmap";
 import { LEAGUES, MOVE, type LeagueId } from "@/lib/leagues";
-import type { LeagueView } from "@/lib/server/leagues";
+import type { LeagueView, LockedLeagues } from "@/lib/server/leagues";
 
-type View = LeagueView & { staff: boolean };
+type View = (LeagueView | LockedLeagues) & { staff: boolean };
 
 function useToday(): string | null {
   return useSyncExternalStore(
@@ -23,7 +24,30 @@ function useToday(): string | null {
   );
 }
 
-function Join({ onDone }: { onDone: () => void }) {
+/** Before the opening day: a countdown and the explanation, no joining yet. */
+function Locked({ view }: { view: LockedLeagues }) {
+  const [, m, d] = view.opens.split("-");
+  const n = view.days_to_open;
+  return (
+    <>
+      <section className="league-hero league-3 rise mt-2 rounded-2xl p-5 text-center">
+        <div className="text-4xl" aria-hidden>
+          🔒
+        </div>
+        <h2 className="mt-1 text-2xl font-bold">הליגות נפתחות ביום ראשון</h2>
+        <p className="mt-1 text-[15px] opacity-95">
+          {Number(d)}.{Number(m)} · {n <= 1 ? "כבר מחר!" : `עוד ${n} ימים`}
+        </p>
+        <p className="mt-2 text-[14px] leading-relaxed opacity-90">כולם מתחילים יחד באותו יום, כדי שלאף אחד לא יהיה פחות זמן. עד אז, הנה איך זה עובד:</p>
+      </section>
+      <section className={`${card} rise mt-3 p-5`}>
+        <LeaguesInfo />
+      </section>
+    </>
+  );
+}
+
+function Join({ onDone, staff, onPeek }: { onDone: () => void; staff: boolean; onPeek: () => void }) {
   const [nick, setNick] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -50,7 +74,7 @@ function Join({ onDone }: { onDone: () => void }) {
       </div>
       <h2 className="mt-3 text-xl font-bold text-accent">מצטרפים לליגות?</h2>
       <p className="mt-1 text-[15px] leading-relaxed">
-        כל שבוע מתחרים על ה-XP בליגה שלכם. {MOVE} הראשונים עולים ליגה, {MOVE} האחרונים יורדים. מתחילים ב<b>ליגת רימן</b>, ממשיכים ל<b>לבג</b>, ומי שמגיע הכי רחוק מגיע ל<b>ליגת פורייה</b>.
+        כל שבוע מתחרים על ה-XP בליגה שלכם. {MOVE} הראשונים עולים ליגה, {MOVE} האחרונים יורדים. מתחילים ב<b>ליגת רימן</b>, ממשיכים ל<b>לבג</b>, ומי שמגיע הכי רחוק מגיע ל<b>ליגת פורייה</b>. המקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
       </p>
       <p className="mt-2 text-[13.5px] text-muted">בטבלה יופיע רק הכינוי שתבחרו, לא השם שלכם.</p>
       <input
@@ -69,6 +93,11 @@ function Join({ onDone }: { onDone: () => void }) {
       <button type="button" className={`${btn.primary} mt-3 w-full`} disabled={busy || nick.trim().length < 2} onClick={() => void submit()}>
         {busy ? "שומר..." : "הצטרפות"}
       </button>
+      {staff && (
+        <button type="button" className={`${btn.ghost} mt-2 w-full`} onClick={onPeek}>
+          לצפות בליגות בלי להצטרף
+        </button>
+      )}
     </section>
   );
 }
@@ -115,7 +144,8 @@ export function LeaguesScreen({ slug }: { slug: string }) {
     );
   if (err) return <p className="mt-8 text-center text-muted">{err}</p>;
   if (!view) return <div className="mt-10 text-center text-muted">טוען את הליגה...</div>;
-  if (!view.member && !view.staff) return <Join onDone={() => void load()} />;
+  if (view.locked) return <Locked view={view} />;
+  if (!view.member && !(view.staff && peek)) return <Join onDone={() => void load()} staff={view.staff} onPeek={() => setPeek(1)} />;
 
   const league = view.league;
   const info = LEAGUES[league];
@@ -163,6 +193,7 @@ export function LeaguesScreen({ slug }: { slug: string }) {
               <span className="w-7 text-center text-[15px] font-bold tabular-nums">{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>
               <span className="min-w-0 flex-1 truncate text-[15.5px] font-semibold">
                 {r.nickname}
+                <WinMedals wins={r.wins ?? []} />
                 {r.me && <span className="ms-1.5 text-[12.5px] font-normal text-muted">(אתם)</span>}
               </span>
               <span dir="ltr" className="text-[14.5px] font-semibold tabular-nums">
@@ -174,9 +205,14 @@ export function LeaguesScreen({ slug }: { slug: string }) {
       </section>
 
       <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
-        בסוף כל שבוע (מוצאי שבת) {MOVE} הראשונים עולים ליגה ו-{MOVE} האחרונים יורדים. XP מקבלים על כל תשובה נכונה בשלבים, בתרגול היומי ובקפיצות.
-        {view.staff && " (צוות: לחצו על מדליה כדי לראות כל ליגה)"}
+        בסוף כל שבוע (מוצאי שבת) {MOVE} הראשונים עולים ליגה ו-{MOVE} האחרונים יורדים, והמקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
       </p>
+      <details className={`${card} mt-3 p-4`}>
+        <summary className="cursor-pointer text-[15px] font-semibold text-accent">איך עובדות הליגות?</summary>
+        <div className="mt-3">
+          <LeaguesInfo />
+        </div>
+      </details>
     </>
   );
 }

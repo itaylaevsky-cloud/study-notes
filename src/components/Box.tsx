@@ -2,7 +2,7 @@
 // box type and number ("מושג 2.1: ..."), a lightly tinted body.
 import Link from "next/link";
 import { Md, MdInline } from "./Md";
-import { BOX_META, type BoxType } from "@/lib/types";
+import { boxTitle, BOX_META, type BoxType } from "@/lib/types";
 
 export function Box({
   kind,
@@ -18,11 +18,17 @@ export function Box({
   source?: { label: string; href?: string };
 }) {
   const meta = BOX_META[kind] ?? BOX_META.concept;
+  const shown = boxTitle(kind, title);
   return (
     <section className="sbox" data-kind={kind}>
       <div className="sbox-title">
         {meta.label}
-        {number ? ` ${number}` : ""}: <MdInline>{title}</MdInline>
+        {number ? ` ${number}` : ""}
+        {shown ? (
+          <>
+            : <MdInline>{shown}</MdInline>
+          </>
+        ) : null}
       </div>
       <div className="sbox-body">
         <Md>{md}</Md>

@@ -4,7 +4,7 @@
 // coming from another tab, and the backdrop's scroll parallax and per-tab tint (data-tab on <html>).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Tab = { key: "map" | "sheet" | "leagues" | "settings"; label: string; icon: string; href: string };
 
@@ -60,10 +60,19 @@ export function StudentShell({ slug, children }: { slug: string; children: React
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const i = tab ? ORDER.indexOf(tab) : -1;
+  // Tapping a tab shows a moving bar and dims the page at once, until the new page arrives.
+  const [pending, setPending] = useState<string | null>(null);
+  const [shownPath, setShownPath] = useState(path);
+  if (shownPath !== path) {
+    setShownPath(path);
+    setPending(null);
+  }
+
+  const i = tab ? ORDER.indexOf(pending ?? tab) : -1;
   return (
     <>
-      <div key={path} className={anim}>
+      {pending && <div className="tab-loading" role="progressbar" aria-label="טוען" />}
+      <div key={path} className={`${anim} ${pending ? "tab-pending" : ""}`}>
         {children}
       </div>
       {tab && (
@@ -73,7 +82,13 @@ export function StudentShell({ slug, children }: { slug: string; children: React
             <div className="relative mx-auto flex max-w-2xl">
               <span className="tab-pill" style={{ insetInlineStart: 0, transform: `translateX(${-i * 100}%)` }} aria-hidden />
               {tabs.map((t) => (
-                <Link key={t.key} href={t.href} aria-current={t.key === tab ? "page" : undefined} prefetch>
+                <Link
+                  key={t.key}
+                  href={t.href}
+                  aria-current={t.key === (pending ?? tab) ? "page" : undefined}
+                  prefetch
+                  onClick={() => t.key !== tab && setPending(t.key)}
+                >
                   <span className="tab-icon" aria-hidden>
                     {t.icon}
                   </span>

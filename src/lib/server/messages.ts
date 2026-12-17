@@ -5,7 +5,8 @@ import { db, must } from "./db";
 import { sendPushTo } from "./push";
 import type { NewMessage } from "../messages";
 
-export type StudentMessage = { id: number; title: string; body: string; url: string; personal: boolean; sender_name: string; created_at: string };
+/** kind: "staff" (written on the staff screen) or "winners" (the weekly league announcement). */
+export type StudentMessage = { id: number; title: string; body: string; url: string; personal: boolean; sender_name: string; created_at: string; kind?: string };
 export type SentMessage = StudentMessage & { to_email: string | null; push: boolean; pushed: number; reads: number };
 
 const SHOW_DAYS = 21;
@@ -14,7 +15,7 @@ const SHOW_DAYS = 21;
 export async function unreadMessages(email: string): Promise<StudentMessage[]> {
   const since = new Date(Date.now() - SHOW_DAYS * 864e5).toISOString();
   const [msgs, reads] = await Promise.all([
-    db().from("messages").select("id, title, body, url, to_email, sender_name, created_at").or(`to_email.is.null,to_email.eq."${email.replace(/"/g, "")}"`).gte("created_at", since).order("created_at", { ascending: false }).limit(20),
+    db().from("messages").select("id, title, body, url, to_email, sender_name, created_at, kind").or(`to_email.is.null,to_email.eq."${email.replace(/"/g, "")}"`).gte("created_at", since).order("created_at", { ascending: false }).limit(20),
     db().from("message_reads").select("message_id").eq("email", email).limit(500),
   ]);
   const read = new Set((must(reads) as { message_id: number }[]).map((r) => r.message_id));
@@ -29,11 +30,11 @@ export async function markRead(id: number, email: string): Promise<void> {
 }
 
 /** Saves the message and, if asked, pushes it. Returns how many phones got the notification. */
-export async function sendMessage(m: NewMessage & { url: string }, sender: { email: string; name: string }): Promise<{ id: number; pushed: number }> {
+export async function sendMessage(m: NewMessage & { url: string; kind?: string }, sender: { email: string; name: string }): Promise<{ id: number; pushed: number }> {
   const row = must(
     await db()
       .from("messages")
-      .insert({ to_email: m.to, title: m.title, body: m.body, url: m.url, sender_email: sender.email, sender_name: sender.name, push: m.push })
+      .insert({ to_email: m.to, title: m.title, body: m.body, url: m.url, sender_email: sender.email, sender_name: sender.name, push: m.push, kind: m.kind ?? "staff" })
       .select("id")
       .single(),
   ) as { id: number };

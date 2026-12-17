@@ -95,6 +95,17 @@ export const BOX_META: Record<BoxType, { label: string; color: string; desc: str
   proof: { label: "הוכחה", color: "#5D6D7E", desc: "הוכחה או פיתוח מתמטי", numbered: false },
 };
 
+/** A box title without a repeat of the box's own name: "דוגמה: f(x)=x" in an example box becomes
+ *  "f(x)=x", since the box already says "דוגמה 1.2:". Empty if nothing else is left. */
+export function boxTitle(kind: string, title: string): string {
+  const label = BOX_META[kind as BoxType]?.label;
+  const t = (title ?? "").trim();
+  if (!label) return t;
+  if (t === label) return "";
+  const m = t.match(new RegExp(`^${label}\\s*[:：\\-]\\s*`));
+  return m ? t.slice(m[0].length).trim() : t;
+}
+
 export function kindLabel(kind: Tag): string {
   return kind === "lecture" ? "הרצאה" : "תרגול";
 }

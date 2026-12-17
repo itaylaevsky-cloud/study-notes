@@ -2,7 +2,7 @@
 // Front matter in his fixed order: title, contents, legend, glossary, refresher, then the sections.
 import { PREAMBLE } from "./preamble";
 import { inline2tex, isLong, md2tex } from "./md2tex";
-import type { BoxType, Sheet, SheetBlock } from "../types";
+import { boxTitle, type BoxType, type Sheet, type SheetBlock } from "../types";
 
 const ENV: Record<BoxType, string> = {
   concept: "conceptbox",
@@ -38,7 +38,7 @@ function blockTex(b: SheetBlock, o: TexOptions): string {
   }
   const env = ENV[b.box_type] ?? "conceptbox";
   const opt = isLong(b.md) ? "[breakable]" : "";
-  return [`\\begin{${env}}${opt}{${inline2tex(b.title)}}`, indent(md2tex(b.md)), `\\end{${env}}`].join("\n");
+  return [`\\begin{${env}}${opt}{${inline2tex(boxTitle(b.box_type, b.title))}}`, indent(md2tex(b.md)), `\\end{${env}}`].join("\n");
 }
 
 function indent(s: string): string {
