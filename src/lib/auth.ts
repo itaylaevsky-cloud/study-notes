@@ -3,12 +3,16 @@
 // The student app can also sign in with Google (src/lib/googleAuth.ts); either way lets you in.
 // Runs in the proxy and in route handlers, so only Web APIs here.
 import { googleEnabled } from "./googleAuth";
+import { studentCourse } from "./mode";
 
 export const AUTH_COOKIE = "sn_auth";
 
-/** The shared password is set. */
+/** The shared password lets you in. Not in the student app once Google sign-in is on: there only
+ *  Google accounts on the course list enter, and staff come from the list, so an old password cookie
+ *  (or a password that got around) neither lets anyone in nor makes them staff. */
 export function passwordEnabled(): boolean {
-  return !!process.env.APP_PASSWORD?.trim();
+  if (!process.env.APP_PASSWORD?.trim()) return false;
+  return !(studentCourse() && googleEnabled());
 }
 
 /** Some way of signing in is set up; with none the app stays open. */
