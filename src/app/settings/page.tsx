@@ -8,17 +8,18 @@ import { getRules } from "@/lib/server/study";
 import { studentCourse } from "@/lib/mode";
 import { ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
-import { cookies } from "next/headers";
-import { USER_COOKIE, sessionFrom } from "@/lib/googleAuth";
-import { authEnabled } from "@/lib/auth";
+import { FeedbackForm } from "@/components/FeedbackForm";
+import { unreadFeedback, viewer } from "@/lib/server/staff";
 
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
   const student = studentCourse();
   if (student) {
-    // Student mode: only the signed-in account, the display settings and this phone's progress.
-    const session = await sessionFrom((await cookies()).get(USER_COOKIE)?.value);
+    // Student mode: the guide, the signed-in account (staff get their screen), display settings,
+    // the streak reminder, feedback to the staff, and this phone's progress.
+    const me = await viewer().catch(() => null);
+    const unread = me?.staff ? await unreadFeedback().catch(() => 0) : 0;
     return (
       <main>
         <TopBar back={`/c/${student}`} title="הגדרות" />
@@ -30,14 +31,27 @@ export default async function SettingsPage() {
           </span>
           <span className="text-muted">‹</span>
         </Link>
-        {(session || authEnabled()) && (
+        {me?.staff && (
+          <Link href="/staff" className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+            <span className="text-2xl" aria-hidden>🧑‍🏫</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-bold text-accent">מסך מתרגל</span>
+              <span className="block text-[13.5px] text-muted">סטטיסטיקה, ביקורות ורשימת הקורס{unread ? ` · ${unread} ביקורות חדשות` : ""}</span>
+            </span>
+            <span className="text-muted">‹</span>
+          </Link>
+        )}
+        {me && (
           <section className={`${card} mb-4 p-4`}>
-            <div className="text-lg font-bold text-accent">החשבון</div>
+            <div className="flex items-center gap-2 text-lg font-bold text-accent">
+              החשבון
+              {me.staff && <span className="rounded-full bg-accent px-2.5 py-0.5 text-[12.5px] font-semibold text-[var(--on-accent)]">מתרגל</span>}
+            </div>
             <p className="mt-1 mb-3 text-[15px]">
-              {session ? (
+              {me.email ? (
                 <>
-                  {session.name && <>{session.name} · </>}
-                  <span dir="ltr">{session.email}</span>
+                  {me.name && <>{me.name} · </>}
+                  <span dir="ltr">{me.email}</span>
                 </>
               ) : (
                 "מחוברים בכניסת מתרגל (סיסמה)"
@@ -54,15 +68,24 @@ export default async function SettingsPage() {
         </section>
         <section className={`${card} mt-4 p-4`}>
           <div className="text-lg font-bold text-accent">תזכורת סטריק</div>
-          <p className="mt-1 mb-3 text-[15px]">התראה בערב (בסביבות 19:00) רק אם עוד לא תרגלתם היום והסטריק עומד להישבר. השרת יודע רק את יום התרגול האחרון ואת אורך הסטריק, לא תשובות או ציונים.</p>
+          <p className="mt-1 mb-3 text-[15px]">התראה בערב (בסביבות 19:00) רק אם עוד לא תרגלתם היום והסטריק עומד להישבר. בשביל התזכורת השרת צריך רק את יום התרגול האחרון ואת אורך הסטריק.</p>
           <StreakReminderToggle slug={student} />
         </section>
         <section className={`${card} mt-4 p-4`}>
           <div className="text-lg font-bold text-accent">ההתקדמות שלי</div>
-          <p className="mt-1 mb-3 text-[15px]">תוצאות המבחנים והנושאים החלשים נשמרים רק בטלפון הזה, ואף אחד אחר לא רואה אותם.</p>
+          <p className="mt-1 mb-3 text-[15px]">
+            ההתקדמות נשמרת בטלפון הזה. המתרגל רואה רק סיכום: באיזה שלב אתם, כוכבים, XP, סטריק ומתי תרגלתם. התשובות עצמן לא נשלחות לאף אחד.
+          </p>
           <ResetProgress slug={student} />
         </section>
-      <Copyright full />
+        {me?.email && (
+          <section className={`${card} mt-4 p-4`}>
+            <div className="text-lg font-bold text-accent">ביקורת ורעיונות</div>
+            <p className="mt-1 mb-3 text-[15px]">משהו לא עובד, חסר או מבלבל? רעיון לשיפור? ההודעה נשלחת ישירות למתרגל, ורק הוא רואה אותה.</p>
+            <FeedbackForm />
+          </section>
+        )}
+        <Copyright full />
       </main>
     );
   }

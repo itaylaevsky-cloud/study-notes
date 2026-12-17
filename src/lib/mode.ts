@@ -8,7 +8,8 @@ export function studentCourse(): string | null {
   return process.env.STUDENT_COURSE?.trim() || null;
 }
 
-/** Paths that do not exist in student mode (owner tools and server-side progress). */
+/** Paths that do not exist in student mode (owner tools and server-side progress). The hand edit of the
+ *  cheat sheet is allowed through: its route lets only staff in (src/lib/server/staff.ts). */
 export function blockedForStudents(path: string): boolean {
   return (
     path === "/import" ||
@@ -19,7 +20,7 @@ export function blockedForStudents(path: string): boolean {
     path.startsWith("/api/push") ||
     path.startsWith("/api/backup/") ||
     path === "/api/fig/upload" ||
-    /^\/api\/sheet\/[^/]+\/(edit|restore)$/.test(path) ||
+    /^\/api\/sheet\/[^/]+\/restore$/.test(path) ||
     /^\/c\/[^/]+\/versions$/.test(path)
   );
 }

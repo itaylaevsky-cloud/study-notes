@@ -5,6 +5,7 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { SheetView } from "@/components/SheetView";
 import { RestoreButton } from "@/components/RestoreButton";
 import { studentCourse } from "@/lib/mode";
+import { staffViewer } from "@/lib/server/staff";
 import { getCourse, getSheetVersion, latestSheet, listSessions } from "@/lib/server/study";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
   const { slug } = await params;
   const { v: vParam, q } = await searchParams;
   const student = !!studentCourse();
+  const staff = student && !!(await staffViewer().catch(() => null));
   const v = student ? undefined : vParam; // students always see the current version
   let data;
   try {
@@ -54,7 +56,7 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
           sessionLinks={links}
           slug={course.slug}
           version={shown.version}
-          editable={!old && !student}
+          editable={!old && (!student || staff)}
           personal={student}
           initialQuery={q}
           toolbar={

@@ -4,10 +4,10 @@ import { blockedForStudents, otherCourse } from "../src/lib/mode";
 import { EMPTY, applyAnswers } from "../src/lib/localProgress";
 
 test("student mode blocks owner tools only", () => {
-  for (const p of ["/import", "/api/import", "/api/rules", "/api/context/x", "/api/attempt", "/api/push", "/api/backup/export", "/api/fig/upload", "/api/sheet/x/edit", "/api/sheet/x/restore", "/c/x/versions"]) {
+  for (const p of ["/import", "/api/import", "/api/rules", "/api/context/x", "/api/attempt", "/api/push", "/api/backup/export", "/api/fig/upload", "/api/sheet/x/restore", "/c/x/versions"]) {
     assert.equal(blockedForStudents(p), true, p);
   }
-  for (const p of ["/c/x", "/c/x/sheet", "/c/x/test", "/c/x/pdf", "/s/abc", "/api/pdf/x", "/api/pdf/x/file", "/api/fig/abc", "/settings", "/login", "/api/login", "/api/cron/daily", "/api/streak-push"]) {
+  for (const p of ["/c/x", "/c/x/sheet", "/c/x/test", "/c/x/pdf", "/s/abc", "/api/pdf/x", "/api/pdf/x/file", "/api/fig/abc", "/settings", "/login", "/api/login", "/api/cron/daily", "/api/streak-push", "/api/sheet/x/edit", "/staff", "/api/feedback", "/api/progress"]) {
     assert.equal(blockedForStudents(p), false, p);
   }
 });

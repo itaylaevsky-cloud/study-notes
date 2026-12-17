@@ -10,6 +10,7 @@ import { card } from "./ui";
 import { useEffect } from "react";
 import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
 import { syncStreak } from "@/lib/streakPush";
+import { reportProgress } from "@/lib/progressReport";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
 
@@ -43,6 +44,10 @@ export function RoadmapView({ slug, title, roadmap }: { slug: string; title: str
   useEffect(() => {
     void syncStreak(slug);
   }, [slug]);
+  // Keep the staff screen's summary of this phone fresh (stars, XP, streak; never answers).
+  useEffect(() => {
+    if (today) void reportProgress(slug, p, today);
+  }, [slug, p, today]);
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (

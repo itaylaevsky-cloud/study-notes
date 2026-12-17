@@ -1,12 +1,17 @@
 // Hand edit of one cheat sheet block. POST { baseVersion, section, block, title?, md } -> { version }.
 // Saved as a new version marked hand_edited, so AI merges keep it and it can be undone.
+// Student app: staff only.
 import { editBlock } from "@/lib/sheetEdit";
 import { SheetConflictError, getCourse, latestSheet, saveSheetVersion } from "@/lib/server/study";
+import { studentCourse } from "@/lib/mode";
+import { staffViewer } from "@/lib/server/staff";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  // In the student app only staff may change the shared cheat sheet.
+  if (studentCourse() && !(await staffViewer())) return Response.json({ error: "רק המתרגל יכול לערוך את הסיכום" }, { status: 403 });
   let b: { baseVersion?: unknown; section?: unknown; block?: unknown; title?: unknown; md?: unknown };
   try {
     b = await request.json();
