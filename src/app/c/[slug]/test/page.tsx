@@ -4,7 +4,8 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { TestRunner } from "@/components/TestRunner";
 import { StudentReviewTest } from "@/components/StudentProgress";
 import { studentCourse } from "@/lib/mode";
-import { conceptTitles, getCourse, getSession, reviewPool, reviewQuestions, sessionQuestions } from "@/lib/server/study";
+import { conceptTitles, getSession, reviewPool, reviewQuestions, sessionQuestions } from "@/lib/server/study";
+import { openCourse } from "@/lib/server/courseAccess";
 import type { Question } from "@/lib/quiz";
 import { kindLabel } from "@/lib/types";
 
@@ -17,7 +18,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
   const student = !!studentCourse();
   let data;
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) notFound();
     const session = s ? await getSession(s) : null;
     if (s && (!session || session.course.id !== course.id)) notFound();

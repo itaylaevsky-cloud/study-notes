@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Chip, Ring, TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { CopyButton } from "@/components/CopyButton";
-import { conceptTitles, courseMastery, getRoadmap, getCourse, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
+import { conceptTitles, courseMastery, getRoadmap, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
+import { isPreview, openCourse } from "@/lib/server/courseAccess";
 import { kindLabel, type Session } from "@/lib/types";
 import { scoreTone } from "@/lib/quiz";
 import { appName, studentCourse } from "@/lib/mode";
@@ -18,7 +19,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
   const student = !!studentCourse();
   let data;
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) notFound();
     // Student mode keeps progress on the phone, so it needs the concept titles instead of the scores.
     const [sessions, sheet, counts, weak, attempts, level, titles] = await Promise.all([
@@ -51,8 +52,15 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
     <main>
       <TopBar back={student ? undefined : "/"} title={student ? appName() : course.name_he}>
       </TopBar>
+      {isPreview(course.slug) && (
+        <Link href={`/c/${studentCourse()}`} className="preview-banner rise mb-3 flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[14px] font-semibold">
+          <span aria-hidden>🧪</span>
+          <span className="min-w-0 flex-1">תצוגה מקדימה לצוות: הקורס המעודכן. סטודנטים לא רואים אותו.</span>
+          <span className="underline">לקורס הפעיל</span>
+        </Link>
+      )}
       {roadmap ? (
-        <RoadmapView slug={course.slug} title={student ? appName() : course.name_he} subtitle={student ? `מפת הלמידה · ${course.name_he}` : undefined} roadmap={roadmap} />
+        <RoadmapView slug={course.slug} title={student ? appName() : course.name_he} subtitle={student ? `${isPreview(course.slug) ? "תצוגה מקדימה" : "מפת הלמידה"} · ${course.name_he}` : undefined} roadmap={roadmap} preview={isPreview(course.slug)} />
       ) : student ? (
         <StudentCourseHeader title={course.name_he} slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
       ) : (

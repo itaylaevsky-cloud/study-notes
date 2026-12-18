@@ -2,7 +2,7 @@
 // is the cheat sheet blocks of those concepts, one card at a time, then a short quiz on them.
 // The path itself is stored in study.roadmap (migration 006). Pure functions, tested in tests/roadmap.test.ts.
 
-import type { Question } from "./quiz";
+import { isClosed, type Question } from "./quiz";
 import type { Sheet, SheetBlock } from "./types";
 
 export type Stage = { key: string; title: string; icon?: string; concepts: string[] };
@@ -59,7 +59,7 @@ export function stageCards(sheet: Sheet, concepts: string[]): Card[] {
   return out;
 }
 
-/** The quiz of a stage: its questions, multiple choice first (repeatable order from `rand`). */
+/** The quiz of a stage: its graded questions (multiple choice, true/false, matching), then one open question (repeatable order from `rand`). */
 export function stageQuestions(questions: Question[], concepts: string[], rand: () => number, n = STAGE_QUIZ): Question[] {
   const want = new Set(concepts);
   const mine = questions.filter((q) => q.concept_key && want.has(q.concept_key));
@@ -72,7 +72,7 @@ export function stageQuestions(questions: Question[], concepts: string[], rand: 
     return a;
   };
   // Every concept gets a question before any concept gets a second one.
-  const byConcept = concepts.map((c) => shuffled(mine.filter((q) => q.concept_key === c && q.kind === "mcq")));
+  const byConcept = concepts.map((c) => shuffled(mine.filter((q) => q.concept_key === c && isClosed(q))));
   const picked: Question[] = [];
   for (let round = 0; picked.length < n; round++) {
     const layer = byConcept.map((l) => l[round]).filter(Boolean);
@@ -86,15 +86,31 @@ export function stageQuestions(questions: Question[], concepts: string[], rand: 
   return picked;
 }
 
-/** Stage keys that can be opened: every passed stage, and the first one not passed yet. */
+/**
+ * Stage keys that can be opened: the first stage, every stage whose previous stage (in map order) is
+ * passed, and every passed stage. So a student who already passed later stages can carry on there and
+ * still start from the beginning; nothing they reached closes again when units are added before it.
+ */
 export function unlocked(r: Roadmap, passed: Set<string>): Set<string> {
   const out = new Set<string>();
-  for (const s of allStages(r)) {
-    out.add(s.key);
-    if (!passed.has(s.key)) break;
-  }
-  for (const k of passed) out.add(k);
+  const all = allStages(r);
+  all.forEach((s, i) => {
+    if (i === 0 || passed.has(s.key) || passed.has(all[i - 1].key)) out.add(s.key);
+  });
   return out;
+}
+
+/**
+ * The stage to point at on the map ("continue here"): the first stage not passed after the furthest
+ * passed stage, or the first stage not passed at all when everything after the furthest one is done.
+ */
+export function currentStage(r: Roadmap, passed: Set<string>): string | undefined {
+  const all = allStages(r);
+  let last = -1;
+  all.forEach((s, i) => {
+    if (passed.has(s.key)) last = i;
+  });
+  return all.slice(last + 1).find((s) => !passed.has(s.key))?.key ?? all.find((s) => !passed.has(s.key))?.key;
 }
 
 /** Questions in a jump test, all of which must be right. */

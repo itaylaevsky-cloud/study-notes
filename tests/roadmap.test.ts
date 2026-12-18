@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkRoadmap, dayOf, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
+import { checkRoadmap, currentStage, dayOf, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
 import { EMPTY, applyLesson } from "../src/lib/localProgress";
 import { seeded, type Question } from "../src/lib/quiz";
 import type { Sheet } from "../src/lib/types";
@@ -16,6 +16,21 @@ test("unlocked: passed stages and the first one not passed", () => {
   assert.deepEqual([...unlocked(R, new Set())], ["a1"]);
   assert.deepEqual([...unlocked(R, new Set(["a1"]))].sort(), ["a1", "a2"]);
   assert.deepEqual([...unlocked(R, new Set(["a1", "a2"]))].sort(), ["a1", "a2", "b1"]);
+});
+
+test("unlocked: units added before work already done keep it open, and the start is open too", () => {
+  // A student passed a2 (a unit later moved after new units): the first stage, a2 itself and the stage after it are open.
+  assert.deepEqual([...unlocked(R, new Set(["a2"]))].sort(), ["a1", "a2", "b1"]);
+  // Passed only b1 (the last stage): b1 and the first stage are open, a2 stays locked.
+  assert.deepEqual([...unlocked(R, new Set(["b1"]))].sort(), ["a1", "b1"]);
+});
+
+test("currentStage: continues after the furthest passed stage", () => {
+  assert.equal(currentStage(R, new Set()), "a1");
+  assert.equal(currentStage(R, new Set(["a1"])), "a2");
+  assert.equal(currentStage(R, new Set(["a2"])), "b1");
+  assert.equal(currentStage(R, new Set(["b1"])), "a1");
+  assert.equal(currentStage(R, new Set(["a1", "a2", "b1"])), undefined);
 });
 
 test("streak counts days in a row and survives until the end of today", () => {

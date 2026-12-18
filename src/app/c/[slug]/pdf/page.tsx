@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { TopBar } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
-import { getCourse, getPdfStatus, latestSheet } from "@/lib/server/study";
+import { getPdfStatus, latestSheet } from "@/lib/server/study";
+import { openCourse } from "@/lib/server/courseAccess";
 import { PdfScreen } from "./PdfScreen";
 
 export const dynamic = "force-dynamic";
@@ -10,7 +11,7 @@ export default async function PdfPage({ params }: { params: Promise<{ slug: stri
   const { slug } = await params;
   let data;
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) notFound();
     const [sheet, status] = await Promise.all([latestSheet(course.id), getPdfStatus(course.id)]);
     data = { course, latestVersion: sheet?.version ?? null, status };

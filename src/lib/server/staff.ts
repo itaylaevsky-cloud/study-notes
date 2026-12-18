@@ -44,6 +44,12 @@ export async function saveProgress(email: string, device: string, r: ProgressRep
   must(await db().from("student_progress").upsert({ email, device, ...r, updated_at: new Date().toISOString() }, { onConflict: "email,device" }));
 }
 
+/** Removes one device's progress and week XP rows of one student (now part of the cloud record). */
+export async function dropDevice(email: string, device: string): Promise<void> {
+  must(await db().from("student_progress").delete().eq("email", email).eq("device", device));
+  must(await db().from("week_xp").delete().eq("email", email).eq("device", device));
+}
+
 /** The app is open on a signed-in phone (for "active now" on the staff screen). */
 export async function touchPresence(email: string): Promise<void> {
   must(await db().from("students").update({ last_seen: new Date().toISOString() }).eq("email", email));

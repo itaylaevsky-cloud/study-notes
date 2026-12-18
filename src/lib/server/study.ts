@@ -92,8 +92,9 @@ export async function latestSheet(courseId: string): Promise<{ version: number; 
 }
 
 export async function questionCounts(courseId: string): Promise<{ mcq: number; open: number }> {
+  // True/false and matching count with the multiple choice ones (all graded by the app).
   const rows = must(await db().from("questions").select("kind").eq("course_id", courseId)) as { kind: string }[];
-  return { mcq: rows.filter((r) => r.kind === "mcq").length, open: rows.filter((r) => r.kind === "open").length };
+  return { mcq: rows.filter((r) => r.kind !== "open").length, open: rows.filter((r) => r.kind === "open").length };
 }
 
 export async function getRules(): Promise<{ version: number; content_md: string; updated_at: string } | null> {
@@ -185,7 +186,7 @@ export async function saveSheetVersion(courseId: string, baseVersion: number, co
 // ---------- Tests (phase 4) ----------
 
 
-const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md";
+const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md, pairs";
 
 export async function sessionQuestions(sessionId: string): Promise<Question[]> {
   return must(

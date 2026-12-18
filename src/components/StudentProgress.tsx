@@ -3,11 +3,12 @@
 // Student mode: progress kept on this phone. The course header (ring, recent tests, weak topics)
 // and the review test that picks questions with this phone's weak topics.
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { MdInline } from "./Md";
 import { Chip, Ring, btn, card } from "./ui";
 import { TestRunner } from "./TestRunner";
 import { EMPTY, readProgress, resetProgress, subscribeProgress, type Progress } from "@/lib/localProgress";
+import { syncCloud } from "@/lib/cloudSync";
 import { WEAK, mastery, pickReview, scoreTone, type Question } from "@/lib/quiz";
 
 type Concepts = Record<string, { title: string; topic: string }>;
@@ -164,10 +165,11 @@ export function ResetProgress({ slug }: { slug: string }) {
         style={{ background: "var(--c-important)" }}
         onClick={() => {
           resetProgress(slug);
+          void syncCloud(slug);
           setAsked(false);
         }}
       >
-        כן, לאפס
+        כן, לאפס הכל
       </button>
       <button type="button" className={`${btn.ghost} flex-1`} onClick={() => setAsked(false)}>
         ביטול
@@ -175,7 +177,25 @@ export function ResetProgress({ slug }: { slug: string }) {
     </div>
   ) : (
     <button type="button" className={`${btn.ghost} w-full`} onClick={() => setAsked(true)}>
-      איפוס ההתקדמות בטלפון הזה
+      איפוס ההתקדמות (בכל המכשירים)
     </button>
+  );
+}
+
+/** Settings: syncs now and says whether this phone's progress matches the copy in the account. */
+export function CloudStatus({ slug }: { slug: string }) {
+  const [state, setState] = useState<"sync" | "ok" | "off">("sync");
+  useEffect(() => {
+    let alive = true;
+    void syncCloud(slug).then((ok) => alive && setState(ok ? "ok" : "off"));
+    return () => {
+      alive = false;
+    };
+  }, [slug]);
+  return (
+    <p className="mb-3 flex items-center gap-1.5 text-[14px]" style={{ color: state === "ok" ? "var(--good)" : "var(--muted)" }}>
+      <span aria-hidden>{state === "ok" ? "☁️✓" : state === "sync" ? "☁️" : "☁️✗"}</span>
+      {state === "ok" ? "ההתקדמות שמורה בחשבון שלכם" : state === "sync" ? "מסנכרן..." : "אין חיבור כרגע. ההתקדמות שמורה בטלפון ותעלה לחשבון בפעם הבאה."}
+    </p>
   );
 }

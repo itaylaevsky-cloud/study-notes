@@ -8,9 +8,11 @@ import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { card } from "./ui";
 import { useEffect } from "react";
-import { allStages, dayOf, jumpTarget, mascotState, streak, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
+import { allStages, currentStage, dayOf, jumpTarget, mascotState, streak, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
 import { syncStreak } from "@/lib/streakPush";
 import { reportProgress } from "@/lib/progressReport";
+import { syncCloud } from "@/lib/cloudSync";
+import { useState } from "react";
 import { useCalm } from "@/lib/useCalm";
 import { MessagesBanner } from "./MessagesBanner";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
@@ -53,14 +55,27 @@ function useFirstSeen(slug: string, today: string | null): string | null {
   return seen ?? today;
 }
 
-export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; title: string; subtitle?: string; roadmap: Roadmap }) {
+export function RoadmapView({
+  slug,
+  title,
+  subtitle,
+  roadmap,
+  preview = false,
+}: {
+  slug: string;
+  title: string;
+  subtitle?: string;
+  roadmap: Roadmap;
+  /** The staff preview of the staging course: no reports to the staff screen, leagues or reminders. */
+  preview?: boolean;
+}) {
   const p = useProgress(slug);
   const today = useToday();
   const results = p.stages ?? {};
   const passed = new Set(Object.keys(results));
   const open = unlocked(roadmap, passed);
   const stages = allStages(roadmap);
-  const current = stages.find((s) => !passed.has(s.key))?.key;
+  const current = currentStage(roadmap, passed);
   const days = p.days ?? [];
   const run = today ? streak(days, today) : 0;
   const doneToday = !!today && days.includes(today);
@@ -71,14 +86,19 @@ export function RoadmapView({ slug, title, subtitle, roadmap }: { slug: string; 
     : calm
       ? { mood: "happy", gold: false, line: "למידה רגועה: מתקדמים בקצב שלכם 🌿" }
       : mascotState(days, today, firstSeen);
+  // Bring this phone's progress and the copy in the account together (cloud progress).
+  const [synced, setSynced] = useState(false);
+  useEffect(() => {
+    void syncCloud(slug).then((ok) => ok && setSynced(true));
+  }, [slug]);
   // Keep the server's copy of this phone's streak fresh (only if the reminder is on).
   useEffect(() => {
-    void syncStreak(slug);
-  }, [slug]);
+    if (!preview) void syncStreak(slug);
+  }, [slug, preview]);
   // Keep the staff screen's summary of this phone fresh (stars, XP, streak; never answers).
   useEffect(() => {
-    if (today) void reportProgress(slug, p, today);
-  }, [slug, p, today, calm]);
+    if (today && !preview) void reportProgress(slug, p, today);
+  }, [slug, p, today, calm, preview, synced]);
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (

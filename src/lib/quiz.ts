@@ -5,7 +5,8 @@ export type Question = {
   id: string;
   session_id: string | null;
   concept_key: string | null;
-  kind: "mcq" | "open";
+  /** mcq: 4 options; tf: true/false, 2 options in a fixed order; match: pairs to connect; open: show the answer. */
+  kind: "mcq" | "open" | "tf" | "match";
   in_session_test: boolean;
   difficulty: number;
   question_md: string;
@@ -13,7 +14,26 @@ export type Question = {
   correct_index: number | null;
   answer_md: string | null;
   explanation_md: string | null;
+  /** match only: each item and the target it connects to (targets may repeat, e.g. "both"). */
+  pairs?: MatchPair[] | null;
 };
+
+export type MatchPair = { item: string; target: string };
+
+/** Questions the app grades by itself (everything but open questions). */
+export function isClosed(q: Pick<Question, "kind">): boolean {
+  return q.kind === "mcq" || q.kind === "tf" || q.kind === "match";
+}
+
+/** The distinct targets of a match question, in first-seen order. */
+export function matchTargets(pairs: MatchPair[]): string[] {
+  return [...new Set(pairs.map((p) => p.target))];
+}
+
+/** A match answer is right when every item is wired to its own target (`wires[i]` = target text for item i). */
+export function matchCorrect(pairs: MatchPair[], wires: (string | null)[]): boolean {
+  return pairs.length > 0 && pairs.every((p, i) => wires[i] === p.target);
+}
 
 export type Answer = { question_id: string; concept_key: string | null; correct: boolean };
 

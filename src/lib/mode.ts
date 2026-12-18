@@ -8,6 +8,16 @@ export function studentCourse(): string | null {
   return process.env.STUDENT_COURSE?.trim() || null;
 }
 
+/**
+ * The hidden staging course of the student app (the next version of the course, built before release).
+ * Only staff can open it; students are sent to the one course. PREVIEW_COURSE, default "<course>-next".
+ */
+export function previewCourse(): string | null {
+  const student = studentCourse();
+  if (!student) return null;
+  return process.env.PREVIEW_COURSE?.trim() || `${student}-next`;
+}
+
 /** Paths that do not exist in student mode (owner tools and server-side progress). The hand edit of the
  *  cheat sheet is allowed through: its route lets only staff in (src/lib/server/staff.ts). */
 export function blockedForStudents(path: string): boolean {
@@ -25,10 +35,19 @@ export function blockedForStudents(path: string): boolean {
   );
 }
 
-/** In student mode, a course page of another course goes back to the one course. */
-export function otherCourse(path: string, slug: string): boolean {
+/** In student mode, a course page of another course goes back to the one course. The staging course
+ *  (`preview`) is let through: its pages and routes check for staff themselves (server/courseAccess.ts). */
+export function otherCourse(path: string, slug: string, preview: string | null = null): boolean {
   const m = /^\/(?:c|api\/pdf|api\/sheet)\/([^/]+)/.exec(path);
-  return !!m && decodeURIComponent(m[1]) !== slug;
+  if (!m) return false;
+  const s = decodeURIComponent(m[1]);
+  return s !== slug && s !== preview;
+}
+
+/** The course slug of a course path ("/c/<slug>/..."), or null. */
+export function courseOfPath(path: string): string | null {
+  const m = /^\/c\/([^/]+)/.exec(path);
+  return m ? decodeURIComponent(m[1]) : null;
 }
 
 /** The app's name (home screen, tab title, login). NEXT_PUBLIC_APP_NAME, e.g. "אנליזה הרמונית" for students. */

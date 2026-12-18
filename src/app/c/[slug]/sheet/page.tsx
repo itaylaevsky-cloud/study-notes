@@ -6,7 +6,8 @@ import { SheetView } from "@/components/SheetView";
 import { RestoreButton } from "@/components/RestoreButton";
 import { studentCourse } from "@/lib/mode";
 import { staffViewer } from "@/lib/server/staff";
-import { getCourse, getSheetVersion, latestSheet, listSessions } from "@/lib/server/study";
+import { getSheetVersion, latestSheet, listSessions } from "@/lib/server/study";
+import { openCourse } from "@/lib/server/courseAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
   const v = student ? undefined : vParam; // students always see the current version
   let data;
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) notFound();
     const [latest, sessions] = await Promise.all([latestSheet(course.id), listSessions(course.id)]);
     const wanted = Number(v);

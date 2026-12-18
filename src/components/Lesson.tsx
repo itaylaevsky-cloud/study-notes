@@ -12,7 +12,7 @@ import { WidgetFrame } from "./WidgetFrame";
 import { useProgress } from "./StudentProgress";
 import { btn, card } from "./ui";
 import { useCalm } from "@/lib/useCalm";
-import { pickReview, shuffle, type Question } from "@/lib/quiz";
+import { isClosed, pickReview, shuffle, type Question } from "@/lib/quiz";
 import { DAILY_SIZE, JUMP_SIZE, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
 
@@ -55,7 +55,7 @@ export function Lesson({
       <div className={`${card} rise mt-4 p-6 text-center`}>
         <div className="text-4xl">🔒</div>
         <div className="mt-2 text-lg font-bold text-accent">השלב הזה עוד נעול</div>
-        <p className="mt-1 text-[15px] text-muted">מסיימים את השלב הקודם (לפחות 50% נכונות) והוא נפתח.</p>
+        <p className="mt-1 text-[15px] text-muted">מסיימים את השלב שלפניו במפה (לפחות 50% נכונות) והוא נפתח.</p>
         <Link href={`/c/${slug}`} className={`${btn.primary} mt-4 w-full`}>
           חזרה למפה
         </Link>
@@ -131,7 +131,7 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
   const [round, setRound] = useState(0);
   const passed = useMemo(() => new Set(Object.keys(p.stages ?? {})), [p.stages]);
   const learned = new Set(allStages(roadmap).filter((s) => passed.has(s.key)).flatMap((s) => s.concepts));
-  const mine = pool.filter((q) => q.kind === "mcq" && q.concept_key && learned.has(q.concept_key));
+  const mine = pool.filter((q) => isClosed(q) && q.concept_key && learned.has(q.concept_key));
 
   if (quiz) return <TestRunner key={round} slug={slug} kind="review" title="תרגול יומי" questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/daily`} local lesson={{ stage: null, title: "תרגול יומי" }} />;
 
@@ -181,7 +181,8 @@ export function JumpTest({ slug, roadmap, unit, pool, concepts }: { slug: string
       <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz.qs} concepts={concepts} againHref={`/c/${slug}/learn/jump-${unit}`} local lesson={{ stage: null, title, jump: quiz.skip, jumpTo: name }} />
     );
 
-  const mine = target ? pool.filter((q) => q.kind === "mcq" && q.concept_key && target.concepts.includes(q.concept_key)) : [];
+  // No true/false here: a coin toss should not open a whole unit.
+  const mine = target ? pool.filter((q) => (q.kind === "mcq" || q.kind === "match") && q.concept_key && target.concepts.includes(q.concept_key)) : [];
   if (!target || mine.length === 0)
     return (
       <div className={`${card} rise mt-4 p-6 text-center`}>

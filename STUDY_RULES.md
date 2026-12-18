@@ -148,6 +148,26 @@ Per session: 6 to 8 questions for the session test, plus 5 to 10 extra for the b
   "question_md": "...", "answer_md": "..." }
 ```
 
+Two more graded kinds, optional, best for questions on the exact statement of a theorem (they count with
+the `mcq` in the 80%):
+
+- `tf` (true or false): exactly 2 `options` in a fixed order, the "yes" one first (`["כן", "לא"]` or
+  `["נכון", "לא נכון"]`), `correct_index` 0 or 1. Use it for traps ("Is term-by-term integration possible
+  only when f is continuous?") and for "if and only if" checks; the explanation says which direction fails
+  and gives a counterexample.
+- `match` (connect the wires): 3 to 5 `pairs`, each `{ "item": "...", "target": "..." }`. Items are all
+  different; targets may repeat (several items can go to the same target, e.g. "both"), with at least 2
+  different targets. The app shuffles both sides, and the answer counts only when every wire is right.
+  Keep items short (one formula or one line) and targets shorter (a theorem's name).
+
+```json
+{ "kind": "tf", "concept_key": "...", "difficulty": 2, "in_session_test": true,
+  "question_md": "...", "options": ["כן", "לא"], "correct_index": 1, "explanation_md": "..." }
+{ "kind": "match", "concept_key": "...", "difficulty": 2, "in_session_test": true,
+  "question_md": "...", "pairs": [{ "item": "...", "target": "..." }, { "item": "...", "target": "..." }, { "item": "...", "target": "..." }],
+  "explanation_md": "..." }
+```
+
 ## 6. Database rules (Claude only)
 
 - Write only to the `study` schema. Never read, write or alter anything in `public`, `auth` or `storage` (Supabase system schemas).

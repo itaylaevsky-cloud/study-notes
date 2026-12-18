@@ -124,10 +124,28 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
       if (!Number.isInteger(q.correct_index) || (q.correct_index as number) < 0 || (q.correct_index as number) > 3)
         errors.push(`שאלה ${n}: correct_index חייב להיות 0 עד 3`);
       if (!str(q.explanation_md)) warnings.push(`שאלה ${n}: אין הסבר`);
+    } else if (q.kind === "tf") {
+      mcq++;
+      if (!Array.isArray(q.options) || q.options.length !== 2 || !q.options.every(str)) errors.push(`שאלה ${n}: לשאלת נכון/לא נכון צריכות להיות בדיוק 2 תשובות`);
+      if (q.correct_index !== 0 && q.correct_index !== 1) errors.push(`שאלה ${n}: בשאלת נכון/לא נכון correct_index חייב להיות 0 או 1`);
+      if (!str(q.explanation_md)) warnings.push(`שאלה ${n}: אין הסבר`);
+    } else if (q.kind === "match") {
+      mcq++;
+      const pairs = Array.isArray(q.pairs) ? q.pairs : null;
+      if (!pairs || pairs.length < 3 || pairs.length > 5) errors.push(`שאלה ${n}: לשאלת התאמה צריכים להיות 3 עד 5 זוגות (pairs)`);
+      else {
+        if (!pairs.every((p) => isObj(p) && str(p.item) && str(p.target))) errors.push(`שאלה ${n}: כל זוג צריך item ו-target`);
+        else {
+          const items = pairs.map((p) => String((p as Record<string, unknown>).item).trim());
+          if (new Set(items).size !== items.length) errors.push(`שאלה ${n}: יש פריט שמופיע פעמיים בשאלת ההתאמה`);
+          if (new Set(pairs.map((p) => String((p as Record<string, unknown>).target).trim())).size < 2) errors.push(`שאלה ${n}: בשאלת התאמה צריכים להיות לפחות 2 יעדים שונים`);
+        }
+      }
+      if (!str(q.explanation_md)) warnings.push(`שאלה ${n}: אין הסבר`);
     } else if (q.kind === "open") {
       open++;
       if (!str(q.answer_md)) errors.push(`שאלה ${n}: לשאלה פתוחה חסר answer_md`);
-    } else errors.push(`שאלה ${n}: kind חייב להיות mcq או open`);
+    } else errors.push(`שאלה ${n}: kind חייב להיות mcq, tf, match או open`);
   });
   if (questions.length === 0) warnings.push("אין שאלות בחבילה");
   else if (mcq / questions.length < 0.6) warnings.push("פחות מ-60% מהשאלות אמריקאיות (הכללים מבקשים כ-80%)");

@@ -1,7 +1,7 @@
 // Student app: POST { device, report } -> saves this device's progress summary (stars per stage, XP, streak,
 // practice days) for the staff screen. Only with a Google session; never answers or scores per question.
 import { studentCourse } from "@/lib/mode";
-import { viewer, saveProgress } from "@/lib/server/staff";
+import { viewer, saveProgress, dropDevice } from "@/lib/server/staff";
 import { cleanDevice, cleanProgressReport } from "@/lib/staff";
 import { saveWeekXp } from "@/lib/server/leagues";
 import { weekStart } from "@/lib/leagues";
@@ -21,6 +21,10 @@ export async function POST(request: Request) {
     if (!report) return Response.json({ error: "bad report" }, { status: 400 });
     const device = cleanDevice(body?.device);
     await saveProgress(v.email, device, report);
+    // A phone synced with the cloud reports the merged record as "cloud-sync"; its old per-device rows
+    // are already inside that record, so they go (or the staff screen and the leagues would add them twice).
+    const replaces = body?.replaces === undefined ? "legacy" : cleanDevice(body.replaces);
+    if (device === "cloud-sync" && replaces !== "legacy" && replaces !== device) await dropDevice(v.email, replaces);
     // This week's XP for the leagues (only the current week, Israel time, is accepted).
     const w = body?.week;
     if (w && typeof w.start === "string" && w.start === weekStart(israelDay(new Date())) && Number.isFinite(w.xp))

@@ -94,3 +94,20 @@ test("seeded shuffle is repeatable", async () => {
     assert.ok(v >= 0 && v < 1);
   }
 });
+
+test("match questions: right only when every item is on its own target; targets may repeat", async () => {
+  const { matchCorrect, matchTargets, isClosed } = await import("../src/lib/quiz");
+  const pairs = [
+    { item: "a", target: "דיריכלה" },
+    { item: "b", target: "פרסבל" },
+    { item: "c", target: "שניהם" },
+    { item: "d", target: "פרסבל" },
+  ];
+  assert.deepEqual(matchTargets(pairs), ["דיריכלה", "פרסבל", "שניהם"]);
+  assert.equal(matchCorrect(pairs, ["דיריכלה", "פרסבל", "שניהם", "פרסבל"]), true);
+  assert.equal(matchCorrect(pairs, ["דיריכלה", "פרסבל", "שניהם", "שניהם"]), false);
+  assert.equal(matchCorrect(pairs, ["דיריכלה", "פרסבל", "שניהם", null]), false);
+  assert.equal(isClosed({ kind: "tf" }), true);
+  assert.equal(isClosed({ kind: "match" }), true);
+  assert.equal(isClosed({ kind: "open" }), false);
+});

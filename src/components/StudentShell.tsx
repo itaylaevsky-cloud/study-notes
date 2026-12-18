@@ -30,8 +30,10 @@ export function tabOf(path: string, slug: string): Tab["key"] | null {
 const ORDER = ["map", "sheet", "leagues", "settings"];
 let lastTab: string | null = null;
 
-export function StudentShell({ slug, children }: { slug: string; children: ReactNode }) {
+export function StudentShell({ slug: live, preview, children }: { slug: string; preview?: string | null; children: ReactNode }) {
   const path = usePathname();
+  // Inside the staff preview of the staging course, the map and summary tabs stay in that course.
+  const slug = preview && (path === `/c/${preview}` || path.startsWith(`/c/${preview}/`)) ? preview : live;
   const tab = tabOf(path, slug);
   const tabs = tabsFor(slug);
 

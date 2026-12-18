@@ -4,12 +4,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE, authEnabled, authToken, isPublicPath, passwordEnabled, sameToken } from "@/lib/auth";
 import { USER_COOKIE, sessionFrom } from "@/lib/googleAuth";
-import { blockedForStudents, otherCourse, studentCourse } from "@/lib/mode";
+import { blockedForStudents, otherCourse, previewCourse, studentCourse } from "@/lib/mode";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const student = studentCourse();
-  if (student && (blockedForStudents(path) || path === "/" || otherCourse(path, student))) {
+  if (student && (blockedForStudents(path) || path === "/" || otherCourse(path, student, previewCourse()))) {
     if (path.startsWith("/api/")) return NextResponse.json({ error: "לא זמין" }, { status: 404 });
     return NextResponse.redirect(new URL(`/c/${student}`, request.url));
   }

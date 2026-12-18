@@ -107,3 +107,21 @@ test("figure blocks need a uuid and a caption, and are counted", () => {
   assert.equal(r2.ok, false);
   if (!r2.ok) assert.equal(r2.errors.length, 2);
 });
+
+test("true/false and matching questions are checked", async () => {
+  const { checkPackage } = await import("../src/lib/pkg");
+  const base = {
+    rules_version: 3,
+    made_by: "claude",
+    course: { slug: "c", name_he: "ק" },
+    session: { kind: "recitation", number: 1, title: "t" },
+    concepts: [],
+    cheat_sheet: { sections: [] },
+  };
+  const tf = { kind: "tf", question_md: "q", options: ["כן", "לא"], correct_index: 1, explanation_md: "e" };
+  const match = { kind: "match", question_md: "q", pairs: [{ item: "a", target: "x" }, { item: "b", target: "y" }, { item: "c", target: "x" }], explanation_md: "e" };
+  assert.equal(checkPackage({ ...base, questions: [tf, match] }, 3).ok, true);
+  const bad = checkPackage({ ...base, questions: [{ ...tf, options: ["a", "b", "c"] }, { ...match, pairs: match.pairs.slice(0, 2) }, { ...match, pairs: [{ item: "a", target: "x" }, { item: "b", target: "x" }, { item: "c", target: "x" }] }] }, 3);
+  assert.equal(bad.ok, false);
+  if (!bad.ok) assert.equal(bad.errors.length, 3);
+});

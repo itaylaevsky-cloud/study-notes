@@ -1,7 +1,8 @@
 // GET: the PDF build state of the course. POST: start a build of the latest sheet version by
 // dispatching the GitHub Action "compile-pdf" (needs GITHUB_TOKEN in Vercel, see SETUP_GUIDE.md).
 import { NextResponse } from "next/server";
-import { getCourse, getPdfStatus, latestSheet, setPdfStatus } from "@/lib/server/study";
+import { getPdfStatus, latestSheet, setPdfStatus } from "@/lib/server/study";
+import { openCourse } from "@/lib/server/courseAccess";
 import { studentCourse } from "@/lib/mode";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +16,7 @@ function repo(): string | null {
 
 export async function GET(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const course = await getCourse(slug);
+  const course = await openCourse(slug);
   if (!course) return NextResponse.json({ error: "קורס לא נמצא" }, { status: 404 });
   const [status, sheet] = await Promise.all([getPdfStatus(course.id), latestSheet(course.id)]);
   return NextResponse.json({ status, latestVersion: sheet?.version ?? null }, { headers: { "Cache-Control": "no-store" } });
@@ -24,7 +25,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
 export async function POST(_request: Request, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) return NextResponse.json({ error: "קורס לא נמצא" }, { status: 404 });
     const sheet = await latestSheet(course.id);
     if (!sheet) return NextResponse.json({ error: "אין עדיין דף סיכום" }, { status: 400 });

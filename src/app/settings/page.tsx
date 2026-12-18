@@ -5,8 +5,8 @@ import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DisplaySettings } from "@/components/DisplaySettings";
 import { getRules } from "@/lib/server/study";
-import { studentCourse } from "@/lib/mode";
-import { ResetProgress } from "@/components/StudentProgress";
+import { previewCourse, studentCourse } from "@/lib/mode";
+import { CloudStatus, ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
 import { FeedbackForm } from "@/components/FeedbackForm";
 import { CalmModeToggle, HideWhenCalm } from "@/components/CalmMode";
@@ -39,6 +39,16 @@ export default async function SettingsPage() {
             <span className="min-w-0 flex-1">
               <span className="block text-[17px] font-bold text-accent">מסך {me.role === "lecturer" ? "מרצה" : "מתרגל"}</span>
               <span className="block text-[13.5px] text-muted">סטטיסטיקה, ביקורות ורשימת הקורס{unread ? ` · ${unread} ביקורות חדשות` : ""}</span>
+            </span>
+            <span className="text-muted">‹</span>
+          </Link>
+        )}
+        {me?.staff && previewCourse() && (
+          <Link href={`/c/${previewCourse()}`} className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+            <span className="text-2xl" aria-hidden>🧪</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-bold text-accent">תצוגה מקדימה: הקורס המעודכן</span>
+              <span className="block text-[13.5px] text-muted">כל היחידות בסדר הסופי, לפני שהן עולות לסטודנטים. רק הצוות רואה.</span>
             </span>
             <span className="text-muted">‹</span>
           </Link>
@@ -85,8 +95,11 @@ export default async function SettingsPage() {
         <section className={`${card} mt-4 p-4`}>
           <div className="text-lg font-bold text-accent">ההתקדמות שלי</div>
           <p className="mt-1 mb-3 text-[15px]">
-            ההתקדמות נשמרת בטלפון הזה. המתרגל רואה רק סיכום: באיזה שלב אתם, כוכבים, XP, סטריק וימי תרגול, מכל המכשירים שלכם יחד. התשובות עצמן לא נשלחות לאף אחד.
+            {me?.email
+              ? "ההתקדמות שמורה בחשבון שלכם, אז היא מחכה לכם בכל טלפון או מחשב שתיכנסו ממנו, גם אם תחליפו טלפון. המתרגל רואה רק סיכום: באיזה שלב אתם, כוכבים, XP, סטריק וימי תרגול. התשובות עצמן לא נשלחות לאף אחד."
+              : "ההתקדמות נשמרת בטלפון הזה. המתרגל רואה רק סיכום: באיזה שלב אתם, כוכבים, XP, סטריק וימי תרגול. התשובות עצמן לא נשלחות לאף אחד."}
           </p>
+          {me?.email && <CloudStatus slug={student} />}
           <ResetProgress slug={student} />
         </section>
         {me?.email && (

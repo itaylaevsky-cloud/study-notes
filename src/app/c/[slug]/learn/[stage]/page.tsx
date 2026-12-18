@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { TopBar } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DailyPractice, JumpTest, Lesson } from "@/components/Lesson";
-import { conceptTitles, getCourse, getRoadmap, latestSheet, reviewPool } from "@/lib/server/study";
+import { conceptTitles, getRoadmap, latestSheet, reviewPool } from "@/lib/server/study";
+import { openCourse } from "@/lib/server/courseAccess";
 import { findStage, stageCards } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +13,7 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
   const { slug, stage: key } = await params;
   let data;
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) notFound();
     const [concepts, sheet, pool] = await Promise.all([conceptTitles(course.id), latestSheet(course.id), reviewPool(course.id)]);
     const roadmap = await getRoadmap(course.id, new Set(Object.keys(concepts)));

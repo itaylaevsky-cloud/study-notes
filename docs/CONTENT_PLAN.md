@@ -17,16 +17,16 @@ Use the bank questions as they are (they are the exam style), and write the theo
 
 | # | Unit | harmonic.tex section(s) | Status |
 |---|------|-------------------------|--------|
-| 1 | המכפלה הפנימית | 1.1 (archive) | in archive course |
-| 2 | הנורמה | 1.2 (archive) | in archive course |
+| 1 | המכפלה הפנימית | 1.1 (archive) | copied to staging (part 0) |
+| 2 | הנורמה | 1.2 (archive) | copied to staging (part 0) |
 | 3 | משפטי היסוד: קושי-שוורץ, הלמה של רימן-לבג | 1.2 (Cauchy-Schwarz), 1.5 (Bessel, Riemann-Lebesgue, around line 1573-1770) | todo |
 | 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | todo |
 | 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | todo |
 | 6 | טורי פורייה קלאסיים | 2.1 | todo |
 | 7 | גרעין דיריכלה | 2.3 | todo |
 | 8 | התכנסות במ"ש, גזירה ואינטגרציה איבר איבר | 2.4 | todo |
-| 9 | הקונבולוציה | (live now) | done |
-| 10 | טורי סינוסים וקוסינוסים | (live now) | done |
+| 9 | הקונבולוציה | (live now) | done, copied to staging |
+| 10 | טורי סינוסים וקוסינוסים | (live now) | done, copied to staging |
 | 11 | קצב דעיכת המקדמים (המשפט הראשון והשני), טורי פורייה בקטע כללי | 2.6 + 2.8 | todo |
 
 Itay's split may not match the tex sections one to one (units 3 and 5 both take from 1.5). Follow the
@@ -34,8 +34,11 @@ unit titles above; when a theorem could sit in two units, put it where the title
 
 ## Parts (one chat each)
 
-0. Infrastructure (this chat): staging course, staff preview of it, new unlock rule, cloud progress,
+0. Infrastructure: staging course, staff preview of it, new unlock rule, cloud progress,
    new question kinds (true/false, matching). Copy units 1-2 and 9-10 into the staging course.
+   Status: code done (see CLAUDE.md "Full course update, part 0"). The staging course is created by
+   `supabase/scripts/create_staging_course.sql` after migration 016. Units 3-8 and 11 go in between with
+   `push_package` (course slug `harmonic-analysis-next`, sessions numbered by unit) and SQL on the roadmap row.
 1. Units 3 and 4.
 2. Units 5 and 6.
 3. Units 7 and 8.
@@ -48,6 +51,9 @@ unit titles above; when a theorem could sit in two units, put it where the title
 - Units 9-10 keep their stage keys exactly, so progress on phones survives the release.
 - Release: rename `harmonic-analysis` -> `harmonic-analysis-archive-2`, then
   `harmonic-analysis-next` -> `harmonic-analysis`, in one SQL transaction, at night. Rebuild the PDF.
+  Cloud progress is keyed by slug, so students' records stay with `harmonic-analysis`; the staff preview
+  records under `harmonic-analysis-next` can be deleted. After the release the settings link to the preview
+  leads nowhere until a new `-next` course exists (or set `PREVIEW_COURSE`).
 
 ## Unlock rule after the release
 

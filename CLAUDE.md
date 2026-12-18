@@ -64,6 +64,13 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Guide (`/guide`, student mode only): how the map, stages, stars, daily practice, XP, streak, Fourier, notifications and notes work, drawn with the real components and made-up numbers (`MapHero`, `StreakAlarm preview`). Linked from settings and under the daily practice on the map.
 - PDF: students can view and download; they can start a build only when the PDF is missing or older than the sheet. The Action gets `target: student` and uses the repo secrets `STUDENT_SUPABASE_URL` / `STUDENT_SUPABASE_SECRET_KEY` (never falls back to the main database).
 
+## Full course update, part 0 (infrastructure)
+
+- Unlock rule (`roadmap.ts` `unlocked`): a stage opens when it is the first stage, its previous stage (map order) is passed, or it is passed itself. `currentStage` = first unpassed stage after the furthest passed one (the "המשיכו!" bubble).
+- Question kinds `tf` (2 options, fixed order, `correct_index` 0/1) and `match` (column `questions.pairs`, `[{item, target}]`, 3 to 5, targets may repeat; `MatchQuestion.tsx` draws the wires). `isClosed` = graded by the app (mcq, tf, match): stage quizzes and daily practice use all three, jump tests mcq and match only. Migration 016, `pkg.ts`, `push_package` and STUDY_RULES section 5 know them.
+- Cloud progress (migration 016 `study.cloud_progress`, per email and course slug): `cloudProgress.ts` (pure merge: best stage results, days joined, XP as a log of lessons by id so nothing counts twice, newest strength wins, reset = new generation `gen`), `cloudSync.ts` (phone: POST `/api/cloud-progress`, merge the answer, `sn-cloud-owner:<slug>` so another account on the same phone replaces instead of mixing), `server/cloud.ts` (optimistic `version` retry). Old records get their XP log from `withXpLog` (named after the device, so two old phones add up). A synced phone reports to the staff screen and leagues as device `cloud-sync` and sends `replaces: <its device id>`; `/api/progress` drops that device's old rows.
+- Staging course: `mode.ts` `previewCourse()` (env `PREVIEW_COURSE`, default `<STUDENT_COURSE>-next`). The proxy lets its paths through; `server/courseAccess.ts` `openCourse` returns it only to staff (everyone else gets not found). Staff reach it from settings ("תצוגה מקדימה"); the map shows a striped banner, the tabs stay in it, and it never reports to the staff screen, leagues or reminders (cloud progress works). Created by `supabase/scripts/create_staging_course.sql` (copies archive units 1-2 and live units 9-10; sessions numbered 1, 2, 9, 10).
+
 ## Stack
 
 - Next.js 16 + TypeScript + Tailwind 4. No `cacheComponents`; data pages use `export const dynamic = "force-dynamic"`. Read `node_modules/next/dist/docs/` before writing Next code.
@@ -100,7 +107,7 @@ npm run build
 15. Small fixes: box titles, staff in leagues, staff guide section, tab loading bar, staff-to-staff messages, wider backdrop (done).
 16. Leagues lock until 20.12, explanation page, weekly winners announcement and win medals (done).
 17. Staff sign-in with a code by email for tauex addresses (done).
-18. Full course update: all units in order in a staging course, theorem questions, new question kinds, cloud progress, new unlock rule. Plan and status: `docs/CONTENT_PLAN.md` (read it first in every chat about this update).
+18. Full course update: all units in order in a staging course, theorem questions, new question kinds, cloud progress, new unlock rule. Plan and status: `docs/CONTENT_PLAN.md` (read it first in every chat about this update). Part 0 (infrastructure) code done, see below.
 
 ## Environment variables
 

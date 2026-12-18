@@ -3,6 +3,8 @@
 
 import type { Answer } from "./quiz";
 import { PASS, stars as starsFor, streak, xpFor } from "./roadmap";
+import { withXpLog, xpFromLog, type XpLog } from "./cloudProgress";
+import { deviceId } from "./device";
 
 export type StageResult = { stars: number; best: number; at: string };
 
@@ -14,8 +16,14 @@ export type Progress = {
   /** Days with practice ("YYYY-MM-DD", phone time), for the streak. */
   days?: string[];
   xp?: number;
-  /** XP earned per day ("YYYY-MM-DD", last 60 days), for the weekly leagues. */
+  /** XP earned per day ("YYYY-MM-DD", last 60 days), for the weekly leagues. Worked out from xpLog. */
   xpDays?: Record<string, number>;
+  /** Every lesson's XP by a unique id, so copies from two phones merge without counting twice (cloudProgress.ts). */
+  xpLog?: XpLog;
+  /** When each concept strength was last written (ISO), so the newest one wins in a merge. */
+  strengthAt?: Record<string, string>;
+  /** Progress reset generation (the time of the last reset); a newer generation replaces an older one. */
+  gen?: number;
 };
 
 export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number };
@@ -27,14 +35,16 @@ const EVENT = "sn-progress";
 /** The progress after one finished test (pure; tested in tests/localProgress.test.ts). */
 export function applyAnswers(p: Progress, answers: Answer[], kind: string, at: string): Progress {
   const strength = { ...p.strength };
+  const strengthAt = { ...(p.strengthAt ?? {}) };
   for (const a of answers) {
     if (!a.concept_key) continue;
     const before = strength[a.concept_key] ?? 0.5;
     strength[a.concept_key] = Math.round((before * 0.7 + (a.correct ? 0.3 : 0)) * 1000) / 1000;
+    strengthAt[a.concept_key] = at;
   }
   const score = answers.length ? answers.filter((a) => a.correct).length / answers.length : 0;
   const attempts = [...p.attempts, { kind, score: Math.round(score * 1000) / 1000, at }].slice(-30);
-  return { ...p, strength, attempts };
+  return { ...p, strength, strengthAt, attempts };
 }
 
 /**
@@ -49,6 +59,8 @@ export function applyLesson(
   at: string,
   /** A jump test: these stages count as passed (no stars yet) if every answer was right. */
   jump?: string[],
+  /** A unique id for this lesson's XP entry (the phone makes a random one). */
+  lessonId: string = `${at}~${Math.random().toString(36).slice(2, 10)}`,
 ): { next: Progress; outcome: LessonOutcome } {
   const base = applyAnswers(p, answers, jump ? "jump" : stage ? "stage" : "daily", at);
   const correct = answers.filter((a) => a.correct).length;
@@ -65,20 +77,18 @@ export function applyLesson(
     if (!old || score > old.best) stagesNow[stage] = { stars: Math.max(st, old?.stars ?? 0), best: score, at };
   }
   if (jump && passed) for (const k of jump) if (!stagesNow[k]) stagesNow[k] = { stars: 0, best: 0, at };
-  const totalXp = (p.xp ?? 0) + xp;
-  const xpDays = Object.fromEntries(
-    Object.entries({ ...(p.xpDays ?? {}), [today]: (p.xpDays?.[today] ?? 0) + xp })
-      .sort(([a], [b]) => a.localeCompare(b))
-      .slice(-60),
-  );
-  const next: Progress = { ...base, stages: stagesNow, days, xp: totalXp, xpDays };
+  const xpLog: XpLog = { ...(withXpLog(p, "local").xpLog ?? {}), [lessonId]: [today, xp] };
+  const totals = xpFromLog(xpLog);
+  const totalXp = totals.xp;
+  const next: Progress = { ...base, stages: stagesNow, days, xpLog, ...totals };
   return { next, outcome: { score, xp, stars: st, passed, streak: streak(days, today), firstToday, totalXp } };
 }
 
 function parse(raw: string | null): Progress {
   try {
     const v = raw ? JSON.parse(raw) : null;
-    if (v && typeof v === "object" && v.strength && Array.isArray(v.attempts)) return v as Progress;
+    // An old record (XP without a lesson log) gets its log here, named after this device.
+    if (v && typeof v === "object" && v.strength && Array.isArray(v.attempts)) return withXpLog(v as Progress, deviceId());
   } catch {}
   return EMPTY;
 }
@@ -120,11 +130,17 @@ export function saveLesson(slug: string, answers: Answer[], stage: string | null
   }
 }
 
-export function resetProgress(slug: string): void {
+/** Replaces this phone's record (after a cloud sync). */
+export function writeProgress(slug: string, p: Progress): void {
   try {
-    localStorage.removeItem(KEY(slug));
+    localStorage.setItem(KEY(slug), JSON.stringify(p));
     window.dispatchEvent(new Event(EVENT));
   } catch {}
+}
+
+/** Starts over: an empty record with a new generation, so the cloud copy and other phones reset too. */
+export function resetProgress(slug: string): void {
+  writeProgress(slug, { ...EMPTY, gen: Date.now() });
 }
 
 export function subscribeProgress(cb: () => void): () => void {

@@ -8,17 +8,20 @@ import { MdInline } from "./Md";
 import { useMemo, useState } from "react";
 import { Md } from "./Md";
 import { Ring, btn, card } from "./ui";
-import { optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
+import { matchTargets, optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
 import { saveAttempt, saveLesson, type LessonOutcome } from "@/lib/localProgress";
 import { dayOf } from "@/lib/roadmap";
 import { LessonDone } from "./LessonDone";
+import { MatchQuestion } from "./MatchQuestion";
 import { syncStreak } from "@/lib/streakPush";
+import { syncCloud } from "@/lib/cloudSync";
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
 const GOOD = "var(--good)";
 const BAD = "var(--c-important)";
 const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו"];
+const KIND_LABEL: Record<Question["kind"], string> = { mcq: "אמריקאית", tf: "נכון או לא נכון", match: "התאמה", open: "פתוחה" };
 
 function verdict(p: number): string {
   return p >= 90 ? "מצוין!" : p >= 70 ? "יפה מאוד" : p >= 50 ? "בדרך הנכונה" : "שווה לחזור על החומר";
@@ -49,7 +52,8 @@ export function TestRunner({
   // The review test already picks and orders questions randomly on the server, so this still varies.
   const orders = useMemo(() => {
     const rand = seeded(questions.map((q) => q.id).join(","));
-    return questions.map((q) => (q.kind === "mcq" && q.options ? optionOrder(q.options.length, rand) : []));
+    // True/false keeps its fixed order (yes first); multiple choice is shuffled.
+    return questions.map((q) => (q.kind === "tf" ? [0, 1] : q.kind === "mcq" && q.options ? optionOrder(q.options.length, rand) : []));
   }, [questions]);
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -79,11 +83,13 @@ export function TestRunner({
       const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()), lesson.jump);
       setOutcome(o);
       void syncStreak(slug);
+      void syncCloud(slug);
       setSaved(o ? "yes" : "error");
       return;
     }
     if (local) {
       setSaved(saveAttempt(slug, all, kind) ? "yes" : "error");
+      void syncCloud(slug);
       return;
     }
     try {
@@ -135,13 +141,30 @@ export function TestRunner({
                     <Md>{qq.question_md}</Md>
                   </summary>
                   <div className="mt-3 space-y-2 border-t border-line pt-3">
-                    {qq.kind === "mcq" && qq.options && qq.correct_index !== null ? (
+                    {(qq.kind === "mcq" || qq.kind === "tf") && qq.options && qq.correct_index !== null ? (
                       <div>
                         <span className="font-semibold" style={{ color: GOOD }}>
                           התשובה הנכונה:{" "}
                         </span>
                         <Md className="inline-block">{qq.options[qq.correct_index]}</Md>
                       </div>
+                    ) : null}
+                    {qq.kind === "match" && qq.pairs ? (
+                      <ul className="space-y-1 text-[15px]">
+                        {matchTargets(qq.pairs).map((t) => (
+                          <li key={t}>
+                            <span className="font-semibold" style={{ color: GOOD }}>
+                              <MdInline>{t}</MdInline>:{" "}
+                            </span>
+                            {qq.pairs!.filter((p) => p.target === t).map((p, k) => (
+                              <span key={k}>
+                                {k > 0 && " · "}
+                                <MdInline>{p.item}</MdInline>
+                              </span>
+                            ))}
+                          </li>
+                        ))}
+                      </ul>
                     ) : null}
                     {qq.kind === "open" && qq.answer_md ? <Md>{qq.answer_md}</Md> : null}
                     {qq.explanation_md ? <Md className="text-[15px]">{qq.explanation_md}</Md> : null}
@@ -180,7 +203,7 @@ export function TestRunner({
           <span>
             שאלה {i + 1} מתוך {questions.length}
           </span>
-          <span>{q.kind === "mcq" ? "אמריקאית" : "פתוחה"}</span>
+          <span>{KIND_LABEL[q.kind]}</span>
         </div>
         <div className="mt-2 flex gap-1" aria-hidden>
           {questions.map((_, k) => {
@@ -200,8 +223,20 @@ export function TestRunner({
         <Md>{q.question_md}</Md>
       </div>
 
-      {q.kind === "mcq" && q.options && q.correct_index !== null ? (
-        <div key={`o${i}`} className="rise space-y-2">
+      {q.kind === "match" && q.pairs ? (
+        <div className="space-y-2">
+          <MatchQuestion key={`m${i}`} id={q.id} pairs={q.pairs} onAnswer={answer} />
+          {answered && (
+            <div className={`${card} rise p-4`} style={{ borderInlineStart: `4px solid ${answers[i]?.correct ? GOOD : BAD}` }}>
+              <div className="mb-1 font-bold" style={{ color: answers[i]?.correct ? GOOD : BAD }}>
+                {answers[i]?.correct ? "נכון! כל החוטים במקום" : "לא הכל נכון"}
+              </div>
+              {q.explanation_md && <Md className="text-[15px]">{q.explanation_md}</Md>}
+            </div>
+          )}
+        </div>
+      ) : (q.kind === "mcq" || q.kind === "tf") && q.options && q.correct_index !== null ? (
+        <div key={`o${i}`} className={q.kind === "tf" ? "rise grid grid-cols-2 gap-2" : "rise space-y-2"}>
           {order.map((orig, pos) => {
             const isRight = orig === q.correct_index;
             const isChosen = orig === chosen;
@@ -222,10 +257,11 @@ export function TestRunner({
                   setChosen(orig);
                   answer(isRight);
                 }}
-                className={`${card} flex w-full items-start gap-3 p-3 text-start transition active:scale-[0.99] active:bg-accent-soft ${isChosen ? "pop" : ""}`}
+                className={`${card} flex w-full gap-3 p-3 transition active:scale-[0.99] active:bg-accent-soft ${q.kind === "tf" ? "min-h-16 items-center justify-center text-center text-[17px] font-semibold" : "items-start text-start"} ${isChosen ? "pop" : ""}`}
                 style={style}
               >
                 <span
+                  hidden={q.kind === "tf" && !(chosen !== null && (isRight || isChosen))}
                   className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[14px] font-bold"
                   style={
                     chosen !== null && (isRight || isChosen)
@@ -235,12 +271,12 @@ export function TestRunner({
                 >
                   {chosen !== null && isRight ? "✓" : chosen !== null && isChosen ? "✗" : LETTERS[pos]}
                 </span>
-                <Md className="min-w-0 flex-1">{q.options![orig]}</Md>
+                <Md className={q.kind === "tf" ? "min-w-0" : "min-w-0 flex-1"}>{q.options![orig]}</Md>
               </button>
             );
           })}
           {chosen !== null && (
-            <div className={`${card} rise p-4`} style={{ borderInlineStart: `4px solid ${chosen === q.correct_index ? GOOD : BAD}` }}>
+            <div className={`${card} rise p-4 ${q.kind === "tf" ? "col-span-2" : ""}`} style={{ borderInlineStart: `4px solid ${chosen === q.correct_index ? GOOD : BAD}` }}>
               <div className="mb-1 font-bold" style={{ color: chosen === q.correct_index ? GOOD : BAD }}>
                 {chosen === q.correct_index ? "נכון!" : "לא נכון"}
               </div>

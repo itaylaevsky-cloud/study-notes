@@ -2,7 +2,8 @@
 // Saved as a new version marked hand_edited, so AI merges keep it and it can be undone.
 // Student app: staff only.
 import { editBlock } from "@/lib/sheetEdit";
-import { SheetConflictError, getCourse, latestSheet, saveSheetVersion } from "@/lib/server/study";
+import { SheetConflictError, latestSheet, saveSheetVersion } from "@/lib/server/study";
+import { openCourse } from "@/lib/server/courseAccess";
 import { studentCourse } from "@/lib/mode";
 import { staffViewer } from "@/lib/server/staff";
 
@@ -22,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
     return Response.json({ error: "בקשה לא תקינה" }, { status: 400 });
   }
   try {
-    const course = await getCourse(slug);
+    const course = await openCourse(slug);
     if (!course) return Response.json({ error: "קורס לא נמצא" }, { status: 404 });
     const latest = await latestSheet(course.id);
     if (!latest || latest.version !== b.baseVersion) return Response.json({ error: "הדף השתנה בינתיים. רענן ונסה שוב." }, { status: 409 });
