@@ -99,7 +99,8 @@ npm run build
 14. Tab bar with transitions and parallax, leagues, staff messages, nickname filter (done).
 15. Small fixes: box titles, staff in leagues, staff guide section, tab loading bar, staff-to-staff messages, wider backdrop (done).
 16. Leagues lock until 20.12, explanation page, weekly winners announcement and win medals (done).
-17. Staff sign-in with a code by email for tauex addresses (code done; needs the mail script and two Vercel variables).
+17. Staff sign-in with a code by email for tauex addresses (done).
+18. Full course update: all units in order in a staging course, theorem questions, new question kinds, cloud progress, new unlock rule. Plan and status: `docs/CONTENT_PLAN.md` (read it first in every chat about this update).
 
 ## Environment variables
 

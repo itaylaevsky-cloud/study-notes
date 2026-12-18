@@ -1,0 +1,75 @@
+# FourierLingo: full course update (Dec 2026)
+
+The student app (Harmonic Analysis) now has 2 units (convolution, sine/cosine series). The goal of this
+update is the whole course in order, released at once. Work it in parts, one part per chat. Each chat:
+read this file and CLAUDE.md, do its part only, update the "Status" column, commit.
+
+## Source material (in the claude.ai project files, NOT in this public repo)
+
+- `harmonic.tex`: Itay's full course summary (latex-study-summary style). Sections, theorems in `mybox`,
+  worked examples, drawio figures, and a theorem list at the end (`\chapter*{רשימת משפטים}`).
+- The multiple choice bank PDF (26 pages, 60 exercises in 9 chapters, the course's real exam style).
+- "מה יכול להתפקשש?" (drawio PDF): the common mistakes sheet.
+
+Use the bank questions as they are (they are the exam style), and write the theorem questions below.
+
+## Units, in the final order
+
+| # | Unit | harmonic.tex section(s) | Status |
+|---|------|-------------------------|--------|
+| 1 | המכפלה הפנימית | 1.1 (archive) | in archive course |
+| 2 | הנורמה | 1.2 (archive) | in archive course |
+| 3 | משפטי היסוד: קושי-שוורץ, הלמה של רימן-לבג | 1.2 (Cauchy-Schwarz), 1.5 (Bessel, Riemann-Lebesgue, around line 1573-1770) | todo |
+| 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | todo |
+| 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | todo |
+| 6 | טורי פורייה קלאסיים | 2.1 | todo |
+| 7 | גרעין דיריכלה | 2.3 | todo |
+| 8 | התכנסות במ"ש, גזירה ואינטגרציה איבר איבר | 2.4 | todo |
+| 9 | הקונבולוציה | (live now) | done |
+| 10 | טורי סינוסים וקוסינוסים | (live now) | done |
+| 11 | קצב דעיכת המקדמים (המשפט הראשון והשני), טורי פורייה בקטע כללי | 2.6 + 2.8 | todo |
+
+Itay's split may not match the tex sections one to one (units 3 and 5 both take from 1.5). Follow the
+unit titles above; when a theorem could sit in two units, put it where the title names it.
+
+## Parts (one chat each)
+
+0. Infrastructure (this chat): staging course, staff preview of it, new unlock rule, cloud progress,
+   new question kinds (true/false, matching). Copy units 1-2 and 9-10 into the staging course.
+1. Units 3 and 4.
+2. Units 5 and 6.
+3. Units 7 and 8.
+4. Unit 11, a full review pass on the phone, release at night.
+
+## Staging course
+
+- Build everything in course `harmonic-analysis-next` in the student database (`aparklhxaivpqxzhbtal`),
+  in the order above. Students never see it (the proxy sends them to the one course); staff can open it.
+- Units 9-10 keep their stage keys exactly, so progress on phones survives the release.
+- Release: rename `harmonic-analysis` -> `harmonic-analysis-archive-2`, then
+  `harmonic-analysis-next` -> `harmonic-analysis`, in one SQL transaction, at night. Rebuild the PDF.
+
+## Unlock rule after the release
+
+A stage opens when it is the first stage, when the stage before it is passed, or when it is passed
+itself. Students who already did convolution can continue there and also start from unit 1.
+
+## Theorem questions (Itay's request, write these for every important theorem)
+
+Besides the bank questions, every unit gets questions on the exact statements and when to use them:
+
+- Conditions: "What does term-by-term differentiation require?" 4 options, exactly one has all the
+  conditions; the others drop one condition or add a wrong one.
+- If and only if: "Is theorem X an if and only if?" Say which direction fails, with a counterexample in
+  the explanation.
+- True/false traps: "Is term-by-term integration possible only when f is continuous?" (no).
+- What a theorem is good for: the first coefficient decay theorem is handy to refute differentiability,
+  the second one to prove it. Ask "which theorem would you use to show ...".
+- Matching ("connect the wires"): match sums or statements to the theorem that gives them, e.g. a
+  numeric series to Dirichlet, Parseval, or both. No computing the sum, only recognising the tool.
+
+Use the common mistakes sheet for the wrong options: each wrong option should be a mistake students
+really make.
+
+New question kinds needed in the app (part 0): `tf` (true/false, 2 options) and `match` (pairs to
+connect, 3 to 5 pairs, shuffled on each side). The rules in `study.rules` get a section on them.
