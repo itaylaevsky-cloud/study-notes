@@ -105,7 +105,8 @@ export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }:
     setMsg(null);
     try {
       const m = await f();
-      if (m) setMsg(m);
+      // Only text is shown; a route's JSON answer (e.g. {ok: true}) must never reach the page.
+      if (typeof m === "string" && m) setMsg(m);
       router.refresh();
     } catch (e) {
       setMsg((e as Error).message);
@@ -241,7 +242,7 @@ export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }:
               </div>
               <p className="mt-1.5 text-[15px] whitespace-pre-wrap">{f.body}</p>
               <div className="mt-2 flex gap-3 text-[13px]">
-                <button type="button" className="underline" disabled={busy} onClick={() => act(() => send("/api/staff/feedback", "PATCH", { id: f.id, read: !f.read }))}>
+                <button type="button" className="underline" disabled={busy} onClick={() => act(async () => void (await send("/api/staff/feedback", "PATCH", { id: f.id, read: !f.read })))}>
                   {f.read ? "סימון כלא נקרא" : "סימון כנקרא"}
                 </button>
                 <button
@@ -249,7 +250,7 @@ export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }:
                   className="underline"
                   style={{ color: "var(--c-important)" }}
                   disabled={busy}
-                  onClick={() => confirm("למחוק את הביקורת?") && act(() => send("/api/staff/feedback", "DELETE", { id: f.id }))}
+                  onClick={() => confirm("למחוק את הביקורת?") && act(async () => void (await send("/api/staff/feedback", "DELETE", { id: f.id })))}
                 >
                   מחיקה
                 </button>
