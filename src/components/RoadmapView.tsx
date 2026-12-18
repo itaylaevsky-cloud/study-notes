@@ -73,7 +73,8 @@ export function RoadmapView({
   const today = useToday();
   const results = p.stages ?? {};
   const passed = new Set(Object.keys(results));
-  const open = unlocked(roadmap, passed);
+  // In the staff preview every stage is open, so the whole new course can be checked in any order.
+  const open = preview ? new Set(allStages(roadmap).map((s) => s.key)) : unlocked(roadmap, passed);
   const stages = allStages(roadmap);
   const current = currentStage(roadmap, passed);
   const days = p.days ?? [];

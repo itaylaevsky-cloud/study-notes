@@ -33,6 +33,7 @@ export function Lesson({
   cards,
   pool,
   concepts,
+  preview = false,
 }: {
   slug: string;
   roadmap: Roadmap;
@@ -41,10 +42,12 @@ export function Lesson({
   cards: Card[];
   pool: Question[];
   concepts: Concepts;
+  /** Staff preview of the staging course: every stage is open. */
+  preview?: boolean;
 }) {
   const p = useProgress(slug);
   const passed = new Set(Object.keys(p.stages ?? {}));
-  const open = unlocked(roadmap, passed).has(stage.key);
+  const open = preview || unlocked(roadmap, passed).has(stage.key);
   const [i, setI] = useState(0);
   const [quiz, setQuiz] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);

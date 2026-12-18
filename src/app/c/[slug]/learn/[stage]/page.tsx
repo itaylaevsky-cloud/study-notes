@@ -3,7 +3,7 @@ import { TopBar } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DailyPractice, JumpTest, Lesson } from "@/components/Lesson";
 import { conceptTitles, getRoadmap, latestSheet, reviewPool } from "@/lib/server/study";
-import { openCourse } from "@/lib/server/courseAccess";
+import { isPreview, openCourse } from "@/lib/server/courseAccess";
 import { findStage, stageCards } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +55,7 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
   return (
     <main>
       <TopBar back={`/c/${course.slug}`} title={stage.title} />
-      <Lesson slug={course.slug} roadmap={roadmap} stage={stage} unitTitle={unit.title} cards={cards} pool={pool.filter((q) => q.concept_key && want.has(q.concept_key))} concepts={concepts} />
+      <Lesson slug={course.slug} roadmap={roadmap} stage={stage} unitTitle={unit.title} cards={cards} pool={pool.filter((q) => q.concept_key && want.has(q.concept_key))} concepts={concepts} preview={isPreview(course.slug)} />
     </main>
   );
 }
