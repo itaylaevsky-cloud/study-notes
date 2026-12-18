@@ -39,6 +39,9 @@ export function sameToken(a: string | undefined, b: string): boolean {
 export function isPublicPath(path: string): boolean {
   return (
     path === "/login" ||
+    path === "/login/staff" ||
+    path === "/api/auth/email/start" ||
+    path === "/api/auth/email/verify" ||
     path === "/privacy" ||
     path === "/api/login" ||
     path === "/api/auth/google" ||
