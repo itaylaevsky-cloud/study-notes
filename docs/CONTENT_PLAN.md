@@ -19,8 +19,8 @@ Use the bank questions as they are (they are the exam style), and write the theo
 |---|------|-------------------------|--------|
 | 1 | המכפלה הפנימית | 1.1 (archive) | copied to staging (part 0) |
 | 2 | הנורמה | 1.2 (archive) | copied to staging (part 0) |
-| 3 | משפטי היסוד: קושי-שוורץ, הלמה של רימן-לבג | 1.2 (Cauchy-Schwarz), 1.5 (Bessel, Riemann-Lebesgue, around line 1573-1770) | todo |
-| 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | todo |
+| 3 | משפטי היסוד: קושי-שוורץ, הלמה של רימן-לבג | 1.2 (Cauchy-Schwarz), 1.5 (Bessel, Riemann-Lebesgue, around line 1573-1770) | in staging (part 1), session 3 |
+| 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | in staging (part 1), session 4 |
 | 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | todo |
 | 6 | טורי פורייה קלאסיים | 2.1 | todo |
 | 7 | גרעין דיריכלה | 2.3 | todo |
@@ -40,6 +40,12 @@ unit titles above; when a theorem could sit in two units, put it where the title
    `supabase/scripts/create_staging_course.sql` after migration 016. Units 3-8 and 11 go in between with
    `push_package` (course slug `harmonic-analysis-next`, sessions numbered by unit) and SQL on the roadmap row.
 1. Units 3 and 4.
+   Status: in staging (Dec 2026), waiting for Itay's review on the phone. Sessions 3 and 4 pushed with
+   `push_package` (after Itay's review: no open questions, Gram-Schmidt removed, 5 heavy questions at level 4). Cauchy-Schwarz moved from unit 2 to unit 3: its
+   stage is now `u3-cs`, unit 2's last stage `u2-ineq` keeps its key but covers only the parallelogram law
+   (2 extra questions added to session 2 so it still has 4 jump questions). A new sheet version puts the
+   sections in course order (units 1-4, then 9-10). Bessel's inequality stays for unit 5 (R-L is stated
+   there, proved in unit 5).
 2. Units 5 and 6.
 3. Units 7 and 8.
 4. Unit 11, a full review pass on the phone, release at night.
@@ -73,6 +79,11 @@ Besides the bank questions, every unit gets questions on the exact statements an
   the second one to prove it. Ask "which theorem would you use to show ...".
 - Matching ("connect the wires"): match sums or statements to the theorem that gives them, e.g. a
   numeric series to Dirichlet, Parseval, or both. No computing the sum, only recognising the tool.
+
+Itay's rules (19.12, for every unit): no open questions. Stage questions must not need long calculations
+or proofs; give guidance when a trick is needed (for example which vectors to plug into Cauchy-Schwarz).
+Heavy calculation questions get `difficulty: 4` and appear only in jump tests. Gram-Schmidt is no longer in
+the course and was removed from unit 4.
 
 Use the common mistakes sheet for the wrong options: each wrong option should be a mistake students
 really make.

@@ -12,8 +12,8 @@ import { WidgetFrame } from "./WidgetFrame";
 import { useProgress } from "./StudentProgress";
 import { btn, card } from "./ui";
 import { useCalm } from "@/lib/useCalm";
-import { isClosed, pickReview, shuffle, type Question } from "@/lib/quiz";
-import { DAILY_SIZE, JUMP_SIZE, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
+import { isClosed, isJumpOnly, pickReview, shuffle, type Question } from "@/lib/quiz";
+import { DAILY_SIZE, JUMP_SIZE, jumpQuestions, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
 
 type Concepts = Record<string, { title: string; topic: string }>;
@@ -134,7 +134,7 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
   const [round, setRound] = useState(0);
   const passed = useMemo(() => new Set(Object.keys(p.stages ?? {})), [p.stages]);
   const learned = new Set(allStages(roadmap).filter((s) => passed.has(s.key)).flatMap((s) => s.concepts));
-  const mine = pool.filter((q) => isClosed(q) && q.concept_key && learned.has(q.concept_key));
+  const mine = pool.filter((q) => isClosed(q) && !isJumpOnly(q) && q.concept_key && learned.has(q.concept_key));
 
   if (quiz) return <TestRunner key={round} slug={slug} kind="review" title="תרגול יומי" questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/daily`} local lesson={{ stage: null, title: "תרגול יומי" }} />;
 
@@ -208,8 +208,8 @@ export function JumpTest({ slug, roadmap, unit, pool, concepts }: { slug: string
         type="button"
         className={`${btn.primary} mt-4 w-full`}
         onClick={() => {
-          // One question from each concept first, so the test covers the whole skipped part.
-          setQuiz({ qs: stageQuestions(mine, shuffle(target.concepts), Math.random, n), skip: target.skip.map((s) => s.key) });
+          // Heavy questions first, one per concept, so the test covers the whole skipped part.
+          setQuiz({ qs: jumpQuestions(mine, shuffle(target.concepts), Math.random, n), skip: target.skip.map((s) => s.key) });
           setRound((r) => r + 1);
         }}
       >

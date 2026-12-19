@@ -25,6 +25,16 @@ export function isClosed(q: Pick<Question, "kind">): boolean {
   return q.kind === "mcq" || q.kind === "tf" || q.kind === "match";
 }
 
+/**
+ * Difficulty 4: a heavy question (long calculation) kept for jump tests only. Stage quizzes, daily
+ * practice and review tests skip it; jump tests ask it first. Only mcq and match may use it.
+ */
+export const JUMP_ONLY = 4;
+
+export function isJumpOnly(q: Pick<Question, "difficulty">): boolean {
+  return q.difficulty === JUMP_ONLY;
+}
+
 /** The distinct targets of a match question, in first-seen order. */
 export function matchTargets(pairs: MatchPair[]): string[] {
   return [...new Set(pairs.map((p) => p.target))];
@@ -52,6 +62,7 @@ export function pickReview(
   n = 10,
   rand: () => number = Math.random,
 ): Question[] {
+  questions = questions.filter((q) => !isJumpOnly(q));
   const recentSet = new Set(recentSessions);
   const recent = questions.filter((q) => q.session_id && recentSet.has(q.session_id));
   const older = questions.filter((q) => !q.session_id || !recentSet.has(q.session_id));
