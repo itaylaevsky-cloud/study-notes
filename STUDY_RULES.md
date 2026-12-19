@@ -137,7 +137,8 @@ Per session: 6 to 8 questions for the session test, plus 5 to 10 extra for the b
 
 - About 80% `mcq`: exactly 4 options, one correct (`correct_index`, 0-based), plausible distractors, and an `explanation_md` that says why the right one is right and why each wrong one is wrong.
 - About 20% `open`: the question only; `answer_md` is a full worked solution, step by step. The app hides it until "Show answer".
-- Every question has a `concept_key` and a `difficulty` (1 easy, 2 medium, 3 exam level).
+- Every question has a `concept_key` and a `difficulty` (1 easy, 2 medium, 3 exam level, 4 jump test only).
+- Student app (Harmonic Analysis): no `open` questions at all. Stage questions are short recognition and light calculation; long calculations and proof-like steps get `difficulty: 4` (mcq or match only), which the app asks only in jump tests.
 - Read the weak concepts in the context; write more questions on them.
 - Questions in Hebrew, code and keywords in English.
 

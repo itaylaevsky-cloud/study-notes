@@ -2,7 +2,7 @@
 // is the cheat sheet blocks of those concepts, one card at a time, then a short quiz on them.
 // The path itself is stored in study.roadmap (migration 006). Pure functions, tested in tests/roadmap.test.ts.
 
-import { isClosed, type Question } from "./quiz";
+import { isClosed, isJumpOnly, type Question } from "./quiz";
 import type { Sheet, SheetBlock } from "./types";
 
 export type Stage = { key: string; title: string; icon?: string; concepts: string[] };
@@ -59,11 +59,8 @@ export function stageCards(sheet: Sheet, concepts: string[]): Card[] {
   return out;
 }
 
-/** The quiz of a stage: its graded questions (multiple choice, true/false, matching), then one open question (repeatable order from `rand`). */
-export function stageQuestions(questions: Question[], concepts: string[], rand: () => number, n = STAGE_QUIZ): Question[] {
-  const want = new Set(concepts);
-  const mine = questions.filter((q) => q.concept_key && want.has(q.concept_key));
-  const shuffled = (xs: Question[]) => {
+function shuffler(rand: () => number) {
+  return (xs: Question[]) => {
     const a = [...xs];
     for (let i = a.length - 1; i > 0; i--) {
       const j = Math.floor(rand() * (i + 1));
@@ -71,19 +68,46 @@ export function stageQuestions(questions: Question[], concepts: string[], rand: 
     }
     return a;
   };
-  // Every concept gets a question before any concept gets a second one.
-  const byConcept = concepts.map((c) => shuffled(mine.filter((q) => q.concept_key === c && isClosed(q))));
+}
+
+/** Up to `n` questions, every concept getting one before any concept gets a second. */
+function spread(qs: Question[], concepts: string[], rand: () => number, n: number): Question[] {
+  const shuffled = shuffler(rand);
+  const byConcept = concepts.map((c) => shuffled(qs.filter((q) => q.concept_key === c)));
   const picked: Question[] = [];
   for (let round = 0; picked.length < n; round++) {
     const layer = byConcept.map((l) => l[round]).filter(Boolean);
     if (!layer.length) break;
     picked.push(...layer.slice(0, n - picked.length));
   }
+  return picked;
+}
+
+/**
+ * The quiz of a stage: its graded questions (multiple choice, true/false, matching), then one open
+ * question if the stage has any (repeatable order from `rand`). Jump-only questions are left out.
+ */
+export function stageQuestions(questions: Question[], concepts: string[], rand: () => number, n = STAGE_QUIZ): Question[] {
+  const want = new Set(concepts);
+  const mine = questions.filter((q) => q.concept_key && want.has(q.concept_key) && !isJumpOnly(q));
+  const picked = spread(mine.filter(isClosed), concepts, rand, n);
   // One open question at the end, if there is room.
-  const open = shuffled(mine.filter((q) => q.kind === "open"))[0];
+  const open = shuffler(rand)(mine.filter((q) => q.kind === "open"))[0];
   if (open && picked.length < n) picked.push(open);
   else if (open && picked.length >= 4) picked[picked.length - 1] = open;
   return picked;
+}
+
+/**
+ * A jump test: the heavy (jump-only) questions of the skipped concepts first, spread over the concepts,
+ * then ordinary ones to fill up to `n`. The caller passes only the kinds a jump test may ask.
+ */
+export function jumpQuestions(questions: Question[], concepts: string[], rand: () => number, n = JUMP_SIZE): Question[] {
+  const want = new Set(concepts);
+  const mine = questions.filter((q) => q.concept_key && want.has(q.concept_key));
+  const heavy = spread(mine.filter(isJumpOnly), concepts, rand, n);
+  const light = spread(mine.filter((q) => !isJumpOnly(q)), concepts, rand, n - heavy.length);
+  return shuffler(rand)([...heavy, ...light]);
 }
 
 /**

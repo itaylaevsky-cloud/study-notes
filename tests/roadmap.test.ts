@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkRoadmap, currentStage, dayOf, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
+import { checkRoadmap, currentStage, dayOf, jumpQuestions, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
 import { EMPTY, applyLesson } from "../src/lib/localProgress";
 import { seeded, type Question } from "../src/lib/quiz";
 import type { Sheet } from "../src/lib/types";
@@ -79,6 +79,15 @@ test("stage quiz covers every concept before repeating, ends with one open quest
   assert.deepEqual(new Set(picked.slice(0, 2).map((p) => p.concept_key)), new Set(["x", "y"]));
   assert.equal(picked[3].id, "o");
   assert.ok(!picked.some((p) => p.concept_key === "z"));
+});
+
+test("jump-only questions stay out of stage quizzes and come first in jump tests", () => {
+  const heavy = (id: string, concept: string): Question => ({ ...q(id, concept), difficulty: 4 });
+  const pool = [q("x1", "x"), q("x2", "x"), heavy("xh", "x"), q("y1", "y"), heavy("yh", "y")];
+  for (const seed of ["a", "b", "c"]) assert.ok(!stageQuestions(pool, ["x", "y"], seeded(seed), 7).some((p) => p.difficulty === 4));
+  const jump = jumpQuestions(pool, ["x", "y"], seeded("j"), 3);
+  assert.equal(jump.length, 3);
+  assert.deepEqual(new Set(jump.filter((p) => p.difficulty === 4).map((p) => p.id)), new Set(["xh", "yh"]));
 });
 
 test("a lesson adds XP, the day, and the best stars of a passed stage", () => {
