@@ -65,7 +65,7 @@ export function Lesson({
       </div>
     );
 
-  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title }} />;
+  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title }} skipCalc />;
 
   const total = cards.length;
   const startQuiz = () => {
@@ -136,7 +136,7 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
   const learned = new Set(allStages(roadmap).filter((s) => passed.has(s.key)).flatMap((s) => s.concepts));
   const mine = pool.filter((q) => isClosed(q) && !isJumpOnly(q) && q.concept_key && learned.has(q.concept_key));
 
-  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title="תרגול יומי" questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/daily`} local lesson={{ stage: null, title: "תרגול יומי" }} />;
+  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title="תרגול יומי" questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/daily`} local lesson={{ stage: null, title: "תרגול יומי" }} skipCalc />;
 
   if (!mine.length)
     return (

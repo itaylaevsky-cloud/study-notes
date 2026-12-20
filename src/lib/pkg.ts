@@ -121,6 +121,8 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
     if (q.difficulty !== undefined && (!Number.isInteger(q.difficulty) || (q.difficulty as number) < 1 || (q.difficulty as number) > 4))
       errors.push(`שאלה ${n}: difficulty חייב להיות 1 עד 4`);
     if (q.difficulty === 4 && q.kind !== "mcq" && q.kind !== "match") errors.push(`שאלה ${n}: רמה 4 (רק לקפיצה) רק לשאלה אמריקאית או התאמה`);
+    if (q.calc !== undefined && typeof q.calc !== "boolean") errors.push(`שאלה ${n}: calc חייב להיות true או false`);
+    if (q.calc === true && q.kind === "open") errors.push(`שאלה ${n}: calc (שאלת חישוב) רק לשאלה שהאפליקציה בודקת, לא לשאלה פתוחה`);
     if (q.kind === "mcq") {
       mcq++;
       if (!Array.isArray(q.options) || q.options.length !== 4) errors.push(`שאלה ${n}: לשאלה אמריקאית צריכות להיות בדיוק 4 תשובות`);

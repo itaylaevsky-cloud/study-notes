@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { optionOrder, percent, pickReview, type Question } from "../src/lib/quiz";
+import { canSkip, optionOrder, percent, pickReview, type Question } from "../src/lib/quiz";
 
 // A repeatable "random" so the tests always pick the same way.
 function seeded(seed = 1) {
@@ -110,4 +110,13 @@ test("match questions: right only when every item is on its own target; targets 
   assert.equal(isClosed({ kind: "tf" }), true);
   assert.equal(isClosed({ kind: "match" }), true);
   assert.equal(isClosed({ kind: "open" }), false);
+});
+
+test("only a calculation question may be skipped, and never the last one left to count", () => {
+  assert.equal(canSkip({ calc: true }, 7, 0), true);
+  assert.equal(canSkip({ calc: false }, 7, 0), false);
+  assert.equal(canSkip({}, 7, 0), false);
+  assert.equal(canSkip({ calc: true }, 7, 5), true);
+  assert.equal(canSkip({ calc: true }, 7, 6), false);
+  assert.equal(canSkip({ calc: true }, 1, 0), false);
 });

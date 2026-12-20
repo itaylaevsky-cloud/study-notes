@@ -16,6 +16,8 @@ export type Question = {
   explanation_md: string | null;
   /** match only: each item and the target it connects to (targets may repeat, e.g. "both"). */
   pairs?: MatchPair[] | null;
+  /** Needs pen and paper: the app says so, and stage quizzes and daily practice let the student skip it. */
+  calc?: boolean;
 };
 
 export type MatchPair = { item: string; target: string };
@@ -46,6 +48,14 @@ export function matchCorrect(pairs: MatchPair[], wires: (string | null)[]): bool
 }
 
 export type Answer = { question_id: string; concept_key: string | null; correct: boolean };
+
+/**
+ * May the student skip this calculation question (in a test that allows skipping)?
+ * Never the last question still to be counted: at least one answer must remain to score the test.
+ */
+export function canSkip(q: Pick<Question, "calc">, total: number, skippedSoFar: number): boolean {
+  return q.calc === true && total - skippedSoFar > 1;
+}
 
 /** Strength under this is a weak concept (shown on the course screen, asked more often). */
 export const WEAK = 0.5;
