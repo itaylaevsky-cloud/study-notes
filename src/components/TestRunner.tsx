@@ -8,7 +8,7 @@ import { MdInline } from "./Md";
 import { useMemo, useState } from "react";
 import { Md } from "./Md";
 import { Ring, btn, card } from "./ui";
-import { matchTargets, optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
+import { canSkip, matchTargets, optionOrder, percent, scoreTone, seeded, type Answer, type Question } from "@/lib/quiz";
 import { saveAttempt, saveLesson, type LessonOutcome } from "@/lib/localProgress";
 import { dayOf } from "@/lib/roadmap";
 import { LessonDone } from "./LessonDone";
@@ -36,6 +36,7 @@ export function TestRunner({
   againHref,
   local = false,
   lesson,
+  skipCalc = false,
 }: {
   slug: string;
   kind: "session" | "review";
@@ -47,6 +48,8 @@ export function TestRunner({
   local?: boolean;
   /** Learning path (student mode): a stage quiz, or the daily practice when stage is null. */
   lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string };
+  /** Stage quizzes and daily practice: a calculation question may be skipped (not counted). */
+  skipCalc?: boolean;
 }) {
   // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
   // The review test already picks and orders questions randomly on the server, so this still varies.
@@ -56,19 +59,31 @@ export function TestRunner({
     return questions.map((q) => (q.kind === "tf" ? [0, 1] : q.kind === "mcq" && q.options ? optionOrder(q.options.length, rand) : []));
   }, [questions]);
   const [i, setI] = useState(0);
-  const [answers, setAnswers] = useState<Answer[]>([]);
+  // One slot per question in order: its answer, or "skip" for a skipped calculation question.
+  const [slots, setSlots] = useState<(Answer | "skip")[]>([]);
+  const answers = slots.filter((a): a is Answer => a !== "skip");
+  const skippedCount = slots.length - answers.length;
   const [chosen, setChosen] = useState<number | null>(null); // original option index
   const [revealed, setRevealed] = useState(false);
   const [saved, setSaved] = useState<"no" | "saving" | "yes" | "error">("no");
   const [outcome, setOutcome] = useState<LessonOutcome | null>(null);
 
-  const done = answers.length === questions.length;
+  const done = slots.length === questions.length;
   const q = questions[i];
 
+  function record(slot: Answer | "skip") {
+    const all = [...slots, slot];
+    setSlots(all);
+    if (all.length === questions.length) save(all.filter((a): a is Answer => a !== "skip"));
+  }
+
   function answer(correct: boolean) {
-    const next = [...answers, { question_id: q.id, concept_key: q.concept_key, correct }];
-    setAnswers(next);
-    if (next.length === questions.length) save(next);
+    record({ question_id: q.id, concept_key: q.concept_key, correct });
+  }
+
+  function skip() {
+    record("skip");
+    next();
   }
 
   function next() {
@@ -105,7 +120,10 @@ export function TestRunner({
   // Results screen: after the last question was answered and "finish" pressed.
   if (done && i >= questions.length) {
     const score = percent(answers);
-    const wrong = questions.filter((qq, k) => !answers[k]?.correct);
+    const wrong = questions.filter((qq, k) => {
+      const a = slots[k];
+      return a !== "skip" && !a?.correct;
+    });
     return (
       <div className="space-y-4">
         {lesson && <LessonDone slug={slug} outcome={outcome} answers={answers} title={lesson.title} daily={lesson.stage === null && !lesson.jump} jumpTo={lesson.jump ? (lesson.jumpTo ?? "") : undefined} againHref={againHref} />}
@@ -120,14 +138,20 @@ export function TestRunner({
             {answers.filter((a) => a.correct).length} מתוך {answers.length} נכונות
           </div>
           <div className="mt-3 flex gap-1" aria-hidden>
-            {answers.map((a, k) => (
-              <span key={k} className="h-2 w-5 rounded-full" style={{ background: a.correct ? GOOD : BAD }} />
+            {slots.map((a, k) => (
+              <span key={k} className="h-2 w-5 rounded-full" style={{ background: a === "skip" ? "var(--line)" : a.correct ? GOOD : BAD }} />
             ))}
           </div>
           <div className="mt-2 text-[13px] text-muted">
             {saved === "saving" ? "שומר..." : saved === "yes" ? (local ? "נשמר בטלפון הזה. הנושאים החלשים מתעדכנים." : "נשמר. הנושאים החלשים מתעדכנים.") : saved === "error" ? "השמירה נכשלה (התוצאה לא נספרה)" : ""}
           </div>
         </div>
+        )}
+
+        {skippedCount > 0 && (
+          <p className="text-center text-[14px] text-muted">
+            {skippedCount === 1 ? "דילגתם על שאלת חישוב אחת, והיא לא נספרה." : `דילגתם על ${skippedCount} שאלות חישוב, והן לא נספרו.`}
+          </p>
         )}
 
         {wrong.length > 0 && (
@@ -192,7 +216,9 @@ export function TestRunner({
     );
   }
 
-  const answered = answers.length > i;
+  const answered = slots.length > i;
+  const current = slots[i];
+  const right = current !== undefined && current !== "skip" && current.correct;
   const isLast = i === questions.length - 1;
   const order = orders[i];
 
@@ -207,17 +233,24 @@ export function TestRunner({
         </div>
         <div className="mt-2 flex gap-1" aria-hidden>
           {questions.map((_, k) => {
-            const a = answers[k];
+            const a = slots[k];
             return (
               <span
                 key={k}
                 className="h-1.5 flex-1 rounded-full transition-colors"
-                style={{ background: a ? (a.correct ? GOOD : BAD) : k === i ? "var(--accent)" : "var(--accent-soft)" }}
+                style={{ background: a === "skip" ? "var(--line)" : a ? (a.correct ? GOOD : BAD) : k === i ? "var(--accent)" : "var(--accent-soft)" }}
               />
             );
           })}
         </div>
       </div>
+
+      {q.calc && (
+        <div key={`c${i}`} className="rise flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[14px] font-medium text-accent">
+          <span aria-hidden>✏️</span>
+          <span>שאלת חישוב: כדאי להכין דף ועט לפני שעונים.</span>
+        </div>
+      )}
 
       <div key={`q${i}`} className={`${card} rise p-4`}>
         <Md>{q.question_md}</Md>
@@ -227,9 +260,9 @@ export function TestRunner({
         <div className="space-y-2">
           <MatchQuestion key={`m${i}`} id={q.id} pairs={q.pairs} onAnswer={answer} />
           {answered && (
-            <div className={`${card} rise p-4`} style={{ borderInlineStart: `4px solid ${answers[i]?.correct ? GOOD : BAD}` }}>
-              <div className="mb-1 font-bold" style={{ color: answers[i]?.correct ? GOOD : BAD }}>
-                {answers[i]?.correct ? "נכון! כל החוטים במקום" : "לא הכל נכון"}
+            <div className={`${card} rise p-4`} style={{ borderInlineStart: `4px solid ${right ? GOOD : BAD}` }}>
+              <div className="mb-1 font-bold" style={{ color: right ? GOOD : BAD }}>
+                {right ? "נכון! כל החוטים במקום" : "לא הכל נכון"}
               </div>
               {q.explanation_md && <Md className="text-[15px]">{q.explanation_md}</Md>}
             </div>
@@ -314,6 +347,12 @@ export function TestRunner({
             </>
           )}
         </div>
+      )}
+
+      {!answered && skipCalc && canSkip(q, questions.length, skippedCount) && (
+        <button type="button" className="w-full text-center text-[14px] text-muted underline" onClick={skip}>
+          אין לי דף ועט עכשיו, דלגו על השאלה
+        </button>
       )}
 
       {answered && (

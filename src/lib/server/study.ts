@@ -186,7 +186,7 @@ export async function saveSheetVersion(courseId: string, baseVersion: number, co
 // ---------- Tests (phase 4) ----------
 
 
-const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md, pairs";
+const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md, pairs, calc";
 
 export async function sessionQuestions(sessionId: string): Promise<Question[]> {
   return must(

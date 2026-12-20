@@ -125,3 +125,15 @@ test("true/false and matching questions are checked", async () => {
   assert.equal(bad.ok, false);
   if (!bad.ok) assert.equal(bad.errors.length, 3);
 });
+
+test("calc marks a calculation question, only on questions the app grades", () => {
+  const p = good() as ReturnType<typeof good> & { questions: Record<string, unknown>[] };
+  p.questions[0].calc = true;
+  assert.equal(checkPackage(p, 1).ok, true);
+  p.questions[1].calc = "yes";
+  p.questions[3].calc = true;
+  const r = checkPackage(p, 1);
+  assert.equal(r.ok, false);
+  if (r.ok) return;
+  assert.equal(r.errors.length, 2);
+});
