@@ -21,8 +21,8 @@ Use the bank questions as they are (they are the exam style), and write the theo
 | 2 | הנורמה | 1.2 (archive) | copied to staging (part 0) |
 | 3 | משפטי היסוד: קושי-שוורץ, הלמה של רימן-לבג | 1.2 (Cauchy-Schwarz), 1.5 (Bessel, Riemann-Lebesgue, around line 1573-1770) | in staging (part 1), session 3 |
 | 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | in staging (part 1), session 4 |
-| 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | todo |
-| 6 | טורי פורייה קלאסיים | 2.1 | todo |
+| 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | in staging (part 2), session 5 |
+| 6 | טורי פורייה קלאסיים | 2.1 | in staging (part 2), session 6 |
 | 7 | גרעין דיריכלה | 2.3 | todo |
 | 8 | התכנסות במ"ש, גזירה ואינטגרציה איבר איבר | 2.4 | todo |
 | 9 | הקונבולוציה | (live now) | done, copied to staging |
@@ -46,7 +46,16 @@ unit titles above; when a theorem could sit in two units, put it where the title
    (2 extra questions added to session 2 so it still has 4 jump questions). A new sheet version puts the
    sections in course order (units 1-4, then 9-10). Bessel's inequality stays for unit 5 (R-L is stated
    there, proved in unit 5).
+   Itay approved units 3-4 on 20 Dec 2026.
 2. Units 5 and 6.
+   Status: in staging (Dec 2026), waiting for Itay's review on the phone. Sessions 5 and 6 pushed with
+   `push_package` (37 questions each, 4 figures, 2 widgets). Unit 5 = convergence in norm, Hilbert space,
+   closed and complete systems, Bessel, Parseval (three equivalences) and Parseval in L2 with given
+   coefficients. Unit 6 = real and complex series, conversion, symmetry, coefficient rules (shift,
+   conjugate, multiply by e^{ikx} or cos ax), expansion and Parseval after expansion. Bank questions:
+   12, 14-20, 23 in stages (14 and 23 with a hint), 21, 22, 24, 25 at level 4. The "which point to plug
+   in for the Dirichlet sum" question waits for unit 7, where Dirichlet's theorem is taught. A new sheet
+   version puts the sections in course order (units 1-6, then 9-10).
 3. Units 7 and 8.
 4. Unit 11, a full review pass on the phone, release at night.
 
