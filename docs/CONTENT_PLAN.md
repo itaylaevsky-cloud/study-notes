@@ -23,8 +23,8 @@ Use the bank questions as they are (they are the exam style), and write the theo
 | 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | in staging (part 1), session 4 |
 | 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | in staging (part 2), session 5 |
 | 6 | טורי פורייה קלאסיים | 2.1 | in staging (part 2), session 6 |
-| 7 | גרעין דיריכלה | 2.3 | todo |
-| 8 | התכנסות במ"ש, גזירה ואינטגרציה איבר איבר | 2.4 | todo |
+| 7 | משפט דיריכלה וגרעין דיריכלה | 2.3 | in staging (part 3), session 7 |
+| 8 | התכנסות במ"ש, גזירה ואינטגרציה איבר איבר | 2.4 (without coefficient decay, unit 11) | in staging (part 3), session 8 |
 | 9 | הקונבולוציה | (live now) | done, copied to staging |
 | 10 | טורי סינוסים וקוסינוסים | (live now) | done, copied to staging |
 | 11 | קצב דעיכת המקדמים (המשפט הראשון והשני), טורי פורייה בקטע כללי | 2.6 + 2.8 | todo |
@@ -57,6 +57,14 @@ unit titles above; when a theorem could sit in two units, put it where the title
    in for the Dirichlet sum" question waits for unit 7, where Dirichlet's theorem is taught. A new sheet
    version puts the sections in course order (units 1-6, then 9-10).
 3. Units 7 and 8.
+   Status: in staging (Dec 2026), waiting for Itay's review on the phone. Itay chose the tex order:
+   unit 7 = Dirichlet's theorem and the Dirichlet kernel (2.3), unit 8 = uniform convergence, termwise
+   differentiation and termwise integration (2.4; the coefficient decay theorem stays for unit 11).
+   Sessions 7 and 8 pushed with `push_package` (31 questions each, 4 figures, 2 widgets). Stages:
+   `u7-matched`, `u7-dirichlet`, `u7-sums` (has the "which point to plug in" question), `u7-kernel`;
+   `u8-uniform`, `u8-diff`, `u8-which`, `u8-int`. Bank questions: 26, 34 and 30-33 in stages, 27 and 35
+   at level 4; 28-29 (coefficient decay) wait for unit 11. Pen-and-paper questions have `calc: true`.
+   A new sheet version puts the sections in course order (units 1-8, then 9-10).
 4. Unit 11, a full review pass on the phone, release at night.
 
 ## Staging course
