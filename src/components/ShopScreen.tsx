@@ -1,7 +1,7 @@
 "use client";
 
-// Student app, the shop: the XP balance, a streak revival (200 XP), opening every stage (5000 XP), and
-// the weekly open question (1000 XP to send one answer, graded by staff). Revival and unlock are bought
+// Student app, the shop: the XP balance, a streak revival, opening every stage, and
+// the weekly open question (paid again for each question, graded by staff). Revival and unlock are bought
 // on the phone (shop.ts) and reach the account at the next cloud sync; the open question is paid on the
 // server, which checks the balance on the account's whole record.
 import Link from "next/link";
@@ -252,7 +252,7 @@ function OpenQuestionBox({
   if (!question)
     return (
       <Item icon="📝" title="שאלה פתוחה של השבוע" price={PRICES.open}>
-        כל שבוע עולה כאן שאלה פתוחה ממבחן. שולחים תשובה (כתובה או צילום של דף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. השאלה הבאה תעלה בקרוב.
+        כל שבוע עולה כאן שאלה פתוחה ממבחן. שולחים תשובה (כתובה או צילום של דף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. התשלום הוא לכל שאלה בנפרד. השאלה הבאה תעלה בקרוב.
       </Item>
     );
 
@@ -367,6 +367,7 @@ function OpenQuestionBox({
             >
               {busy ? "שולח..." : sure ? `בטוחים? אפשר לשלוח רק פעם אחת. לחצו שוב (${PRICES.open} XP)` : `שליחה לבדיקה ב-${PRICES.open} XP`}
             </button>
+            <p className="text-[13px] text-muted">התשלום הוא על השאלה הזאת בלבד. בכל שאלה חדשה משלמים שוב. ה-XP שתקבלו על התשובה נכנס ליתרה בחנות, אבל לא נספר בליגה.</p>
             {left < PRICES.open && <p className="text-[13px] text-muted">חסרים לכם {PRICES.open - left} XP. כל שאלה נכונה בשלבים ובתרגול היומי שווה 10.</p>}
           </div>
         )}

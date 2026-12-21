@@ -7,13 +7,13 @@
 // - stages: the best result of each stage (best score, most stars);
 // - practice days: joined;
 // - XP: a log of single lessons, each with its own id, joined (so the same lesson never counts twice);
-//   the total and the XP per day are worked out from the log;
+//   the total and the XP per day (the league, without open question XP) are worked out from the log;
 // - concept strength: the value written last (each has a time);
 // - recent tests: joined, the last 30 kept;
 // - shop purchases: joined by id (shop.ts), so one purchase is never charged twice;
 // - a progress reset starts a new generation (its time): the newer generation wins as a whole.
 import type { Progress, StageResult } from "./localProgress";
-import { cleanPurchases, mergePurchases } from "./shop";
+import { cleanPurchases, isOpenXp, mergePurchases } from "./shop";
 
 /** XP entries: lesson id -> [day "YYYY-MM-DD" ("" when unknown), xp]. */
 export type XpLog = Record<string, [string, number]>;
@@ -25,13 +25,16 @@ const MAX_DAYS = 400;
 const MAX_LOG = 5000;
 const XP_DAYS = 60;
 
-/** The XP total and the XP per day (last 60 days) from the log. */
+/**
+ * The XP total and the XP per day (last 60 days) from the log. XP that staff gave for an open question is
+ * in the total (so it can be spent in the shop) but not in the days, which are the weekly league's score.
+ */
 export function xpFromLog(log: XpLog): { xp: number; xpDays: Record<string, number> } {
   let xp = 0;
   const per: Record<string, number> = {};
-  for (const [day, n] of Object.values(log)) {
+  for (const [id, [day, n]] of Object.entries(log)) {
     xp += n;
-    if (day) per[day] = (per[day] ?? 0) + n;
+    if (day && !isOpenXp(id)) per[day] = (per[day] ?? 0) + n;
   }
   const xpDays = Object.fromEntries(
     Object.entries(per)

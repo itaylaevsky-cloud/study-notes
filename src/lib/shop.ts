@@ -17,7 +17,8 @@ export type Purchase = {
   days?: string[];
 };
 
-export const PRICES: Record<ShopItem, number> = { revive: 200, unlock: 5000, open: 1000 };
+/** Prices in XP. "open" is paid again for every new weekly question. */
+export const PRICES: Record<ShopItem, number> = { revive: 200, unlock: 1000, open: 200 };
 
 /** A streak can be revived when it broke at most this many days in a row ago (missed days). */
 export const REVIVE_MAX_GAP = 3;
@@ -114,6 +115,11 @@ export function openPurchase(answerId: number, at: string): Record<string, Purch
 /** The XP entry of a graded open question answer (cloudProgress.ts XpLog id). */
 export function openXpId(answerId: number): string {
   return `open:${answerId}`;
+}
+
+/** Whether an XP log entry came from a graded open question (it does not count in the weekly league). */
+export function isOpenXp(id: string): boolean {
+  return id.startsWith("open:");
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

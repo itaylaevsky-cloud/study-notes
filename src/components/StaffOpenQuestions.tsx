@@ -131,14 +131,14 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
   const [title, setTitle] = useState("");
   const [source, setSource] = useState("");
   const [body, setBody] = useState("");
-  const [maxXp, setMaxXp] = useState(2000);
+  const [maxXp, setMaxXp] = useState(PRICES.open * 2);
   const [closes, setCloses] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   return (
     <section className={`${card} space-y-2 p-4`}>
       <div className="font-bold text-accent">שאלה חדשה</div>
-      <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לשלוח תשובה אחת.</p>
+      <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לשלוח תשובה אחת, ומשלם שוב על כל שאלה חדשה. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה: רק אליכם), אז כדאי לבדוק את הנוסח לפני.</p>
       <input className={field} placeholder="כותרת, למשל: טור פורייה של |x|" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
       <input className={field} placeholder="מקור (לא חובה), למשל: מבחן 2024 מועד א" value={source} maxLength={80} onChange={(e) => setSource(e.target.value)} />
       <textarea className={`${field} min-h-40 text-[14px]`} placeholder="נוסח השאלה. נוסחאות בין $$...$$, למשל $$\int_{-\pi}^{\pi} f(x)\,dx$$" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
@@ -169,12 +169,12 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
           try {
             // A closing date means the end of that day, Israel time (23:59).
             const closes_at = closes ? new Date(`${closes}T23:59:00+02:00`).toISOString() : null;
-            await send("POST", { course: slug, title, source, body, max_xp: maxXp, closes_at });
+            const r = await send("POST", { course: slug, title, source, body, max_xp: maxXp, closes_at });
             setTitle("");
             setSource("");
             setBody("");
             setCloses("");
-            onDone("השאלה פורסמה. היא מופיעה עכשיו בחנות ובכרטיס החנות במפה.");
+            onDone(`השאלה פורסמה. היא מופיעה עכשיו בחנות ובכרטיס החנות במפה. ${r.notified ? "ההודעה נשלחה." : "ההודעה לא נשלחה, אפשר לשלוח אותה מלשונית ההודעות."}`);
           } catch (e) {
             setErr((e as Error).message);
           } finally {

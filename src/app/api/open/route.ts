@@ -1,5 +1,5 @@
 // Student app: POST multipart { course, question, owner, data, body, photo0..photo2 } -> sends an answer
-// to this week's open question and pays 1000 XP from the cloud progress record (src/lib/server/openQuestions.ts).
+// to this week's open question and pays PRICES.open XP from the cloud progress record (src/lib/server/openQuestions.ts).
 // Returns { data } (the merged record, which the phone saves) or { error }.
 import { previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { viewer } from "@/lib/server/staff";
