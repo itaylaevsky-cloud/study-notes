@@ -357,9 +357,9 @@ export function SheetView({
                 {sheet.glossary.map((g, i) => (
                   <div key={i}>
                     <dt className="inline font-bold" style={{ color: "var(--c-concept)" }}>
-                      {g.he}
+                      <MdInline>{g.he}</MdInline>
                     </dt>
-                    <dd className="inline"> - {g.def}</dd>
+                    <dd className="inline"> - <MdInline>{g.def}</MdInline></dd>
                   </div>
                 ))}
               </dl>

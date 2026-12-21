@@ -3,7 +3,7 @@
 // One stage of the learning path: the cheat sheet cards of its concepts, one at a time, then its quiz.
 // Also the daily practice (stage null): a few questions from the stages already passed, weak topics first.
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Box } from "./Box";
 import { FigureView } from "./FigureView";
 import { Md, MdInline } from "./Md";
@@ -15,6 +15,7 @@ import { useCalm } from "@/lib/useCalm";
 import { isClosed, isJumpOnly, pickReview, shuffle, type Question } from "@/lib/quiz";
 import { DAILY_SIZE, JUMP_SIZE, jumpQuestions, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
+import { playStart } from "@/lib/sound";
 import { hasUnlockAll } from "@/lib/shop";
 
 type Concepts = Record<string, { title: string; topic: string }>;
@@ -53,6 +54,10 @@ export function Lesson({
   const [quiz, setQuiz] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
   const title = `${unitTitle}: ${stage.title}`;
+  // A short sound as the stage opens (once; it stays silent if the phone has audio locked).
+  useEffect(() => {
+    if (open) void playStart();
+  }, [open]);
 
   if (!open)
     return (
@@ -66,7 +71,7 @@ export function Lesson({
       </div>
     );
 
-  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title }} skipCalc />;
+  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title, roadmap }} skipCalc />;
 
   const total = cards.length;
   const startQuiz = () => {
@@ -160,6 +165,7 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
         type="button"
         className={`${btn.primary} mt-4 w-full`}
         onClick={() => {
+          void playStart();
           setQuiz(pickReview(mine, p.strength, [], n));
           setRound((r) => r + 1);
         }}
@@ -209,6 +215,7 @@ export function JumpTest({ slug, roadmap, unit, pool, concepts }: { slug: string
         type="button"
         className={`${btn.primary} mt-4 w-full`}
         onClick={() => {
+          void playStart();
           // Heavy questions first, one per concept, so the test covers the whole skipped part.
           setQuiz({ qs: jumpQuestions(mine, shuffle(target.concepts), Math.random, n), skip: target.skip.map((s) => s.key) });
           setRound((r) => r + 1);

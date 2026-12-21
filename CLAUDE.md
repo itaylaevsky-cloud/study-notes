@@ -80,6 +80,13 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Shop (`/c/<slug>/shop`, `ShopScreen`, pure logic `src/lib/shop.ts`): XP is a currency. Purchases live in the progress record (`purchases`, by id, merged like the XP log so two phones never pay twice); balance = earned XP - purchases. Earned XP on the map, leagues and staff screen is unchanged. Streak revival 200 XP (`revive:<first missed day>`): when 1 to 3 days were missed at most 2 days ago; the missed days go into the purchase and count for the streak (`streakDays`), not as practice days. Open every stage 5000 XP (`unlock`): `roadmap.unlocked` is skipped (`hasUnlockAll`). A shop card on the map shows the balance and nudges when a revival or an open question waits.
 - Weekly open question (migration 019: `study.open_questions`, `open_answers`, `open_answer_photos`, keyed by course slug like `cloud_progress`; rename the `course` column at release too): staff publish on the staff screen tab "שאלה פתוחה" (markdown with `$$`, max XP, optional closing day); the newest open one is current. A signed-in student sends one answer (text and/or up to 3 photos, shrunk on the phone) to `/api/open`, which merges the phone's record into the cloud copy, checks the balance (1000 XP) and adds purchase `open:<answer id>`. Grading (`/api/staff/open` PATCH) saves score, XP and a note, adds XP entry `open:<answer id>` to the cloud record (the phone gets it at its next sync; a regrade can raise XP, never take it back) and sends the student a personal message. The publisher's phone gets a push for each new answer. Photos: `/api/open/photo/<id>/<n>`, staff or the sender only.
 
+## Sounds, finished units and formula fixes (student app)
+
+- Sounds (`src/lib/sound.ts`, Web Audio, no files): stage start, right / wrong answer (`playAnswer` in `TestRunner`, only with `local`), finished lesson, finished unit (`playFanfare`), streak alarm. One display setting ("צלילים") turns all of them off. `StudentShell` wakes the audio on every tap (phones lock it until a touch).
+- After a stage: `roadmap.ts` `afterStage` finds the next open stage. The result card shows it (`NextStage`: the lock opens, button "לשלב הבא"). A stage that completes its unit for the first time (`outcome.newStage`) shows `UnitDoneScreen` first (`UnitDone.tsx`: Fourier walks to the next unit, whose colour fills the screen), after the streak screen if both are due.
+- Formulas: any text that may hold `$$` must go through `Md` / `MdInline` (glossary and widget hints once did not). `tablePipes` (`mathBlocks.ts`) turns `|` inside a formula in a table row into `\vert`, or the table splits in the middle of the formula; used by the app and the PDF.
+- Staff reach the weekly open question from settings too ("שאלה פתוחה של השבוע" -> `/staff?tab=open`).
+
 ## Stack
 
 - Next.js 16 + TypeScript + Tailwind 4. No `cacheComponents`; data pages use `export const dynamic = "force-dynamic"`. Read `node_modules/next/dist/docs/` before writing Next code.
@@ -118,6 +125,7 @@ npm run build
 17. Staff sign-in with a code by email for tauex addresses (done).
 18. Full course update: all units in order in a staging course, theorem questions, new question kinds, cloud progress, new unlock rule. Plan and status: `docs/CONTENT_PLAN.md` (read it first in every chat about this update). Part 0 (infrastructure) code done, see below.
 19. Shop (streak revival, open every stage) and weekly open question with staff grading (code done; on in the staging course only).
+20. Polish: formula fixes, small sounds, unit finish animation with the way to the next stage (code done).
 
 ## Environment variables
 

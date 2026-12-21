@@ -85,7 +85,7 @@ export function StreakScreen({ streak, week, onDone }: { streak: number; week: {
   }, []);
   const prev = Math.max(0, streak - 1);
   return (
-    <div className="streak-screen fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white" role="dialog" aria-label={`רצף של ${streak} ימים`}>
+    <div className="streak-screen fixed inset-0 !m-0 z-50 flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white" role="dialog" aria-label={`רצף של ${streak} ימים`}>
       <div className="ss-rays" aria-hidden />
       <div className="relative">
         <div className="ss-glow" aria-hidden />

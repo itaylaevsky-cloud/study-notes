@@ -4,6 +4,7 @@ import { unified } from "unified";
 import remarkParse from "remark-parse";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
+import { tablePipes } from "../mathBlocks";
 import type { Root, RootContent, PhrasingContent, Table, List } from "mdast";
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkMath, { singleDollarTextMath: false });
@@ -33,12 +34,17 @@ function phrasing(nodes: PhrasingContent[]): string {
   return nodes.map(inline).join("");
 }
 
+/** Characters the Hebrew font does not have: written as math, or the PDF shows nothing there. */
+function symbols(s: string): string {
+  return s.replace(/[₀-₉]/g, (c) => `$_{${c.charCodeAt(0) - 0x2080}}$`).replace(/▶\uFE0E?/g, "$\\triangleright$");
+}
+
 /** Plain text. A word that starts with $ ($strobe) is wrapped as English, or in a Hebrew line the $
  *  lands on the wrong side of the word. */
 function text(s: string): string {
   return s
     .split(/(\$[A-Za-z_][\w$]*)/)
-    .map((part, i) => (i % 2 ? `\\en{${esc(part)}}` : esc(part)))
+    .map((part, i) => (i % 2 ? `\\en{${esc(part)}}` : symbols(esc(part))))
     .join("");
 }
 
@@ -130,7 +136,7 @@ function blocks(nodes: RootContent[]): string {
 
 /** A whole markdown text as LaTeX body. */
 export function md2tex(md: string): string {
-  const tree = parser.parse(md) as Root;
+  const tree = parser.parse(tablePipes(md)) as Root;
   return blocks(tree.children);
 }
 

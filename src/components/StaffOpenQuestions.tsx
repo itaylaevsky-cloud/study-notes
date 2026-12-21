@@ -4,7 +4,7 @@
 // see the answers (text and photos) and grade each one with a score, XP and a short note.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Md } from "./Md";
+import { Md, MdInline } from "./Md";
 import { btn, card, field } from "./ui";
 import { suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { PRICES } from "@/lib/shop";
@@ -237,7 +237,7 @@ export function StaffOpenQuestions({ courses }: { courses: OpenCourseData[] }) {
           <details key={q.id} className={`${card} p-4`} open={live || pending > 0}>
             <summary className="flex cursor-pointer items-center gap-2">
               <span className="min-w-0 flex-1">
-                <span className="block font-bold text-accent">{q.title}</span>
+                <span className="block font-bold text-accent"><MdInline>{q.title}</MdInline></span>
                 <span className="block text-[12.5px] text-muted">
                   {live ? "🟢 פתוחה עכשיו" : "סגורה"} · פורסמה {when(q.opens_at)}
                   {q.source ? ` · ${q.source}` : ""} · עד ⚡{q.max_xp}

@@ -14,6 +14,8 @@ import { dayOf } from "@/lib/roadmap";
 import { LessonDone } from "./LessonDone";
 import { MatchQuestion } from "./MatchQuestion";
 import { syncStreak } from "@/lib/streakPush";
+import { playAnswer } from "@/lib/sound";
+import type { Roadmap } from "@/lib/roadmap";
 import { syncCloud } from "@/lib/cloudSync";
 
 type Concepts = Record<string, { title: string; topic: string }>;
@@ -47,7 +49,7 @@ export function TestRunner({
   /** Student mode: keep the result on this phone instead of the database. */
   local?: boolean;
   /** Learning path (student mode): a stage quiz, or the daily practice when stage is null. */
-  lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string };
+  lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string; roadmap?: Roadmap };
   /** Stage quizzes and daily practice: a calculation question may be skipped (not counted). */
   skipCalc?: boolean;
 }) {
@@ -78,6 +80,8 @@ export function TestRunner({
   }
 
   function answer(correct: boolean) {
+    // Student app only: the owner's app has no sound setting.
+    if (local) void playAnswer(correct);
     record({ question_id: q.id, concept_key: q.concept_key, correct });
   }
 
@@ -126,7 +130,7 @@ export function TestRunner({
     });
     return (
       <div className="space-y-4">
-        {lesson && <LessonDone slug={slug} outcome={outcome} answers={answers} title={lesson.title} daily={lesson.stage === null && !lesson.jump} jumpTo={lesson.jump ? (lesson.jumpTo ?? "") : undefined} againHref={againHref} />}
+        {lesson && <LessonDone slug={slug} outcome={outcome} answers={answers} title={lesson.title} daily={lesson.stage === null && !lesson.jump} jumpTo={lesson.jump ? (lesson.jumpTo ?? "") : undefined} againHref={againHref} stage={lesson.stage} roadmap={lesson.roadmap} />}
         {!lesson && (
         <div className={`${card} pop flex flex-col items-center p-5 text-center`}>
           <div className="text-[15px] text-muted">{title}</div>

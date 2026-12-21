@@ -4,6 +4,7 @@
 // coming from another tab, and the backdrop's scroll parallax and per-tab tint (data-tab on <html>).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { unlockAudio } from "@/lib/sound";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Tab = { key: "map" | "sheet" | "leagues" | "settings"; label: string; icon: string; href: string };
@@ -45,6 +46,12 @@ export function StudentShell({ slug: live, preview, children }: { slug: string; 
     const el = document.documentElement;
     if (tab) el.dataset.tab = tab;
   }, [tab]);
+
+  // Phones allow sound only after a touch: every tap makes sure the audio is awake for the next sound.
+  useEffect(() => {
+    document.addEventListener("click", unlockAudio, { passive: true });
+    return () => document.removeEventListener("click", unlockAudio);
+  }, []);
 
   // Backdrop parallax: drifts at a fraction of the scroll, one update per frame, and stops once the
   // strip of waves has shown its lower band (90% of a screen), so long pages never run out of background.

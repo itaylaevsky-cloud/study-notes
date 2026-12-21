@@ -137,6 +137,38 @@ export function currentStage(r: Roadmap, passed: Set<string>): string | undefine
   return all.slice(last + 1).find((s) => !passed.has(s.key))?.key ?? all.find((s) => !passed.has(s.key))?.key;
 }
 
+const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
+
+/** The colour of a unit (0-based): its own, or one from the list by its place. */
+export function unitColor(r: Roadmap, unit: number): string {
+  return r.units[unit]?.color ?? UNIT_COLORS[unit % UNIT_COLORS.length];
+}
+
+export type AfterStage = {
+  /** The unit of the finished stage (0-based), and whether all its stages are passed now. */
+  unit: number;
+  unitDone: boolean;
+  /** Where to go on: the first stage not passed after it, or anywhere on the map. Null when all are passed. */
+  next: { stage: Stage; unit: number } | null;
+};
+
+/**
+ * What comes after a passed stage. The next stage is always open: every stage between the finished one
+ * and it is passed (or it is the first stage not passed on the whole map).
+ */
+export function afterStage(r: Roadmap, key: string, passed: Set<string>): AfterStage | null {
+  const all = r.units.flatMap((u, unit) => u.stages.map((stage) => ({ stage, unit })));
+  const at = all.findIndex((s) => s.stage.key === key);
+  if (at < 0) return null;
+  const waiting = (s: { stage: Stage }) => s.stage.key !== key && !passed.has(s.stage.key);
+  const unit = all[at].unit;
+  return {
+    unit,
+    unitDone: !r.units[unit].stages.some((stage) => waiting({ stage })),
+    next: all.slice(at + 1).find(waiting) ?? all.find(waiting) ?? null,
+  };
+}
+
 /** Questions in a jump test, all of which must be right. */
 export const JUMP_SIZE = 4;
 

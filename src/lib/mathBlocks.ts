@@ -30,7 +30,20 @@ export function splitQquad(tex: string): string[] {
     }
   }
   parts.push(tex.slice(start));
-  return parts.map((p) => p.trim().replace(/^,\s*/, "")).filter(Boolean);
+  // A bare "and" between two formulas (\text{ו-}) would get a line of its own; the stacked lines say it already.
+  return parts.map((p) => p.trim().replace(/^,\s*/, "")).filter((p) => p && !/^\\text\{\s*ו-?\s*\}$/.test(p));
+}
+
+/**
+ * "|" inside a formula in a table row ("| $$|x|$$ | ... |") would end the cell in the middle of the
+ * formula, because tables are split before math is read. Write it as \vert there. "\|" (a norm) is safe.
+ */
+export function tablePipes(md: string): string {
+  if (!md.includes("|") || !md.includes("$$")) return md;
+  return md
+    .split("\n")
+    .map((line) => (/^\s*\|/.test(line) ? line.replace(/\$\$[^$]*\$\$/g, (m) => m.replace(/(?<!\\)\|/g, "\\vert ")) : line))
+    .join("\n");
 }
 
 function walk(node: Node) {
