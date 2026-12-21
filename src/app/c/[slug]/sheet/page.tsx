@@ -38,7 +38,7 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
   const shown = old ?? latest;
   const links = Object.fromEntries(sessions.map((s) => [`${s.kind}-${s.number}`, `/s/${s.id}`]));
   return (
-    <main>
+    <main className="no-page-in">
       <TopBar back={`/c/${course.slug}`} title={shown?.content.title ?? `דף סיכום: ${course.name_he}`} />
       {old && latest && (
         <Notice title={`זו גרסה ${old.version} מ-${formatDate(old.created_at)}, לא הנוכחית (${latest.version})`}>

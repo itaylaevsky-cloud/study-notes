@@ -3,7 +3,7 @@
 // The course cheat sheet: legend, contents, glossary, refresher, then one section per topic.
 // Filter by lecture / recitation, search, open or close sections, and (edit mode) fix any block by hand.
 import { useRouter } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, startTransition, type ReactNode } from "react";
 import { Box, Legend } from "./Box";
 import { WidgetFrame } from "./WidgetFrame";
 import { MdInline } from "./Md";
@@ -16,6 +16,10 @@ import { blockKey, blockLabel, orphanNotes } from "@/lib/notes";
 import { NoteCard, NoteEditor, saveNote, useNotes } from "./Notes";
 
 type Filter = "all" | Tag;
+
+// Sections drawn on the first render, and how many more join every few milliseconds after it.
+const FIRST_SECTIONS = 2;
+const MORE_SECTIONS = 2;
 
 function sessionLabel(s?: string): string | undefined {
   if (!s) return undefined;
@@ -144,8 +148,34 @@ export function SheetView({
       }),
     [sheet, q, filter, figureNumbers],
   );
-  const shown = sections.filter((s) => s.blocks.some(({ b }) => b.type !== "prose") || (!q && filter === "all"));
   const filtering = !!q || filter !== "all";
+  const matching = sections.filter((s) => s.blocks.some(({ b }) => b.type !== "prose") || !filtering);
+  // A long sheet is drawn a few sections at a time, so the screen answers at once instead of freezing
+  // while hundreds of formulas render. A search or filter, a link to a section, or the end of the
+  // chunks draws everything.
+  const [drawn, setDrawn] = useState(FIRST_SECTIONS);
+  const all = drawn >= sheet.sections.length;
+  useEffect(() => {
+    if (all) return;
+    if (location.hash.startsWith("#sec-")) {
+      startTransition(() => setDrawn(Infinity));
+      return;
+    }
+    const t = setTimeout(() => startTransition(() => setDrawn((n) => n + MORE_SECTIONS)), 60);
+    return () => clearTimeout(t);
+  }, [drawn, all]);
+  // After the rest is drawn, a link to a section that was not there yet scrolls to it.
+  useEffect(() => {
+    if (!all || !location.hash) return;
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  }, [all]);
+  const shown = filtering ? matching : matching.slice(0, drawn);
+  const goTo = (id: string) => (e: React.MouseEvent) => {
+    if (all) return;
+    e.preventDefault();
+    history.replaceState(null, "", `#${id}`);
+    setDrawn(Infinity);
+  };
 
   async function save(ref: BlockRef, title: string | undefined, md: string) {
     const res = await fetch(`/api/sheet/${slug}/edit`, {
@@ -305,7 +335,7 @@ export function SheetView({
                 const widgets = s.blocks.filter((b) => b.type === "widget").length;
                 return (
                   <li key={i}>
-                    <a href={`#sec-${i + 1}`} className="flex items-center gap-2 rounded-lg py-0.5 text-accent active:bg-accent-soft">
+                    <a href={`#sec-${i + 1}`} onClick={goTo(`sec-${i + 1}`)} className="flex items-center gap-2 rounded-lg py-0.5 text-accent active:bg-accent-soft">
                       <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[12px] font-bold">{i + 1}</span>
                       <MdInline className="min-w-0 flex-1">{s.title_he}</MdInline>
                       {widgets > 0 && (
@@ -344,7 +374,7 @@ export function SheetView({
         </>
       )}
 
-      {shown.length === 0 && <p className="py-8 text-center text-muted">לא נמצא דבר בסינון הזה</p>}
+      {shown.length === 0 && filtering && <p className="py-8 text-center text-muted">לא נמצא דבר בסינון הזה</p>}
       {shown.map((s) => (
         <details key={s.n} id={`sec-${s.n}`} open className="group scroll-mt-16">
           <summary className="flex items-center gap-2 border-b-2 border-accent/30 py-2 text-lg font-bold text-accent">
@@ -355,7 +385,13 @@ export function SheetView({
           <div className="mt-3 space-y-3">{s.blocks.map(({ b, idx, num }) => renderBlock(b, { section: s.si, block: idx }, num))}</div>
         </details>
       ))}
-      {!filtering && orphans.length > 0 && slug && (
+      {!filtering && !all && (
+        <div className="sheet-more" role="status" aria-live="polite">
+          <span className="sheet-more-spin" aria-hidden />
+          טוען את שאר הדף ({Math.min(drawn, sheet.sections.length)}/{sheet.sections.length})
+        </div>
+      )}
+      {!filtering && all && orphans.length > 0 && slug && (
         <details className="rounded-xl bg-card p-3 ring-1 ring-line">
           <summary className="font-semibold text-accent">הערות שהתוכן שלהן השתנה ({orphans.length})</summary>
           <p className="mt-1 text-[13.5px] text-muted">הקטע שכתבתם עליו עודכן בדף, אז ההערה לא מוצגת לידו. היא לא נמחקה.</p>

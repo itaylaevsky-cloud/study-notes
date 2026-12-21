@@ -3,7 +3,7 @@
 // Student mode home: streak, XP and the week, the daily practice, and the learning path:
 // units as banners, stages as round nodes on a winding path (passed, current, locked).
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { card } from "./ui";
@@ -17,6 +17,7 @@ import { useCalm } from "@/lib/useCalm";
 import { MessagesBanner } from "./MessagesBanner";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
+import { FlameSvg } from "./StreakFlame";
 
 const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
 // Sideways offset of the nodes along the path (a gentle S curve).
@@ -30,6 +31,44 @@ function useToday(): string | null {
     () => dayOf(new Date()),
     () => null,
   );
+}
+
+/**
+ * The backdrop takes the colour of the unit on screen: the last unit whose banner has passed 60% of
+ * the screen height (sets --unit-tint and data-unit-tint on <html>; the fade is in CSS).
+ */
+function useUnitTint() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let frame = 0;
+    let shown = "";
+    const update = () => {
+      frame = 0;
+      let color = "";
+      for (const el of document.querySelectorAll<HTMLElement>("[data-unit-color]")) {
+        if (el.getBoundingClientRect().top < window.innerHeight * 0.6) color = el.dataset.unitColor ?? "";
+        else break;
+      }
+      if (color === shown) return;
+      shown = color;
+      if (color) {
+        root.style.setProperty("--unit-tint", color);
+        root.dataset.unitTint = "";
+      } else delete root.dataset.unitTint;
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (frame) cancelAnimationFrame(frame);
+      delete root.dataset.unitTint;
+    };
+  }, []);
 }
 
 /** The day this phone first opened the map (saved once), for Fourier before the first practice. */
@@ -100,12 +139,13 @@ export function RoadmapView({
   useEffect(() => {
     if (today && !preview) void reportProgress(slug, p, today);
   }, [slug, p, today, calm, preview, synced]);
+  useUnitTint();
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (
     <>
       <MessagesBanner />
-      <MapHero title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} calm={calm} />
+      <MapHero igniteKey={slug} title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} calm={calm} />
 
       {!calm && today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
       {!calm && today && days.length > 0 && <ReminderOffer slug={slug} />}
@@ -148,7 +188,7 @@ export function RoadmapView({
           const color = u.color ?? UNIT_COLORS[ui % UNIT_COLORS.length];
           const unitDone = u.stages.every((s) => passed.has(s.key));
           return (
-            <section key={ui}>
+            <section key={ui} data-unit-color={color}>
               <div className="unit-banner rise flex items-center gap-3 rounded-2xl px-4 py-3 text-white" style={{ ["--unit" as string]: color }}>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12.5px] opacity-85">
@@ -239,6 +279,7 @@ export function MapHero({
   weekDays,
   today,
   calm = false,
+  igniteKey,
 }: {
   title: string;
   /** The small line above the title (the student app shows the course name there). */
@@ -251,7 +292,22 @@ export function MapHero({
   today: string | null;
   /** Calm learning mode: no streak count and no week row. */
   calm?: boolean;
+  /** The course slug: the first time the map shows today's lit flame, it bursts once (remembered per day). */
+  igniteKey?: string;
 }) {
+  const flame = useRef<HTMLDivElement>(null);
+  const lit = run > 0 && doneToday;
+  useEffect(() => {
+    if (!igniteKey || !lit || !today || !flame.current) return;
+    const key = `sn-flame-seen:${igniteKey}`;
+    try {
+      if (localStorage.getItem(key) === today) return;
+      localStorage.setItem(key, today);
+    } catch {
+      return;
+    }
+    flame.current.classList.add("ignite");
+  }, [igniteKey, lit, today]);
   return (
       <div className="student-hero rise mt-1 rounded-2xl px-5 pt-4 pb-4">
         <div className="flex items-center gap-3">
@@ -260,8 +316,10 @@ export function MapHero({
             <div className="mt-0.5 text-2xl font-bold">{title}</div>
             <div className="mt-2 flex gap-2">
             {!calm && (
-              <div className={`hero-stat ${run > 0 && doneToday ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
-                <span className="flame">🔥</span>
+              <div ref={flame} className={`hero-stat ${lit ? "lit" : ""}`} aria-label={`רצף של ${run} ימים`}>
+                <span className="flame">
+                  <FlameSvg size={21} />
+                </span>
                 <b>{run}</b>
               </div>
             )}
