@@ -46,7 +46,8 @@ export function StudentShell({ slug: live, preview, children }: { slug: string; 
     if (tab) el.dataset.tab = tab;
   }, [tab]);
 
-  // Backdrop parallax: drifts at a fraction of the scroll, one update per frame.
+  // Backdrop parallax: drifts at a fraction of the scroll, one update per frame, and stops once the
+  // strip of waves has shown its lower band (90% of a screen), so long pages never run out of background.
   const frame = useRef(0);
   useEffect(() => {
     const el = document.documentElement;
@@ -54,7 +55,7 @@ export function StudentShell({ slug: live, preview, children }: { slug: string; 
       if (frame.current) return;
       frame.current = requestAnimationFrame(() => {
         frame.current = 0;
-        el.style.setProperty("--parallax", `${Math.round(-window.scrollY * 0.12)}px`);
+        el.style.setProperty("--parallax", `${-Math.round(Math.min(window.scrollY * 0.12, window.innerHeight * 0.9))}px`);
       });
     };
     onScroll();
