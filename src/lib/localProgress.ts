@@ -5,6 +5,7 @@ import type { Answer } from "./quiz";
 import { PASS, stars as starsFor, streak, xpFor } from "./roadmap";
 import { withXpLog, xpFromLog, type XpLog } from "./cloudProgress";
 import { deviceId } from "./device";
+import { buy, streakDays, type Purchase } from "./shop";
 
 export type StageResult = { stars: number; best: number; at: string };
 
@@ -24,6 +25,8 @@ export type Progress = {
   strengthAt?: Record<string, string>;
   /** Progress reset generation (the time of the last reset); a newer generation replaces an older one. */
   gen?: number;
+  /** Shop purchases by id (shop.ts): the balance is xp minus their sum; revivals add streak days. */
+  purchases?: Record<string, Purchase>;
 };
 
 export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number };
@@ -81,7 +84,7 @@ export function applyLesson(
   const totals = xpFromLog(xpLog);
   const totalXp = totals.xp;
   const next: Progress = { ...base, stages: stagesNow, days, xpLog, ...totals };
-  return { next, outcome: { score, xp, stars: st, passed, streak: streak(days, today), firstToday, totalXp } };
+  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp } };
 }
 
 function parse(raw: string | null): Progress {
@@ -127,6 +130,19 @@ export function saveLesson(slug: string, answers: Answer[], stage: string | null
     return outcome;
   } catch {
     return null;
+  }
+}
+
+/** Buys a shop item on this phone (shop.ts buy); returns an error in Hebrew, or null when it worked. */
+export function buyItem(slug: string, item: "revive" | "unlock", today: string): string | null {
+  try {
+    const r = buy(readProgress(slug), item, today, new Date().toISOString());
+    if ("error" in r) return r.error;
+    localStorage.setItem(KEY(slug), JSON.stringify(r.next));
+    window.dispatchEvent(new Event(EVENT));
+    return null;
+  } catch {
+    return "הקנייה נכשלה";
   }
 }
 

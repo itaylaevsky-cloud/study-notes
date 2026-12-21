@@ -17,6 +17,7 @@ import { useCalm } from "@/lib/useCalm";
 import { MessagesBanner } from "./MessagesBanner";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
+import { balance, hasUnlockAll, reviveOffer, streakDays } from "@/lib/shop";
 import { FlameSvg } from "./StreakFlame";
 
 const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
@@ -100,6 +101,7 @@ export function RoadmapView({
   subtitle,
   roadmap,
   preview = false,
+  shop = null,
 }: {
   slug: string;
   title: string;
@@ -107,16 +109,19 @@ export function RoadmapView({
   roadmap: Roadmap;
   /** The staff preview of the staging course: no reports to the staff screen, leagues or reminders. */
   preview?: boolean;
+  /** The shop is on for this course: a card on the map (and the title of this week's open question, if any). */
+  shop?: { openQuestion: string | null } | null;
 }) {
   const p = useProgress(slug);
   const today = useToday();
   const results = p.stages ?? {};
   const passed = new Set(Object.keys(results));
   // In the staff preview every stage is open, so the whole new course can be checked in any order.
-  const open = preview ? new Set(allStages(roadmap).map((s) => s.key)) : unlocked(roadmap, passed);
+  const open = preview || hasUnlockAll(p) ? new Set(allStages(roadmap).map((s) => s.key)) : unlocked(roadmap, passed);
   const stages = allStages(roadmap);
   const current = currentStage(roadmap, passed);
-  const days = p.days ?? [];
+  // Revived days (shop) count for the streak like practice days.
+  const days = streakDays(p);
   const run = today ? streak(days, today) : 0;
   const doneToday = !!today && days.includes(today);
   const calm = useCalm();
@@ -178,6 +183,8 @@ export function RoadmapView({
         </span>
         <span className="text-muted">‹</span>
       </Link>
+
+      {shop && <ShopCard slug={slug} xp={balance(p)} revive={!calm && !!today && !!reviveOffer(p, today)} openQuestion={shop.openQuestion} />}
 
       <Link href="/guide" className="mt-2 flex items-center justify-center gap-1.5 text-[14px] font-medium text-accent">
         <span aria-hidden>📖</span> איך זה עובד? מדריך קצר
@@ -347,5 +354,22 @@ export function MapHero({
         )}
       </div>
 
+  );
+}
+
+/** The shop's card on the map: the XP balance, and a nudge when a streak can be revived or an open question is waiting. */
+function ShopCard({ slug, xp, revive, openQuestion }: { slug: string; xp: number; revive: boolean; openQuestion: string | null }) {
+  const line = revive ? "הסטריק נשבר? אפשר להחיות אותו בחנות" : openQuestion ? `שאלה פתוחה של השבוע: ${openQuestion}` : "החייאת סטריק, פתיחת כל השלבים ושאלה פתוחה";
+  return (
+    <Link href={`/c/${slug}/shop`} className={`${card} lift rise mt-3 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+      <span className={`shop-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-2xl ${revive || openQuestion ? "shop-icon-alert" : ""}`}>🛒</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] font-bold text-accent">
+          החנות <span className="ms-1 text-[13.5px] font-semibold text-muted tabular-nums">יתרה: ⚡ {xp}</span>
+        </span>
+        <span className="block truncate text-[13.5px] text-muted">{line}</span>
+      </span>
+      <span className="text-muted">‹</span>
+    </Link>
   );
 }

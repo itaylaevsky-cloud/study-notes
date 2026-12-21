@@ -18,6 +18,17 @@ export function previewCourse(): string | null {
   return process.env.PREVIEW_COURSE?.trim() || `${student}-next`;
 }
 
+/**
+ * The shop and the weekly open question (student app). On for the courses listed in SHOP_COURSES
+ * (comma separated); without it only in the staging course, so it can be tried before students see it.
+ */
+export function shopEnabled(slug: string): boolean {
+  if (!studentCourse()) return false;
+  const list = process.env.SHOP_COURSES?.trim();
+  if (list) return list.split(",").map((s) => s.trim()).includes(slug);
+  return slug === previewCourse();
+}
+
 /** Paths that do not exist in student mode (owner tools and server-side progress). The hand edit of the
  *  cheat sheet is allowed through: its route lets only staff in (src/lib/server/staff.ts). */
 export function blockedForStudents(path: string): boolean {

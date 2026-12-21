@@ -8,7 +8,8 @@ import { conceptTitles, courseMastery, getRoadmap, latestSheet, listSessions, qu
 import { isPreview, openCourse } from "@/lib/server/courseAccess";
 import { kindLabel, type Session } from "@/lib/types";
 import { scoreTone } from "@/lib/quiz";
-import { appName, studentCourse } from "@/lib/mode";
+import { appName, shopEnabled, studentCourse } from "@/lib/mode";
+import { activeQuestion } from "@/lib/server/openQuestions";
 import { StudentCourseHeader } from "@/components/StudentProgress";
 import { RoadmapView } from "@/components/RoadmapView";
 
@@ -32,7 +33,9 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       student ? conceptTitles(course.id) : {},
     ]);
     const roadmap = student ? await getRoadmap(course.id, new Set(Object.keys(titles))) : null;
-    data = { course, sessions, sheet, counts, weak, attempts, level, titles, roadmap };
+    // The shop card on the map, with this week's open question (a missing table must not break the map).
+    const shop = shopEnabled(course.slug) ? { openQuestion: (await activeQuestion(course.slug).catch(() => null))?.title ?? null } : null;
+    data = { course, sessions, sheet, counts, weak, attempts, level, titles, roadmap, shop };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
@@ -42,7 +45,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
       </main>
     );
   }
-  const { course, sessions, sheet, counts, weak, attempts, level, titles, roadmap } = data;
+  const { course, sessions, sheet, counts, weak, attempts, level, titles, roadmap, shop } = data;
   const groups: [string, Session[]][] = [
     ["הרצאות", sessions.filter((s) => s.kind === "lecture")],
     ["תרגולים", sessions.filter((s) => s.kind === "recitation")],
@@ -60,7 +63,7 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         </Link>
       )}
       {roadmap ? (
-        <RoadmapView slug={course.slug} title={student ? appName() : course.name_he} subtitle={student ? `${isPreview(course.slug) ? "תצוגה מקדימה" : "מפת הלמידה"} · ${course.name_he}` : undefined} roadmap={roadmap} preview={isPreview(course.slug)} />
+        <RoadmapView slug={course.slug} title={student ? appName() : course.name_he} subtitle={student ? `${isPreview(course.slug) ? "תצוגה מקדימה" : "מפת הלמידה"} · ${course.name_he}` : undefined} roadmap={roadmap} preview={isPreview(course.slug)} shop={shop} />
       ) : student ? (
         <StudentCourseHeader title={course.name_he} slug={course.slug} concepts={titles} sessions={sessions.length} questions={counts.mcq + counts.open} />
       ) : (

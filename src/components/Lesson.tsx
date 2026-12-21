@@ -15,6 +15,7 @@ import { useCalm } from "@/lib/useCalm";
 import { isClosed, isJumpOnly, pickReview, shuffle, type Question } from "@/lib/quiz";
 import { DAILY_SIZE, JUMP_SIZE, jumpQuestions, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
+import { hasUnlockAll } from "@/lib/shop";
 
 type Concepts = Record<string, { title: string; topic: string }>;
 
@@ -47,7 +48,7 @@ export function Lesson({
 }) {
   const p = useProgress(slug);
   const passed = new Set(Object.keys(p.stages ?? {}));
-  const open = preview || unlocked(roadmap, passed).has(stage.key);
+  const open = preview || hasUnlockAll(p) || unlocked(roadmap, passed).has(stage.key);
   const [i, setI] = useState(0);
   const [quiz, setQuiz] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);

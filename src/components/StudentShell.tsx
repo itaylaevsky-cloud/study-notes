@@ -20,7 +20,7 @@ export function tabsFor(slug: string): Tab[] {
 /** Which tab a path belongs to, or null where the bar is hidden (lessons, tests, sign-in). */
 export function tabOf(path: string, slug: string): Tab["key"] | null {
   const base = `/c/${slug}`;
-  if (path === base || path === "/") return "map";
+  if (path === base || path === "/" || path === `${base}/shop`) return "map";
   if (path === `${base}/sheet` || path === `${base}/pdf`) return "sheet";
   if (path === "/leagues") return "leagues";
   if (path === "/settings" || path === "/guide" || path === "/staff") return "settings";

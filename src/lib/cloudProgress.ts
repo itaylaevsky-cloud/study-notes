@@ -10,8 +10,10 @@
 //   the total and the XP per day are worked out from the log;
 // - concept strength: the value written last (each has a time);
 // - recent tests: joined, the last 30 kept;
+// - shop purchases: joined by id (shop.ts), so one purchase is never charged twice;
 // - a progress reset starts a new generation (its time): the newer generation wins as a whole.
 import type { Progress, StageResult } from "./localProgress";
+import { cleanPurchases, mergePurchases } from "./shop";
 
 /** XP entries: lesson id -> [day "YYYY-MM-DD" ("" when unknown), xp]. */
 export type XpLog = Record<string, [string, number]>;
@@ -112,6 +114,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
 
   const out: Progress = { strength, attempts, stages, days, xpLog, ...xpFromLog(xpLog) };
   if (Object.keys(strengthAt).length) out.strengthAt = strengthAt;
+  const purchases = mergePurchases(a.purchases, b.purchases);
+  if (Object.keys(purchases).length) out.purchases = purchases;
   if (ga) out.gen = ga;
   return out;
 }
@@ -180,6 +184,8 @@ export function cleanProgress(raw: unknown): Progress | null {
     }
   const out: Progress = { strength, attempts, stages, days, xpLog, ...xpFromLog(xpLog) };
   if (Object.keys(strengthAt).length) out.strengthAt = strengthAt;
+  const purchases = cleanPurchases(r.purchases);
+  if (Object.keys(purchases).length) out.purchases = purchases;
   const gen = num(r.gen, 0, 1e14);
   if (gen) out.gen = Math.round(gen);
   return out;

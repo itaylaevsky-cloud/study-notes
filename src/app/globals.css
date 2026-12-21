@@ -354,6 +354,15 @@ html { scroll-behavior: smooth; }
 .week-dot.on { background: #ffb020; color: #3a2600; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.5); }
 .week-dot.today { outline: 2px dashed rgb(255 255 255 / 0.75); outline-offset: 2px; }
 .daily-icon { background: linear-gradient(135deg, #ff9a3c, #e8483b); color: #fff; }
+/* Shop (student app): the map card's icon wiggles while something waits there; item cards in the shop. */
+.shop-icon { background: linear-gradient(135deg, #7c5cff, #3d8bfd); color: #fff; }
+.shop-icon-alert { animation: shop-wiggle 2.6s ease-in-out infinite; }
+@keyframes shop-wiggle { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-10deg); } 88% { transform: rotate(9deg); } 92% { transform: rotate(-6deg); } 96% { transform: rotate(3deg); } }
+.open-q-head { background: linear-gradient(135deg, #1f3a5f, #4a2fa3); }
+.shop-price { background: linear-gradient(135deg, #ffc93c, #f08c00); color: #4a2a00; box-shadow: 0 3px 0 #b86400; }
+.shop-price:disabled { filter: grayscale(1); opacity: 0.55; box-shadow: none; }
+.shop-bought { animation: shop-pop 0.6s cubic-bezier(.2,1.6,.4,1); }
+@keyframes shop-pop { 0% { transform: scale(0.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
 .unit-banner { background: linear-gradient(135deg, var(--unit), color-mix(in srgb, var(--unit) 60%, #0f8f82)); box-shadow: 0 8px 22px -12px var(--unit); }
 
 .path-node { position: relative; display: block; height: 64px; width: 64px; flex: none; border-radius: 999px; transition: transform 0.12s ease-out; }

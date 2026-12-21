@@ -9,8 +9,9 @@ import { roleLabel, type Stats, type StudentRow } from "@/lib/staff";
 import type { FeedbackRow } from "@/lib/server/staff";
 import type { SentMessage } from "@/lib/server/messages";
 import { StaffMessages } from "./StaffMessages";
+import { StaffOpenQuestions, type OpenCourseData } from "./StaffOpenQuestions";
 
-type Tab = "stats" | "messages" | "feedback" | "roster";
+type Tab = "stats" | "messages" | "open" | "feedback" | "roster";
 
 function when(iso: string | null): string {
   if (!iso) return "-";
@@ -79,10 +80,28 @@ function StudentLine({ r, onRemove, onResetNick }: { r: StudentRow; onRemove: (e
   );
 }
 
-export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }: { stats: Stats; feedback: FeedbackRow[]; sent?: SentMessage[]; reach?: number; me?: string | null }) {
+export function StaffPanel({
+  stats,
+  feedback,
+  sent = [],
+  reach = 0,
+  me = null,
+  open = [],
+  initialTab = "stats",
+}: {
+  stats: Stats;
+  feedback: FeedbackRow[];
+  sent?: SentMessage[];
+  reach?: number;
+  me?: string | null;
+  /** The weekly open question, per course where the shop is on (empty: no tab). */
+  open?: OpenCourseData[];
+  initialTab?: string;
+}) {
   const router = useRouter();
   const unread = feedback.filter((f) => !f.read).length;
-  const [tab, setTab] = useState<Tab>("stats");
+  const pendingOpen = open.reduce((n, c) => n + c.answers.filter((a) => a.status === "pending").length, 0);
+  const [tab, setTab] = useState<Tab>(initialTab === "open" && open.length ? "open" : "stats");
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "practiced" | "in" | "out">("all");
   const [msg, setMsg] = useState<string | null>(null);
@@ -140,6 +159,7 @@ export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }:
           [
             ["stats", "סטטיסטיקה"],
             ["messages", "הודעות"],
+            ...(open.length ? ([["open", `שאלה פתוחה${pendingOpen ? ` (${pendingOpen})` : ""}`]] as [Tab, string][]) : []),
             ["feedback", `ביקורות${unread ? ` (${unread})` : ""}`],
             ["roster", "רשימה"],
           ] as [Tab, string][]
@@ -229,6 +249,8 @@ export function StaffPanel({ stats, feedback, sent = [], reach = 0, me = null }:
       )}
 
       {tab === "messages" && <StaffMessages sent={sent} reach={reach} students={stats.rows} rosterSize={stats.roster} me={me} />}
+
+      {tab === "open" && <StaffOpenQuestions courses={open} />}
 
       {tab === "feedback" && (
         <section className="space-y-2">

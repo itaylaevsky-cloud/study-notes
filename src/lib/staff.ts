@@ -2,6 +2,7 @@
 // into the course list, and the numbers on the staff screen. No Next or database imports (tests use it).
 import type { Progress } from "./localProgress";
 import { streak as streakOf, type Roadmap } from "./roadmap";
+import { streakDays } from "./shop";
 
 export type ProgressReport = {
   stages: Record<string, number>;
@@ -31,7 +32,7 @@ export function progressReport(p: Progress, today: string, calm = false): Progre
   return {
     stages: Object.fromEntries(Object.entries(p.stages ?? {}).map(([k, r]) => [k, r.stars])),
     xp: p.xp ?? 0,
-    streak: streakOf(days, today),
+    streak: streakOf(streakDays(p), today),
     last_day: [...days].sort().pop() ?? null,
     practice_days: days.length,
     lessons: p.attempts.length,

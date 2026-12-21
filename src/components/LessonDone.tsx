@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { playChime } from "@/lib/sound";
 import { GOLD_STREAK, dayOf, week } from "@/lib/roadmap";
+import { streakDays } from "@/lib/shop";
 import { Fourier } from "./Fourier";
 import { btn, card } from "./ui";
 import type { LessonOutcome } from "@/lib/localProgress";
@@ -41,7 +42,7 @@ export function LessonDone({
   const headline = jump ? (passed ? `קפצתם ל${jumpTo}!` : "לא הפעם") : daily ? "התרגול היומי הושלם!" : passed ? "השלב הושלם!" : "כמעט...";
   if (outcome?.firstToday && party && (passed || daily)) {
     // The streak grew today: the flame screen. Calm mode has no streak, so Fourier cheers instead.
-    if (!calm) return <StreakScreen streak={outcome.streak} week={week(progress.days ?? [], dayOf(new Date()))} onDone={() => setParty(false)} />;
+    if (!calm) return <StreakScreen streak={outcome.streak} week={week(streakDays(progress), dayOf(new Date()))} onDone={() => setParty(false)} />;
     return <Celebration streak={outcome.streak} onDone={() => setParty(false)} />;
   }
   return (
