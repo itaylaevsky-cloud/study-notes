@@ -8,7 +8,7 @@ import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { card } from "./ui";
 import { useEffect } from "react";
-import { allStages, currentStage, dayOf, jumpTarget, mascotState, streak, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
+import { allStages, currentStage, dayOf, jumpTarget, mascotState, streak, unitColor, unlocked, week, type MascotState, type Roadmap } from "@/lib/roadmap";
 import { syncStreak } from "@/lib/streakPush";
 import { reportProgress } from "@/lib/progressReport";
 import { syncCloud } from "@/lib/cloudSync";
@@ -20,7 +20,6 @@ import { Fourier } from "./Fourier";
 import { balance, hasUnlockAll, reviveOffer, streakDays } from "@/lib/shop";
 import { FlameSvg } from "./StreakFlame";
 
-const UNIT_COLORS = ["#4a2fa3", "#0f8f82", "#c25b12", "#1f5fbf", "#9b2f6f"];
 // Sideways offset of the nodes along the path (a gentle S curve).
 const SWAY = [0, 52, 72, 40, -10, -55, -70, -38];
 const WEEKDAY = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
@@ -192,7 +191,7 @@ export function RoadmapView({
 
       <div className="mt-4 space-y-6 pb-2">
         {roadmap.units.map((u, ui) => {
-          const color = u.color ?? UNIT_COLORS[ui % UNIT_COLORS.length];
+          const color = unitColor(roadmap, ui);
           const unitDone = u.stages.every((s) => passed.has(s.key));
           return (
             <section key={ui} data-unit-color={color}>
@@ -367,7 +366,7 @@ function ShopCard({ slug, xp, revive, openQuestion }: { slug: string; xp: number
         <span className="block text-[17px] font-bold text-accent">
           החנות <span className="ms-1 text-[13.5px] font-semibold text-muted tabular-nums">יתרה: ⚡ {xp}</span>
         </span>
-        <span className="block truncate text-[13.5px] text-muted">{line}</span>
+        <span className="block truncate text-[13.5px] text-muted"><MdInline>{line}</MdInline></span>
       </span>
       <span className="text-muted">‹</span>
     </Link>

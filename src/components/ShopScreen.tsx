@@ -9,7 +9,7 @@ import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useProgress } from "./StudentProgress";
 import { Fourier } from "./Fourier";
-import { Md } from "./Md";
+import { Md, MdInline } from "./Md";
 import { btn, card, field } from "./ui";
 import { buyItem, readProgress, writeProgress } from "@/lib/localProgress";
 import { cloudOwner, syncCloud } from "@/lib/cloudSync";
@@ -197,7 +197,7 @@ function AnswerCard({ a }: { a: MyAnswer }) {
   return (
     <div className={`${card} p-3`}>
       <div className="flex items-center gap-2 text-[14px]">
-        <span className="min-w-0 flex-1 truncate font-semibold">{a.title}</span>
+        <span className="min-w-0 flex-1 truncate font-semibold"><MdInline>{a.title}</MdInline></span>
         {a.status === "graded" ? (
           <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold tabular-nums" style={{ background: "color-mix(in srgb, var(--good) 18%, transparent)" }}>
             {a.score}/100 · ⚡ +{a.xp}
@@ -308,7 +308,7 @@ function OpenQuestionBox({
     <section className={`${card} rise overflow-hidden`}>
       <div className="open-q-head px-4 py-3 text-white">
         <div className="text-[12.5px] opacity-90">📝 שאלה פתוחה של השבוע{question.source ? ` · ${question.source}` : ""}</div>
-        <div className="text-lg font-bold">{question.title}</div>
+        <div className="text-lg font-bold"><MdInline>{question.title}</MdInline></div>
         <div className="text-[12.5px] opacity-90">
           שליחה: ⚡ {PRICES.open} · ציון טוב: עד ⚡ {question.max_xp}
           {question.closes_at ? ` · פתוחה עד ${new Date(question.closes_at).toLocaleDateString("he-IL", { day: "numeric", month: "numeric" })}` : ""}

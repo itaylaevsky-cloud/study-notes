@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
-import { remarkMathBlocks } from "@/lib/mathBlocks";
+import { remarkMathBlocks, tablePipes } from "@/lib/mathBlocks";
 import { rehypeMathGlue } from "@/lib/mathGlue";
 
 const MATH = [remarkMath, { singleDollarTextMath: false }] as [typeof remarkMath, { singleDollarTextMath: boolean }];
@@ -30,7 +30,7 @@ export function Md({ children, className = "", dir }: { children: string; classN
           ),
         }}
       >
-        {children}
+        {tablePipes(children)}
       </ReactMarkdown>
     </div>
   );

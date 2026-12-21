@@ -1,10 +1,11 @@
 "use client";
 
-// End of a lesson on the learning path: stars, XP and the streak, with a small celebration.
+// End of a lesson on the learning path: the streak screen (first task of the day), the unit screen (the
+// stage that completes a unit), then stars, XP, the streak and the way to the next stage.
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { playChime } from "@/lib/sound";
-import { GOLD_STREAK, dayOf, week } from "@/lib/roadmap";
+import { GOLD_STREAK, afterStage, dayOf, week, type Roadmap } from "@/lib/roadmap";
 import { streakDays } from "@/lib/shop";
 import { Fourier } from "./Fourier";
 import { btn, card } from "./ui";
@@ -12,7 +13,9 @@ import type { LessonOutcome } from "@/lib/localProgress";
 import type { Answer } from "@/lib/quiz";
 import { PASS } from "@/lib/roadmap";
 import { useCalm } from "@/lib/useCalm";
+import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
+import { NextStage, UnitDoneScreen } from "./UnitDone";
 import { CHEERS, StreakScreen } from "./StreakFlame";
 
 export function LessonDone({
@@ -23,6 +26,8 @@ export function LessonDone({
   daily,
   jumpTo,
   againHref,
+  stage,
+  roadmap,
 }: {
   slug: string;
   outcome: LessonOutcome | null;
@@ -32,10 +37,14 @@ export function LessonDone({
   /** A jump test: the unit it opens. */
   jumpTo?: string;
   againHref: string;
+  /** The finished stage and the map, for what comes next (not for the daily practice or a jump test). */
+  stage?: string | null;
+  roadmap?: Roadmap;
 }) {
   const calm = useCalm();
   const progress = useProgress(slug);
   const [party, setParty] = useState(true);
+  const [unitParty, setUnitParty] = useState(true);
   const correct = answers.filter((a) => a.correct).length;
   const passed = outcome ? outcome.passed : correct * 100 >= PASS * answers.length;
   const jump = jumpTo !== undefined;
@@ -45,10 +54,21 @@ export function LessonDone({
     if (!calm) return <StreakScreen streak={outcome.streak} week={week(streakDays(progress), dayOf(new Date()))} onDone={() => setParty(false)} />;
     return <Celebration streak={outcome.streak} onDone={() => setParty(false)} />;
   }
+  const results = progress.stages ?? {};
+  const after = passed && stage && roadmap ? afterStage(roadmap, stage, new Set(Object.keys(results))) : null;
+  const unitDone = !!after?.unitDone && !!outcome?.newStage;
+  if (after && roadmap && unitDone && unitParty) {
+    const stars = roadmap.units[after.unit].stages.reduce((n, s) => n + (results[s.key]?.stars ?? 0), 0);
+    return <UnitDoneScreen slug={slug} roadmap={roadmap} after={after} stars={stars} confetti={<Confetti />} onDone={() => setUnitParty(false)} />;
+  }
   return (
     <div className={`${card} lesson-done pop relative overflow-hidden p-5 text-center`}>
       {passed && <Confetti />}
-      <div className="text-[14px] text-muted">{title}</div>
+      {/* The full screens have their own sound. */}
+      {(passed || daily) && !outcome?.firstToday && !unitDone && <Chime />}
+      <div className="text-[14px] text-muted">
+        <MdInline>{title}</MdInline>
+      </div>
       <div className="mt-1 text-2xl font-bold text-accent">{headline}</div>
 
       {!daily && !jump && (
@@ -81,9 +101,10 @@ export function LessonDone({
       {!daily && !jump && !passed && <p className="mt-3 text-[14px] text-muted">כדי לפתוח את השלב הבא צריך לפחות {PASS}% נכונות. שווה לעבור שוב על הכרטיסים ולנסות שוב.</p>}
       {!outcome && <p className="mt-3 text-[13px] text-muted">לא הצלחנו לשמור בטלפון הזה, התוצאה לא נספרה.</p>}
 
-      <div className="mt-5 flex gap-2">
-        <Link href={`/c/${slug}`} className={`${btn.primary} flex-1`}>
-          {passed || daily ? "המשך במפה" : "למפה"}
+      {after && roadmap && stage && <NextStage slug={slug} roadmap={roadmap} after={after} title={roadmap.units[after.unit].stages.find((s) => s.key === stage)?.title ?? ""} />}
+      <div className={`${after?.next ? "mt-2" : "mt-5"} flex gap-2`}>
+        <Link href={`/c/${slug}`} className={`${after?.next ? btn.ghost : btn.primary} flex-1`}>
+          {after?.next ? "למפה" : passed || daily ? "המשך במפה" : "למפה"}
         </Link>
         <a href={againHref} className={`${btn.ghost} flex-1`}>
           {daily ? "עוד תרגול" : jump ? "לנסות שוב" : "שוב"}
@@ -91,6 +112,11 @@ export function LessonDone({
       </div>
     </div>
   );
+}
+
+function Chime() {
+  useEffect(() => void playChime(), []);
+  return null;
 }
 
 function Stat({ label, value, color }: { label: string; value: string; color: string }) {
@@ -130,7 +156,7 @@ function Celebration({ streak, onDone }: { streak: number; onDone: () => void })
   const gold = !calm && streak >= GOLD_STREAK;
   useEffect(() => void playChime(), []);
   return (
-    <div className="celebrate fixed inset-0 z-50 flex flex-col items-center justify-center px-6 text-center text-white" role="dialog" aria-label="כל הכבוד">
+    <div className="celebrate fixed inset-0 !m-0 z-50 flex flex-col items-center justify-center px-6 text-center text-white" role="dialog" aria-label="כל הכבוד">
       <Confetti />
       <div className="celebrate-fourier">
         <Fourier mood="cheer" gold={gold} size={170} />

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { MdInline } from "@/components/Md";
 import { TopBar } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DailyPractice, JumpTest, Lesson } from "@/components/Lesson";
@@ -54,7 +55,7 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
   const want = new Set(stage.concepts);
   return (
     <main>
-      <TopBar back={`/c/${course.slug}`} title={stage.title} />
+      <TopBar back={`/c/${course.slug}`} title={<MdInline>{stage.title}</MdInline>} />
       <Lesson slug={course.slug} roadmap={roadmap} stage={stage} unitTitle={unit.title} cards={cards} pool={pool.filter((q) => q.concept_key && want.has(q.concept_key))} concepts={concepts} preview={isPreview(course.slug)} />
     </main>
   );

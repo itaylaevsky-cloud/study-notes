@@ -31,7 +31,7 @@ export function WidgetFrame({ title, html, hint, source }: { title: string; html
         <span>אינטראקטיבי: <MdInline>{title}</MdInline></span>
       </div>
       <div className="sbox-body">
-        {hint && <p className="mb-2 text-[14px] text-muted">{hint}</p>}
+        {hint && <p className="mb-2 text-[14px] text-muted"><MdInline>{hint}</MdInline></p>}
         <iframe
           ref={ref}
           title={title}

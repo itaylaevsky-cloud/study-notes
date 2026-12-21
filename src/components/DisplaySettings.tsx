@@ -71,7 +71,7 @@ export function DisplaySettings({ sounds = false }: { sounds?: boolean }) {
               { v: "off", label: "כבויים" },
             ]}
           />
-          <p className="mt-1.5 text-[13.5px] text-muted">שעון מעורר כשהסטריק בסכנה, וצליל שמח בסוף תרגול.</p>
+          <p className="mt-1.5 text-[13.5px] text-muted">צלילים קטנים בתחילת שלב, בתשובה נכונה או לא נכונה ובסיום, ושעון מעורר כשהסטריק בסכנה.</p>
         </div>
       )}
       <div>

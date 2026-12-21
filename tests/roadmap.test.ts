@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkRoadmap, currentStage, dayOf, jumpQuestions, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
+import { afterStage, checkRoadmap, currentStage, dayOf, jumpQuestions, stageCards, stageQuestions, stars, streak, unlocked, week, type Roadmap } from "../src/lib/roadmap";
 import { EMPTY, applyLesson } from "../src/lib/localProgress";
 import { seeded, type Question } from "../src/lib/quiz";
 import type { Sheet } from "../src/lib/types";
@@ -170,4 +170,22 @@ test("evening streak reminder: at risk, just broke, or nothing", async () => {
   assert.equal(cleanReport({ last_day: "yesterday", streak: 3 }), null);
   assert.equal(cleanReport({ last_day: null, streak: -1 }), null);
   assert.equal(israelDay(new Date("2026-12-14T22:30:00Z")), "2026-12-15");
+});
+
+test("afterStage: the next open stage, and whether the unit is finished", () => {
+  assert.deepEqual(afterStage(R, "a1", new Set(["a1"])), { unit: 0, unitDone: false, next: { stage: R.units[0].stages[1], unit: 0 } });
+  assert.deepEqual(afterStage(R, "a2", new Set(["a1", "a2"])), { unit: 0, unitDone: true, next: { stage: R.units[1].stages[0], unit: 1 } });
+  // Stages already passed on the way are stepped over; a stage left behind comes last.
+  assert.equal(afterStage(R, "a1", new Set(["a1", "a2"]))?.next?.stage.key, "b1");
+  assert.equal(afterStage(R, "b1", new Set(["a1", "b1"]))?.next?.stage.key, "a2");
+  assert.deepEqual(afterStage(R, "b1", new Set(["a1", "a2", "b1"])), { unit: 1, unitDone: true, next: null });
+  assert.equal(afterStage(R, "nope", new Set()), null);
+});
+
+test("applyLesson: newStage only the first time a stage is passed", () => {
+  const ok = [{ question_id: "q", concept_key: "x", correct: true }];
+  const first = applyLesson(EMPTY, ok, "a1", "2026-12-21", "2026-12-21T10:00:00Z");
+  assert.equal(first.outcome.newStage, true);
+  assert.equal(applyLesson(first.next, ok, "a1", "2026-12-21", "2026-12-21T11:00:00Z").outcome.newStage, false);
+  assert.equal(applyLesson(EMPTY, [{ ...ok[0], correct: false }], "a1", "2026-12-21", "2026-12-21T10:00:00Z").outcome.newStage, false);
 });

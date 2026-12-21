@@ -29,7 +29,7 @@ export type Progress = {
   purchases?: Record<string, Purchase>;
 };
 
-export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number };
+export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number; /** A stage passed for the first time. */ newStage: boolean };
 
 export const EMPTY: Progress = { strength: {}, attempts: [] };
 const KEY = (slug: string) => `sn-progress:${slug}`;
@@ -75,6 +75,7 @@ export function applyLesson(
   const days = firstToday ? [...oldDays, today].slice(-400) : oldDays;
   const stagesNow = { ...(p.stages ?? {}) };
   const st = starsFor(score);
+  const newStage = !!stage && passed && !stagesNow[stage];
   if (stage && passed) {
     const old = stagesNow[stage];
     if (!old || score > old.best) stagesNow[stage] = { stars: Math.max(st, old?.stars ?? 0), best: score, at };
@@ -84,7 +85,7 @@ export function applyLesson(
   const totals = xpFromLog(xpLog);
   const totalXp = totals.xp;
   const next: Progress = { ...base, stages: stagesNow, days, xpLog, ...totals };
-  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp } };
+  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp, newStage } };
 }
 
 function parse(raw: string | null): Progress {

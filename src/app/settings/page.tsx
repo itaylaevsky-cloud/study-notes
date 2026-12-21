@@ -5,7 +5,7 @@ import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DisplaySettings } from "@/components/DisplaySettings";
 import { getRules } from "@/lib/server/study";
-import { previewCourse, studentCourse } from "@/lib/mode";
+import { previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { CloudStatus, ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
 import { FeedbackForm } from "@/components/FeedbackForm";
@@ -39,6 +39,16 @@ export default async function SettingsPage() {
             <span className="min-w-0 flex-1">
               <span className="block text-[17px] font-bold text-accent">מסך {me.role === "lecturer" ? "מרצה" : "מתרגל"}</span>
               <span className="block text-[13.5px] text-muted">סטטיסטיקה, ביקורות ורשימת הקורס{unread ? ` · ${unread} ביקורות חדשות` : ""}</span>
+            </span>
+            <span className="text-muted">‹</span>
+          </Link>
+        )}
+        {me?.staff && [student, previewCourse()].some((c) => c && shopEnabled(c)) && (
+          <Link href="/staff?tab=open" className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+            <span className="text-2xl" aria-hidden>📝</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[17px] font-bold text-accent">שאלה פתוחה של השבוע</span>
+              <span className="block text-[13.5px] text-muted">פרסום שאלה חדשה ובדיקת התשובות</span>
             </span>
             <span className="text-muted">‹</span>
           </Link>
