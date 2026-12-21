@@ -1,0 +1,95 @@
+// The weekly open question (student app), the pure parts: what staff type when they publish a question
+// or grade an answer, and which question is the current one. Server side: src/lib/server/openQuestions.ts.
+// Tested in tests/shop.test.ts.
+
+export type OpenQuestion = {
+  id: number;
+  course: string;
+  title: string;
+  source: string;
+  body: string;
+  max_xp: number;
+  opens_at: string;
+  closes_at: string | null;
+  created_at: string;
+};
+
+export type OpenAnswer = {
+  id: number;
+  question_id: number;
+  email: string;
+  name: string;
+  body: string;
+  photos: number;
+  cost: number;
+  status: "pending" | "graded";
+  score: number | null;
+  xp: number | null;
+  feedback: string;
+  graded_by: string | null;
+  graded_at: string | null;
+  created_at: string;
+};
+
+/** What the student sees of their own answer. */
+export type MyAnswer = Pick<OpenAnswer, "id" | "question_id" | "body" | "photos" | "status" | "score" | "xp" | "feedback" | "created_at" | "graded_at"> & { title: string };
+
+export const MAX_ANSWER = 6000;
+export const MAX_PHOTOS = 3;
+/** Largest photo after the phone shrinks it (bytes). */
+export const MAX_PHOTO_BYTES = 1_200_000;
+
+/** The current question: the newest one already open and not closed yet. */
+export function currentQuestion(qs: OpenQuestion[], now: Date): OpenQuestion | null {
+  const t = now.toISOString();
+  return [...qs].sort((a, b) => b.opens_at.localeCompare(a.opens_at)).find((q) => q.opens_at <= t && (!q.closes_at || q.closes_at > t)) ?? null;
+}
+
+export type NewOpenQuestion = { title: string; source: string; body: string; max_xp: number; closes_at: string | null };
+
+/** Checks a question from the staff screen; returns it cleaned, or an error in Hebrew. */
+export function cleanOpenQuestion(v: unknown, now: Date): NewOpenQuestion | { error: string } {
+  if (!v || typeof v !== "object") return { error: "בקשה לא תקינה" };
+  const r = v as Record<string, unknown>;
+  const title = typeof r.title === "string" ? r.title.replace(/\s+/g, " ").trim() : "";
+  const source = typeof r.source === "string" ? r.source.replace(/\s+/g, " ").trim() : "";
+  const body = typeof r.body === "string" ? r.body.trim() : "";
+  if (!title) return { error: "צריך כותרת" };
+  if (title.length > 80) return { error: "הכותרת ארוכה מדי (עד 80 תווים)" };
+  if (source.length > 80) return { error: "המקור ארוך מדי (עד 80 תווים)" };
+  if (!body) return { error: "צריך את נוסח השאלה" };
+  if (body.length > 4000) return { error: "השאלה ארוכה מדי (עד 4000 תווים)" };
+  const max_xp = typeof r.max_xp === "number" && Number.isInteger(r.max_xp) ? r.max_xp : NaN;
+  if (!(max_xp >= 0 && max_xp <= 20000)) return { error: "ה-XP המרבי צריך להיות בין 0 ל-20000" };
+  let closes_at: string | null = null;
+  if (typeof r.closes_at === "string" && r.closes_at) {
+    const d = new Date(r.closes_at);
+    if (Number.isNaN(d.getTime())) return { error: "תאריך הסגירה לא תקין" };
+    if (d <= now) return { error: "תאריך הסגירה כבר עבר" };
+    closes_at = d.toISOString();
+  }
+  return { title, source, body, max_xp, closes_at };
+}
+
+export type Grade = { id: number; score: number; xp: number; feedback: string };
+
+/** Checks a grade from the staff screen. */
+export function cleanGrade(v: unknown): Grade | { error: string } {
+  if (!v || typeof v !== "object") return { error: "בקשה לא תקינה" };
+  const r = v as Record<string, unknown>;
+  const int = (x: unknown) => (typeof x === "number" && Number.isInteger(x) ? x : NaN);
+  const id = int(r.id);
+  const score = int(r.score);
+  const xp = int(r.xp);
+  const feedback = typeof r.feedback === "string" ? r.feedback.trim() : "";
+  if (!(id > 0)) return { error: "בקשה לא תקינה" };
+  if (!(score >= 0 && score <= 100)) return { error: "הציון צריך להיות בין 0 ל-100" };
+  if (!(xp >= 0 && xp <= 20000)) return { error: "ה-XP צריך להיות בין 0 ל-20000" };
+  if (feedback.length > 2000) return { error: "ההערה ארוכה מדי (עד 2000 תווים)" };
+  return { id, score, xp, feedback };
+}
+
+/** XP suggested for a score: the same share of the question's maximum. */
+export function suggestedXp(score: number, maxXp: number): number {
+  return Math.round((Math.max(0, Math.min(100, score)) / 100) * maxXp);
+}

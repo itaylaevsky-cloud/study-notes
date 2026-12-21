@@ -5,6 +5,7 @@
 import { readProgress } from "./localProgress";
 import { dayOf, streak } from "./roadmap";
 import type { StreakReport } from "./streakReminder";
+import { streakDays } from "./shop";
 
 const API = "/api/streak-push";
 
@@ -21,7 +22,7 @@ function urlB64ToUint8Array(b64: string): Uint8Array<ArrayBuffer> {
 }
 
 export function currentReport(slug: string): StreakReport {
-  const days = readProgress(slug).days ?? [];
+  const days = streakDays(readProgress(slug));
   const last = [...days].sort().pop() ?? null;
   return { last_day: last, streak: streak(days, dayOf(new Date())) };
 }
