@@ -13,7 +13,9 @@ import { LeagueMedal } from "@/components/LeagueMedal";
 import { LEAGUES } from "@/lib/leagues";
 import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
-import { appName, studentCourse } from "@/lib/mode";
+import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
+import { PRICES, REVIVE_MAX_GAP } from "@/lib/shop";
+import { MAX_PHOTOS } from "@/lib/openQuestion";
 import { staffViewer } from "@/lib/server/staff";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +59,9 @@ export default async function GuidePage() {
   const slug = studentCourse();
   if (!slug) notFound();
   const staff = !!(await staffViewer().catch(() => null));
+  // Students read about the shop once it is on in their course; staff also while it is only in the staging course.
+  const preview = previewCourse();
+  const shop = shopEnabled(slug) || (staff && !!preview && shopEnabled(preview));
   const today = dayOf(new Date());
   const title = appName();
   const lastDays = (n: number, from: number) => Array.from({ length: n }, (_, i) => shift(today, from - i));
@@ -95,6 +100,7 @@ export default async function GuidePage() {
           <li><a href="#map">🗺 המפה והשלבים</a></li>
           <li><a href="#daily">🎯 תרגול יומי ו-XP</a></li>
           <li><a href="#leagues">🏆 ליגות</a></li>
+          {shop && <li><a href="#shop">🛒 החנות והשאלה הפתוחה</a></li>}
           <li><a href="#streak">🔥 הסטריק ופורייה</a></li>
           <li><a href="#screens">📱 איך המסך נראה</a></li>
           <li><a href="#notify">🔔 התראות</a></li>
@@ -122,7 +128,7 @@ export default async function GuidePage() {
 
       <Section id="leagues" icon="🏆" title="ליגות: רימן, לבג ופורייה">
         <p>
-          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. כל שבוע (מיום ראשון עד מוצאי שבת) מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. בסוף השבוע 5 הראשונים עולים ליגה ו-5 האחרונים יורדים. המקום הראשון בכל ליגה הוא המנצח של השבוע: ביום ראשון מתפרסמת הודעה עם פורייה הזהוב, והמנצח מקבל מדליה בצבע הליגה ליד הכינוי (כל ניצחון מוסיף מדליה). הליגות נפתחות ביום ראשון, 20.12.
+          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. כל שבוע (מיום ראשון עד מוצאי שבת) מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. בסוף השבוע 5 הראשונים עולים ליגה ו-5 האחרונים יורדים. המקום הראשון בכל ליגה הוא המנצח של השבוע: ביום ראשון מתפרסמת הודעה עם פורייה הזהוב, והמנצח מקבל מדליה בצבע הליגה ליד הכינוי (כל ניצחון מוסיף מדליה).
         </p>
         <div className="mt-2 flex items-end justify-around text-center text-[12.5px]">
           {([1, 2, 3] as const).map((l) => (
@@ -135,6 +141,23 @@ export default async function GuidePage() {
         </div>
         <p className="text-[13.5px] text-muted">בטבלה רואים רק כינויים. מי שבלמידה רגועה לא משתתף בליגות. גם אנשי הצוות יכולים להצטרף ולהתחרות.</p>
       </Section>
+
+      {shop && (
+        <Section id="shop" icon="🛒" title="החנות והשאלה הפתוחה">
+          <p>
+            ב<b>חנות</b> (הכרטיס במפה) קונים דברים עם ה-XP שצברתם. קנייה יורדת רק מה<b>יתרה</b> בחנות: ה-XP במפה ובליגה לא יורד.
+          </p>
+          <ul className="list-disc space-y-1 ps-5">
+            <li><b>החייאת סטריק ({PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד יומיים אחרי שנשבר.</li>
+            <li><b>פתיחת כל השלבים ({PRICES.unlock} XP):</b> כל המפה נפתחת, בלי לעבור שלב אחרי שלב. קונים פעם אחת.</li>
+            <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. שולחים תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות), והמתרגל בודק ונותן ציון, הערה ו-XP.</li>
+          </ul>
+          <p>
+            <b>שימו לב:</b> הגישה לשאלה הפתוחה נקנית לכל שאלה בנפרד. גם אם שילמתם על השאלה הקודמת, על שאלה חדשה משלמים שוב.
+          </p>
+          <p>ה-XP שמקבלים על שאלה פתוחה נכנס ליתרה ואפשר לקנות איתו בחנות, אבל הוא לא נספר בליגה השבועית. כשעולה שאלה חדשה מופיעה הודעה בראש המפה, ומי שהפעיל תזכורות מקבל גם התראה.</p>
+        </Section>
+      )}
 
       <Section id="streak" icon="🔥" title="הסטריק ופורייה">
         <ul className="list-disc space-y-1 ps-5">
@@ -212,6 +235,7 @@ export default async function GuidePage() {
             <li><b>ליגות:</b> אפשר להצטרף ולהתחרות כמו כולם, או רק לצפות. בלשונית הליגות לוחצים על מדליה כדי לראות כל אחת משלוש הליגות.</li>
             <li><b>כינוי לא מתאים:</b> במסך הצוות ← סטטיסטיקה ← פותחים את הסטודנט ← “איפוס כינוי”.</li>
             <li><b>הודעות:</b> לכל הסטודנטים, לסטודנט מסוים או לאנשי צוות. התראה לטלפון מגיעה רק למי שהפעיל תזכורות, וכרטיס בראש המפה מגיע לכולם.</li>
+            {shop && <li><b>שאלה פתוחה:</b> במסך הצוות ← “שאלה פתוחה” מפרסמים שאלה, קוראים את התשובות ונותנים ציון ו-XP. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה רק אליכם).</li>}
             <li><b>עריכת הסיכום:</b> בדף הסיכום “עריכת הדף”. השינוי מופיע אצל כל הסטודנטים.</li>
           </ul>
         </Section>

@@ -25,7 +25,7 @@ function useToday(): string | null {
 }
 
 /** Before the opening day: a countdown and the explanation, no joining yet. */
-function Locked({ view }: { view: LockedLeagues }) {
+function Locked({ view, shop }: { view: LockedLeagues; shop: boolean }) {
   const [, m, d] = view.opens.split("-");
   const n = view.days_to_open;
   return (
@@ -41,7 +41,7 @@ function Locked({ view }: { view: LockedLeagues }) {
         <p className="mt-2 text-[14px] leading-relaxed opacity-90">כולם מתחילים יחד באותו יום, כדי שלאף אחד לא יהיה פחות זמן. עד אז, הנה איך זה עובד:</p>
       </section>
       <section className={`${card} rise mt-3 p-5`}>
-        <LeaguesInfo />
+        <LeaguesInfo shop={shop} />
       </section>
     </>
   );
@@ -102,7 +102,7 @@ function Join({ onDone, staff, onPeek }: { onDone: () => void; staff: boolean; o
   );
 }
 
-export function LeaguesScreen({ slug }: { slug: string }) {
+export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
   const calm = useCalm();
   const p = useProgress(slug);
   const today = useToday();
@@ -144,7 +144,7 @@ export function LeaguesScreen({ slug }: { slug: string }) {
     );
   if (err) return <p className="mt-8 text-center text-muted">{err}</p>;
   if (!view) return <div className="mt-10 text-center text-muted">טוען את הליגה...</div>;
-  if (view.locked) return <Locked view={view} />;
+  if (view.locked) return <Locked view={view} shop={shop} />;
   if (!view.member && !(view.staff && peek)) return <Join onDone={() => void load()} staff={view.staff} onPeek={() => setPeek(1)} />;
 
   const league = view.league;
@@ -210,7 +210,7 @@ export function LeaguesScreen({ slug }: { slug: string }) {
       <details className={`${card} mt-3 p-4`}>
         <summary className="cursor-pointer text-[15px] font-semibold text-accent">איך עובדות הליגות?</summary>
         <div className="mt-3">
-          <LeaguesInfo />
+          <LeaguesInfo shop={shop} />
         </div>
       </details>
     </>

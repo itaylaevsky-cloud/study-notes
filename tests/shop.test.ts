@@ -1,26 +1,27 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, PRICES, reviveOffer, spentXp, streakDays } from "../src/lib/shop";
-import { cleanProgress, mergeProgress } from "../src/lib/cloudProgress";
+import { weekXp } from "../src/lib/leagues";
+import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openXpId, PRICES, reviveOffer, spentXp, streakDays } from "../src/lib/shop";
+import { cleanProgress, mergeProgress, xpFromLog } from "../src/lib/cloudProgress";
 import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { streak } from "../src/lib/roadmap";
-import { cleanGrade, cleanOpenQuestion, currentQuestion, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
+import { cleanGrade, cleanOpenQuestion, currentQuestion, newQuestionMessage, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
 
 const AT = "2026-12-21T10:00:00.000Z";
 const rich = (days: string[], xp = 6000): Progress => ({ ...EMPTY, days, xpLog: { a: ["2026-12-01", xp] }, xp });
 
 test("balance is earned XP minus purchases", () => {
-  const p = rich([], 1000);
-  assert.equal(balance(p), 1000);
+  const p = rich([], 900);
+  assert.equal(balance(p), 900);
   const r = buy(p, "unlock", "2026-12-21", AT);
   assert.ok("error" in r);
-  const q = rich([], 5200);
+  const q = rich([], 1200);
   const r2 = buy(q, "unlock", "2026-12-21", AT);
   assert.ok("next" in r2);
   assert.equal(balance(r2.next), 200);
   assert.equal(spentXp(r2.next), PRICES.unlock);
   assert.ok(hasUnlockAll(r2.next));
-  assert.equal(r2.next.xp, 5200, "earned XP does not change");
+  assert.equal(r2.next.xp, 1200, "earned XP does not change");
   assert.ok("error" in buy(r2.next, "unlock", "2026-12-21", AT), "cannot buy twice");
 });
 
@@ -92,4 +93,23 @@ test("open question and grade checks", () => {
   assert.deepEqual(cleanGrade({ id: 3, score: 80, xp: 1600, feedback: " ok " }), { id: 3, score: 80, xp: 1600, feedback: "ok" });
   assert.ok("error" in cleanGrade({ id: 3, score: 120, xp: 1 }));
   assert.equal(suggestedXp(75, 2000), 1500);
+});
+
+test("open question XP can be spent but does not count in the league", () => {
+  const xpLog: Progress["xpLog"] = { a: ["2026-12-21", 60], [openXpId(7)]: ["2026-12-21", 400] };
+  const p: Progress = { ...EMPTY, xpLog, ...xpFromLog(xpLog!) };
+  assert.equal(p.xp, 460);
+  assert.equal(balance(p), 460);
+  assert.equal(weekXp(p.xpDays, "2026-12-21"), 60);
+  const merged = mergeProgress({ ...EMPTY, xpLog: { a: ["2026-12-21", 60] } }, { ...EMPTY, xpLog: { [openXpId(7)]: ["2026-12-21", 400] } });
+  assert.equal(balance(merged), 460);
+  assert.equal(weekXp(merged.xpDays, "2026-12-21"), 60);
+});
+
+test("new question message says each question is paid separately and fits the limits", () => {
+  const m = newQuestionMessage({ title: "א".repeat(80), max_xp: 20000 });
+  assert.ok(m.title.length <= 60 && m.body.length <= 300, `${m.title.length} ${m.body.length}`);
+  assert.match(m.body, new RegExp(`${PRICES.open} XP`));
+  assert.match(m.body, /לכל שאלה בנפרד/);
+  assert.ok(!newQuestionMessage({ title: "טור של $$|x|$$", max_xp: 400 }).body.includes("$$"));
 });

@@ -1,5 +1,5 @@
 // The weekly open question on the server (student app): staff publish questions, a student sends one
-// answer per question for 1000 XP (charged in the cloud progress record), staff grade it and the XP
+// answer per question for PRICES.open XP (charged in the cloud progress record), staff grade it and the XP
 // goes back into that record. Tables in migration 019.
 import "server-only";
 import { db, must } from "./db";
@@ -9,8 +9,9 @@ import { sendMessage } from "./messages";
 import { sendPushTo } from "./push";
 import { EMPTY, type Progress } from "../localProgress";
 import { balance, openPurchase, openXpId, PRICES } from "../shop";
-import { currentQuestion, type Grade, type MyAnswer, type NewOpenQuestion, type OpenAnswer, type OpenQuestion } from "../openQuestion";
+import { currentQuestion, newQuestionMessage, type Grade, type MyAnswer, type NewOpenQuestion, type OpenAnswer, type OpenQuestion } from "../openQuestion";
 import { israelDay } from "../streakReminder";
+import { studentCourse } from "../mode";
 
 const Q_COLS = "id, course, title, source, body, max_xp, opens_at, closes_at, created_at";
 const A_COLS = "id, question_id, email, name, body, photos, cost, status, score, xp, feedback, graded_by, graded_at, created_at";
@@ -23,9 +24,21 @@ export async function activeQuestion(course: string): Promise<OpenQuestion | nul
   return currentQuestion(await listQuestions(course, 10), new Date());
 }
 
-export async function publishQuestion(course: string, q: NewOpenQuestion, by: string): Promise<number> {
-  const row = must(await db().from("open_questions").insert({ course, ...q, created_by: by }).select("id").single()) as { id: number };
-  return row.id;
+/**
+ * Publishes a question and tells the students (a card on the map, and a push to phones with reminders on).
+ * The staging course is open to staff only, so there only the publisher gets the message, as a sample.
+ * A message that fails does not undo the question: `notified` is false then.
+ */
+export async function publishQuestion(course: string, q: NewOpenQuestion, by: { email: string; name: string }): Promise<{ id: number; notified: boolean }> {
+  const row = must(await db().from("open_questions").insert({ course, ...q, created_by: by.email }).select("id").single()) as { id: number };
+  try {
+    const to = course === studentCourse() ? null : by.email;
+    await sendMessage({ to, ...newQuestionMessage(q), link: "none", push: true, url: `/c/${course}/shop` }, by);
+    return { id: row.id, notified: true };
+  } catch (e) {
+    console.error("open question message", e);
+    return { id: row.id, notified: false };
+  }
 }
 
 /** Closes a question now (it stays on the staff screen with its answers). */
@@ -65,7 +78,7 @@ export async function answerPhoto(answerId: number, n: number): Promise<{ mime: 
 export type SubmitResult = { ok: true; data: Progress; id: number } | { ok: false; status: number; error: string };
 
 /**
- * Saves a student's answer and charges 1000 XP. The phone's record is merged into the cloud copy first,
+ * Saves a student's answer and charges PRICES.open XP. The phone's record is merged into the cloud copy first,
  * so the balance is checked on everything the student earned; the purchase is then added to that copy
  * and the merged record goes back to the phone.
  */
