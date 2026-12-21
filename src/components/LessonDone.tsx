@@ -4,13 +4,16 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { playChime } from "@/lib/sound";
-import { GOLD_STREAK } from "@/lib/roadmap";
+import { GOLD_STREAK, dayOf, week } from "@/lib/roadmap";
+import { streakDays } from "@/lib/shop";
 import { Fourier } from "./Fourier";
 import { btn, card } from "./ui";
 import type { LessonOutcome } from "@/lib/localProgress";
 import type { Answer } from "@/lib/quiz";
 import { PASS } from "@/lib/roadmap";
 import { useCalm } from "@/lib/useCalm";
+import { useProgress } from "./StudentProgress";
+import { CHEERS, StreakScreen } from "./StreakFlame";
 
 export function LessonDone({
   slug,
@@ -31,12 +34,17 @@ export function LessonDone({
   againHref: string;
 }) {
   const calm = useCalm();
+  const progress = useProgress(slug);
   const [party, setParty] = useState(true);
   const correct = answers.filter((a) => a.correct).length;
   const passed = outcome ? outcome.passed : correct * 100 >= PASS * answers.length;
   const jump = jumpTo !== undefined;
   const headline = jump ? (passed ? `קפצתם ל${jumpTo}!` : "לא הפעם") : daily ? "התרגול היומי הושלם!" : passed ? "השלב הושלם!" : "כמעט...";
-  if (outcome?.firstToday && party && (passed || daily)) return <Celebration streak={outcome.streak} onDone={() => setParty(false)} />;
+  if (outcome?.firstToday && party && (passed || daily)) {
+    // The streak grew today: the flame screen. Calm mode has no streak, so Fourier cheers instead.
+    if (!calm) return <StreakScreen streak={outcome.streak} week={week(streakDays(progress), dayOf(new Date()))} onDone={() => setParty(false)} />;
+    return <Celebration streak={outcome.streak} onDone={() => setParty(false)} />;
+  }
   return (
     <div className={`${card} lesson-done pop relative overflow-hidden p-5 text-center`}>
       {passed && <Confetti />}
@@ -115,16 +123,6 @@ function Confetti() {
     </div>
   );
 }
-
-// Kitschy lines for the first finished task of the day.
-const CHEERS = [
-  "כל הכבוד! אתם כבר בדרך ל-100 באנליזה!",
-  "פורייה גאה בכם. אפילו הטור שלו מתכנס מרוב התרגשות.",
-  "תמשיכו ככה! עוד קצת ואתם מפרקים כל פונקציה לסינוסים.",
-  "עוד יום של תרגול, עוד הרמוניה בחיים.",
-  "הנורמה שלכם עולה, ולא צריך כלל מקבילית כדי לראות את זה.",
-  "וואו. אי שוויון קושי שוורץ לא יכול לחסום אתכם.",
-];
 
 function Celebration({ streak, onDone }: { streak: number; onDone: () => void }) {
   const calm = useCalm();
