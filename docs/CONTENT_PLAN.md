@@ -28,6 +28,7 @@ Use the bank questions as they are (they are the exam style), and write the theo
 | 9 | הקונבולוציה | (live now) | done, copied to staging |
 | 10 | טורי סינוסים וקוסינוסים | (live now) | done, copied to staging |
 | 11 | דעיכת מקדמים (המשפט הראשון והשני) | 2.4 (smooth function decay) + the coefficient decay section | in staging (part 4), session 11, on the map between units 8 and 9 |
+| 12 | התמרת פורייה: ההגדרה | 3.1-3.2 (definition, known transforms, f(ax+b), modulation, Riemann-Lebesgue, continuity; no derivative rules) | in staging, session 12, last on the map (after unit 10) |
 
 Itay's split may not match the tex sections one to one (units 3 and 5 both take from 1.5). Follow the
 unit titles above; when a theorem could sit in two units, put it where the title names it.
@@ -73,6 +74,14 @@ unit titles above; when a theorem could sit in two units, put it where the title
    (30 short questions, 1 figure, 1 widget). Stages: `u11-decay1`, `u11-decay2`, `u11-which`; on the
    map the unit sits right after unit 8 (before convolution), and its sheet sections right after
    "Termwise integration". Bank questions 28 in a stage, 29 at level 4 (with the "add a x" exercise).
+5. Unit 12, the Fourier transform by the definition (Itay's request, 21 Dec 2026).
+   Status: in staging (Dec 2026), waiting for Itay's review on the phone. Only computations by the
+   definition, the table of known transforms (e^{-a|x|}, indicator, Gaussian), stretching and shifting
+   f(ax+b), modulation (e^{icx}, cos, sin) and Riemann-Lebesgue with continuity of the transform. The
+   derivative rules, inverse transform, Plancherel and convolution of the transform are left for later
+   units. Session 12 pushed with `push_package` (44 questions, 6 at level 4, 3 figures, 1 widget). Stages:
+   `u12-def`, `u12-table`, `u12-scale`, `u12-mod`, `u12-rl`; the unit is last on the map (after sine and
+   cosine series, as in harmonic.tex) and its sheet sections are last. Bank questions 43 and 47 in stages.
 
 ## Staging course
 
