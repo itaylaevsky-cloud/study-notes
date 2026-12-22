@@ -50,7 +50,7 @@ export function TestRunner({
   /** Student mode: keep the result on this phone instead of the database. */
   local?: boolean;
   /** Learning path (student mode): a stage quiz, or the daily practice when stage is null. */
-  lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string; roadmap?: Roadmap };
+  lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string; roadmap?: Roadmap; /** The course has prize chests (chest.ts). */ chests?: boolean };
   /** Stage quizzes and daily practice: a calculation question may be skipped (not counted). */
   skipCalc?: boolean;
   /** Tests that mix units: the unit title of each concept, shown above the question (roadmap.ts conceptUnits). */
@@ -85,7 +85,7 @@ export function TestRunner({
   function answer(correct: boolean) {
     // Student app only: the owner's app has no sound setting.
     if (local) void playAnswer(correct);
-    record({ question_id: q.id, concept_key: q.concept_key, correct });
+    record({ question_id: q.id, concept_key: q.concept_key, correct, ...(local ? { at: Date.now() } : {}) });
   }
 
   function skip() {
@@ -102,7 +102,7 @@ export function TestRunner({
   async function save(all: Answer[]) {
     setSaved("saving");
     if (local && lesson) {
-      const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()), lesson.jump);
+      const o = saveLesson(slug, all, lesson.stage, dayOf(new Date()), lesson.jump, lesson.chests);
       setOutcome(o);
       void syncStreak(slug);
       void syncCloud(slug);

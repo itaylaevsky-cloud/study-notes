@@ -1,7 +1,7 @@
 // The weekly open question (student app), the pure parts: what staff type when they publish a question
 // or grade an answer, and which question is the current one. Server side: src/lib/server/openQuestions.ts.
 // Tested in tests/shop.test.ts.
-import { PRICES } from "./shop";
+import { OPEN_MIN_STREAK, PRICES } from "./shop";
 
 export type OpenQuestion = {
   id: number;
@@ -105,7 +105,7 @@ export function newQuestionMessage(q: Pick<NewOpenQuestion, "title" | "max_xp">)
   const name = q.title.includes("$$") ? "" : `"${q.title}". `;
   return {
     title: "שאלה פתוחה חדשה מחכה בחנות",
-    body: `${name}שליחת תשובה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. שימו לב: הגישה נקנית לכל שאלה בנפרד, גם אם כבר שילמתם על שאלה קודמת.`,
+    body: `${name}היא פתוחה למי שיש סטריק של ${OPEN_MIN_STREAK} ימים ומעלה. שליחת תשובה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. שימו לב: הגישה נקנית לכל שאלה בנפרד, גם אם כבר שילמתם על שאלה קודמת.`,
   };
 }
 

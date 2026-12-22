@@ -23,6 +23,9 @@ export const PRICES: Record<ShopItem, number> = { revive: 200, unlock: 1000, ope
 /** Every revival a student buys makes their next one this much dearer. */
 export const REVIVE_STEP = 100;
 
+/** The weekly open question is only for students with a streak of at least this many days. */
+export const OPEN_MIN_STREAK = 3;
+
 /** A streak can be revived when it broke at most this many days in a row ago (missed days). */
 export const REVIVE_MAX_GAP = 3;
 
@@ -67,6 +70,11 @@ export function streakDays(p: Progress): string[] {
 function shift(day: string, n: number): string {
   const [y, m, d] = day.split("-").map(Number);
   return dayOf(new Date(y, m - 1, d + n, 12));
+}
+
+/** Days still missing from the streak the open question needs (0 = it is open). Revived days count. */
+export function openStreakMissing(p: Progress, today: string): number {
+  return Math.max(0, OPEN_MIN_STREAK - streak(streakDays(p), today));
 }
 
 export type ReviveOffer = {

@@ -14,7 +14,8 @@ import { LEAGUES } from "@/lib/leagues";
 import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
-import { PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
+import { OPEN_MIN_STREAK, PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
+import { CHEST_TAPS, PRIZES } from "@/lib/chest";
 import { MAX_PHOTOS } from "@/lib/openQuestion";
 import { staffViewer } from "@/lib/server/staff";
 
@@ -100,7 +101,7 @@ export default async function GuidePage() {
           <li><a href="#map">🗺 המפה והשלבים</a></li>
           <li><a href="#daily">🎯 תרגול יומי ו-XP</a></li>
           <li><a href="#leagues">🏆 ליגות</a></li>
-          {shop && <li><a href="#shop">🛒 החנות והשאלה הפתוחה</a></li>}
+          {shop && <li><a href="#shop">🛒 תיבות פרס, חנות ושאלה פתוחה</a></li>}
           <li><a href="#streak">🔥 הסטריק ופורייה</a></li>
           <li><a href="#screens">📱 איך המסך נראה</a></li>
           <li><a href="#notify">🔔 התראות</a></li>
@@ -143,14 +144,17 @@ export default async function GuidePage() {
       </Section>
 
       {shop && (
-        <Section id="shop" icon="🛒" title="החנות והשאלה הפתוחה">
+        <Section id="shop" icon="🛒" title="תיבות פרס, החנות והשאלה הפתוחה">
+          <p>
+            <b>תיבת פרס 🎁:</b> כשעוברים שלב במפה בפעם הראשונה מקבלים תיבה. {CHEST_TAPS} הקשות פותחות אותה, ובפנים בוסט XP אקראי: {PRIZES.map((z) => `פי ${z.x} ל-${z.min} דקות (${Math.round(z.chance * 100)}%)`).join(", ")}. הזמן רץ מרגע הפתיחה, וכל תשובה נכונה בזמן הזה שווה יותר. התוספת נכנסת ל-XP וליתרה בחנות, ולא נספרת בליגה. תיבה שלא פתחתם מחכה במפה.
+          </p>
           <p>
             ב<b>חנות</b> (הכרטיס במפה) קונים דברים עם ה-XP שצברתם. קנייה יורדת רק מה<b>יתרה</b> בחנות: ה-XP במפה ובליגה לא יורד.
           </p>
           <ul className="list-disc space-y-1 ps-5">
             <li><b>החייאת סטריק (מ-{PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד יומיים אחרי שנשבר. כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</li>
             <li><b>פתיחת כל השלבים ({PRICES.unlock} XP):</b> כל המפה נפתחת, בלי לעבור שלב אחרי שלב. קונים פעם אחת.</li>
-            <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. שולחים תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות), והמתרגל בודק ונותן ציון, הערה ו-XP.</li>
+            <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. שולחים תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות), והמתרגל בודק ונותן ציון, הערה ו-XP. היא פתוחה רק למי שיש <b>סטריק של {OPEN_MIN_STREAK} ימים ומעלה</b>.</li>
           </ul>
           <p>
             <b>שימו לב:</b> הגישה לשאלה הפתוחה נקנית לכל שאלה בנפרד. גם אם שילמתם על השאלה הקודמת, על שאלה חדשה משלמים שוב.

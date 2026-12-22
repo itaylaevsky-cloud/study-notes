@@ -1,5 +1,5 @@
 // Small sounds made on the fly with Web Audio (no audio files): a stage opening, a right or wrong
-// answer, a finished lesson, a longer streak (grander with a golden Fourier), a finished unit, and a
+// answer, a finished lesson, the taps on a prize chest and its opening (richer for a rarer prize), a longer streak (grander with a golden Fourier), a finished unit, and a
 // worried ticking clock when the streak is about to break. Off when the "sounds" display setting is off.
 // Phones only allow sound after the user has touched the page, so playing may silently do nothing.
 import { readPrefs } from "./prefs";
@@ -114,6 +114,22 @@ export const SOUNDS = {
     note(a, t, { f: 146.83, at: hit + 0.62, len: 1.4, vol: 0.12 });
     [1174.66, 1479.98, 1760, 1479.98, 2349.32].forEach((f, i) => note(a, t, { f, at: hit + 0.85 + i * 0.1, len: 0.5, vol: 0.022 }));
   },
+  /** A tap on a prize chest: a wooden knock and a small rattle, higher on the second tap. */
+  chestTap(a: BaseAudioContext, t: number, step = 1) {
+    const up = step > 1 ? 1.33 : 1;
+    note(a, t, { f: 130.81 * up, at: 0, len: 0.16, vol: 0.24, attack: 0.004, cut: 900 });
+    note(a, t, { f: 261.63 * up, at: 0, len: 0.09, vol: 0.1, type: "triangle", attack: 0.004, cut: 1500 });
+    for (let k = 0; k < 2 + step; k++) note(a, t, { f: (k % 2 ? 987.77 : 1174.66) * up, at: 0.09 + k * 0.06, len: 0.08, vol: 0.03, type: "triangle", attack: 0.004, cut: 3000 });
+  },
+  /** The chest opens: a breath of air, a chord, and a run of sparkles that is longer for a rarer prize. */
+  chestOpen(a: BaseAudioContext, t: number, tier = 1) {
+    whoosh(a, t, 0.22, 0.07);
+    note(a, t, { f: 98, at: 0.2, len: 0.7, vol: 0.2 });
+    const chord = [392, 493.88, 587.33, 783.99, 987.77].slice(0, 2 + tier);
+    for (const f of chord) note(a, t, { f, at: 0.2, len: 1 + tier * 0.3, vol: 0.075, type: "triangle", attack: 0.02, cut: 2600 });
+    if (tier > 1) for (const f of [523.25, 659.25, 783.99, 1046.5].slice(0, 1 + tier)) note(a, t, { f, at: 0.55, len: 1.4, vol: 0.055, type: "triangle", attack: 0.02, cut: 2800 });
+    [783.99, 987.77, 1174.66, 1567.98, 1174.66, 1567.98, 1975.53, 2349.32].slice(0, 2 + tier * 2).forEach((f, i) => note(a, t, { f, at: 0.42 + i * 0.09, len: 0.45, vol: 0.03, cut: 5000 }));
+  },
   /** A whole unit is finished: a small fanfare that ends on a chord. */
   unit(a: BaseAudioContext, t: number) {
     note(a, t, { f: 523.25, at: 0, len: 0.16, vol: 0.1, type: "triangle" });
@@ -150,6 +166,8 @@ export const playAlarm = () => play(SOUNDS.alarm);
 export const playLessonDone = () => play(SOUNDS.lesson);
 export const playStreak = (gold: boolean) => play((a, t) => SOUNDS.streak(a, t, gold));
 export const playAnswer = (correct: boolean) => play(correct ? SOUNDS.right : SOUNDS.wrong);
+export const playChestTap = (step: number) => play((a, t) => SOUNDS.chestTap(a, t, step));
+export const playChestOpen = (tier: number) => play((a, t) => SOUNDS.chestOpen(a, t, tier));
 export const playStart = () => play(SOUNDS.start);
 export const playFanfare = () => play(SOUNDS.unit);
 

@@ -36,6 +36,7 @@ export function Lesson({
   pool,
   concepts,
   preview = false,
+  chests = false,
 }: {
   slug: string;
   roadmap: Roadmap;
@@ -46,6 +47,8 @@ export function Lesson({
   concepts: Concepts;
   /** Staff preview of the staging course: every stage is open. */
   preview?: boolean;
+  /** Passing the stage for the first time wins a prize chest (chest.ts). */
+  chests?: boolean;
 }) {
   const p = useProgress(slug);
   const passed = new Set(Object.keys(p.stages ?? {}));
@@ -71,7 +74,7 @@ export function Lesson({
       </div>
     );
 
-  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title, roadmap }} skipCalc />;
+  if (quiz) return <TestRunner key={round} slug={slug} kind="review" title={title} questions={quiz} concepts={concepts} againHref={`/c/${slug}/learn/${stage.key}`} local lesson={{ stage: stage.key, title, roadmap, chests }} skipCalc />;
 
   const total = cards.length;
   const startQuiz = () => {

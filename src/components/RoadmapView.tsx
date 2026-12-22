@@ -18,6 +18,8 @@ import { MessagesBanner } from "./MessagesBanner";
 import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
 import { balance, hasUnlockAll, reviveOffer, streakDays } from "@/lib/shop";
+import { BoostPill, ChestCard, ChestScreen } from "./PrizeChest";
+import { waitingChest, type Chest } from "@/lib/chest";
 import { FlameSvg } from "./StreakFlame";
 
 // Sideways offset of the nodes along the path (a gentle S curve).
@@ -144,12 +146,18 @@ export function RoadmapView({
     if (today && !preview) void reportProgress(slug, p, today);
   }, [slug, p, today, calm, preview, synced]);
   useUnitTint();
+  // A chest won and not opened yet (the app was closed at the end of the stage).
+  const waiting = shop ? waitingChest(p) : null;
+  const [chest, setChest] = useState<{ key: string; chest: Chest } | null>(null);
   const starts = roadmap.units.map((_, ui) => roadmap.units.slice(0, ui).reduce((a, u) => a + u.stages.length, 0));
 
   return (
     <>
       <MessagesBanner />
       <MapHero igniteKey={slug} title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} calm={calm} />
+      <BoostPill slug={slug} />
+      {waiting && <ChestCard onOpen={() => setChest(waiting)} />}
+      {chest && <ChestScreen slug={slug} stage={chest.key} chest={chest.chest} onDone={() => setChest(null)} />}
 
       {!calm && today && !doneToday && run > 0 && <StreakAlarm streak={run} href={passed.size ? `/c/${slug}/learn/daily` : `/c/${slug}/learn/${current ?? stages[0]?.key}`} />}
       {!calm && today && days.length > 0 && <ReminderOffer slug={slug} />}
