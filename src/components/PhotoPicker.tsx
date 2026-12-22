@@ -4,6 +4,7 @@
 // one button opens the camera, one the gallery. Each photo is shrunk on the phone before it is kept.
 import { useState } from "react";
 import { btn } from "./ui";
+import { ZoomImage } from "./ZoomImage";
 import { MAX_PHOTOS, MAX_PHOTO_BYTES } from "@/lib/openQuestion";
 
 export type Photo = { blob: Blob; url: string };
@@ -109,10 +110,7 @@ export function QuestionPhotos({ id, count }: { id: number; count: number }) {
   return (
     <div className="mt-2 space-y-2">
       {Array.from({ length: count }, (_, n) => (
-        <a key={n} href={`/api/open/question/${id}/${n}`} target="_blank" rel="noreferrer" className="block">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/api/open/question/${id}/${n}`} alt={`תמונה ${n + 1} של השאלה`} className="w-full rounded-lg bg-white ring-1 ring-line" />
-        </a>
+        <ZoomImage key={n} src={`/api/open/question/${id}/${n}`} alt={`תמונה ${n + 1} של השאלה`} className="w-full rounded-lg bg-white ring-1 ring-line" />
       ))}
     </div>
   );

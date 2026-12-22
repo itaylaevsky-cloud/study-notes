@@ -18,6 +18,7 @@ import { cleanProgress, mergeProgress } from "@/lib/cloudProgress";
 import { balance, hasUnlockAll, OPEN_MIN_STREAK, openStreakMissing, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
 import { dayOf, streak } from "@/lib/roadmap";
 import { MAX_ANSWER, MAX_PHOTOS, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { ZoomImage } from "./ZoomImage";
 
 function useToday(): string | null {
   return useSyncExternalStore(
@@ -243,8 +244,7 @@ function AnswerCard({ a }: { a: MyAnswer }) {
         {a.photos > 0 && (
           <div className="mt-2 flex gap-2 overflow-x-auto">
             {Array.from({ length: a.photos }, (_, n) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={n} src={`/api/open/photo/${a.id}/${n}`} alt={`תמונה ${n + 1}`} className="h-28 rounded-lg ring-1 ring-line" />
+              <ZoomImage key={n} src={`/api/open/photo/${a.id}/${n}`} alt={`תמונה ${n + 1}`} className="h-28 rounded-lg ring-1 ring-line" buttonClassName="shrink-0" />
             ))}
           </div>
         )}

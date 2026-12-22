@@ -9,6 +9,7 @@ import { appendPhotos, PhotoPicker, QuestionPhotos, type Photo } from "./PhotoPi
 import { btn, card, field } from "./ui";
 import { suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { PRICES } from "@/lib/shop";
+import { ZoomImage } from "./ZoomImage";
 
 export type OpenCourseData = { slug: string; label: string; questions: OpenQuestion[]; answers: OpenAnswer[] };
 
@@ -117,10 +118,7 @@ function AnswerLine({ a, maxXp, onDone }: { a: OpenAnswer; maxXp: number; onDone
       {a.photos > 0 && (
         <div className="mt-2 space-y-2">
           {Array.from({ length: a.photos }, (_, n) => (
-            <a key={n} href={`/api/open/photo/${a.id}/${n}`} target="_blank" rel="noreferrer" className="block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/api/open/photo/${a.id}/${n}`} alt={`תמונה ${n + 1}`} className="w-full rounded-lg ring-1 ring-line" loading="lazy" />
-            </a>
+            <ZoomImage key={n} src={`/api/open/photo/${a.id}/${n}`} alt={`תמונה ${n + 1}`} className="w-full rounded-lg ring-1 ring-line" lazy />
           ))}
         </div>
       )}
