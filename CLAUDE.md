@@ -62,7 +62,7 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Feedback (student app): settings has a text box (`FeedbackForm`) -> `/api/feedback` -> `study.feedback` (up to 2000 characters, 10 a day per email), read only on the staff screen (mark read, delete).
 - Privacy policy `/privacy` (open without sign-in; Google needs its URL to publish the sign-in), linked from the student login and settings.
 - Copyright line `Copyright` (ui.tsx) on the student login, settings and guide: © 2026 איתי לאבסקי.
-- Guide (`/guide`, student mode only): how the map, stages, stars, daily practice, XP, streak, Fourier, notifications and notes work, drawn with the real components and made-up numbers (`MapHero`, `StreakAlarm preview`). Linked from settings and under the daily practice on the map.
+- Guide (`/guide`, student mode only; update it with every new student feature; its menu section is drawn from `src/lib/tabs.ts`, the same list as the tab bar): how the map, stages, stars, daily practice, XP, streak, Fourier, notifications and notes work, drawn with the real components and made-up numbers (`MapHero`, `StreakAlarm preview`). Linked from settings and under the daily practice on the map.
 - PDF: students can view and download; they can start a build only when the PDF is missing or older than the sheet. The Action gets `target: student` and uses the repo secrets `STUDENT_SUPABASE_URL` / `STUDENT_SUPABASE_SECRET_KEY` (never falls back to the main database).
 
 ## Full course update, part 0 (infrastructure)
@@ -136,11 +136,11 @@ npm run build
 15. Small fixes: box titles, staff in leagues, staff guide section, tab loading bar, staff-to-staff messages, wider backdrop (done).
 16. Leagues lock until 20.12, explanation page, weekly winners announcement and win medals (done).
 17. Staff sign-in with a code by email for tauex addresses (done).
-18. Full course update: all units in order in a staging course, theorem questions, new question kinds, cloud progress, new unlock rule. Plan and status: `docs/CONTENT_PLAN.md` (read it first in every chat about this update). Part 0 (infrastructure) code done, see below.
-19. Shop (streak revival, open every stage) and weekly open question with staff grading (code done; on in the staging course only).
+18. Full course update (done): all units in order, built in a staging course, theorem questions, new question kinds, cloud progress, new unlock rule. Plan and status: `docs/CONTENT_PLAN.md` (read it first in every chat about this update). Released to students on 22 Dec 2026: the live course has 12 units, the old one is `harmonic-analysis-archive-2`, and there is no staging course until a new `-next` one is created.
+19. Shop (streak revival, open every stage) and weekly open question with staff grading (done, live since 22 Dec 2026).
 20. Polish: formula fixes, small sounds, unit finish animation with the way to the next stage (code done).
 21. Softer sounds and a streak sound, shop notices and rising revival price, open question as photos, questions that stand alone (code done).
-22. Prize chests with XP boosts at the end of a stage, open question only from a 3 day streak (code done; on in the staging course only).
+22. Prize chests with XP boosts at the end of a stage, open question only from a 3 day streak (done, live since 22 Dec 2026).
 
 ## Environment variables
 

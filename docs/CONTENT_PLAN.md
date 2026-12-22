@@ -1,5 +1,8 @@
 # FourierLingo: full course update (Dec 2026)
 
+**Released to students on 22 Dec 2026, 20:50.** Itay approved every unit. "In staging" and "waiting for
+Itay's review" below describe the time before the release.
+
 The student app (Harmonic Analysis) now has 2 units (convolution, sine/cosine series). The goal of this
 update is the whole course in order, released at once. Work it in parts, one part per chat. Each chat:
 read this file and CLAUDE.md, do its part only, update the "Status" column, commit.

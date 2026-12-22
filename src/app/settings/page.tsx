@@ -31,7 +31,7 @@ export default async function SettingsPage() {
           <span className="text-2xl" aria-hidden>📖</span>
           <span className="min-w-0 flex-1">
             <span className="block text-[17px] font-bold text-accent">מדריך לאפליקציה</span>
-            <span className="block text-[13.5px] text-muted">שלבים, כוכבים, סטריק, התראות והערות בסיכום</span>
+            <span className="block text-[13.5px] text-muted">{shopEnabled(student) ? "שלבים, סטריק, תיבות פרס, חנות, ליגות והתראות" : "שלבים, כוכבים, סטריק, התראות והערות בסיכום"}</span>
           </span>
           <span className="text-muted">‹</span>
         </Link>
