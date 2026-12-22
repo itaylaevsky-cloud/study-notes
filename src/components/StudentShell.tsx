@@ -5,19 +5,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { unlockAudio } from "@/lib/sound";
+import { tabsFor, type Tab } from "@/lib/tabs";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-
-type Tab = { key: "map" | "sheet" | "shop" | "leagues" | "settings"; label: string; icon: string; href: string };
-
-export function tabsFor(slug: string, shop: boolean): Tab[] {
-  return [
-    { key: "map", label: "מפה", icon: "🗺️", href: `/c/${slug}` },
-    { key: "sheet", label: "סיכום", icon: "📖", href: `/c/${slug}/sheet` },
-    ...(shop ? [{ key: "shop" as const, label: "חנות", icon: "🛒", href: `/c/${slug}/shop` }] : []),
-    { key: "leagues", label: "ליגות", icon: "🏆", href: "/leagues" },
-    { key: "settings", label: "הגדרות", icon: "⚙️", href: "/settings" },
-  ];
-}
 
 /** Which tab a path belongs to, or null where the bar is hidden (lessons, tests, sign-in). */
 export function tabOf(path: string, slug: string): Tab["key"] | null {

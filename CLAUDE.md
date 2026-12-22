@@ -62,7 +62,7 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Feedback (student app): settings has a text box (`FeedbackForm`) -> `/api/feedback` -> `study.feedback` (up to 2000 characters, 10 a day per email), read only on the staff screen (mark read, delete).
 - Privacy policy `/privacy` (open without sign-in; Google needs its URL to publish the sign-in), linked from the student login and settings.
 - Copyright line `Copyright` (ui.tsx) on the student login, settings and guide: © 2026 איתי לאבסקי.
-- Guide (`/guide`, student mode only): how the map, stages, stars, daily practice, XP, streak, Fourier, notifications and notes work, drawn with the real components and made-up numbers (`MapHero`, `StreakAlarm preview`). Linked from settings and under the daily practice on the map.
+- Guide (`/guide`, student mode only; update it with every new student feature; its menu section is drawn from `src/lib/tabs.ts`, the same list as the tab bar): how the map, stages, stars, daily practice, XP, streak, Fourier, notifications and notes work, drawn with the real components and made-up numbers (`MapHero`, `StreakAlarm preview`). Linked from settings and under the daily practice on the map.
 - PDF: students can view and download; they can start a build only when the PDF is missing or older than the sheet. The Action gets `target: student` and uses the repo secrets `STUDENT_SUPABASE_URL` / `STUDENT_SUPABASE_SECRET_KEY` (never falls back to the main database).
 
 ## Full course update, part 0 (infrastructure)

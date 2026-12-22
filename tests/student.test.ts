@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { blockedForStudents, otherCourse, shopEnabled } from "../src/lib/mode";
-import { tabOf, tabsFor } from "../src/components/StudentShell";
+import { tabOf } from "../src/components/StudentShell";
+import { tabsFor } from "../src/lib/tabs";
 import { EMPTY, applyAnswers } from "../src/lib/localProgress";
 
 test("student mode blocks owner tools only", () => {
