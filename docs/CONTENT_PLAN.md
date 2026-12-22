@@ -21,7 +21,7 @@ Use the bank questions as they are (they are the exam style), and write the theo
 | 2 | הנורמה | 1.2 (archive) | copied to staging (part 0) |
 | 3 | משפטי היסוד: קושי-שוורץ, הלמה של רימן-לבג | 1.2 (Cauchy-Schwarz), 1.5 (Bessel, Riemann-Lebesgue, around line 1573-1770) | in staging (part 1), session 3 |
 | 4 | משפט הקירוב הטוב ביותר | 1.3-1.4 (orthogonal systems, projections) | in staging (part 1), session 4 |
-| 5 | מערכות אורתונורמליות, סגירות, אי שוויון בסל, שוויון פרסבל | 1.5 + 2.2 | in staging (part 2), session 5 |
+| 5 | התכנסות בנורמה, אי שוויון בסל, שוויון פרסבל (22.12: סגירות, שלמות, הילברט וקושי ירדו) | 1.5 + 2.2 | in staging (part 2), session 5 |
 | 6 | טורי פורייה קלאסיים | 2.1 | in staging (part 2), session 6 |
 | 7 | משפט דיריכלה וגרעין דיריכלה | 2.3 | in staging (part 3), session 7 |
 | 8 | התכנסות במ"ש, גזירה ואינטגרציה איבר איבר | 2.4 (without coefficient decay, unit 11) | in staging (part 3), session 8 |
@@ -57,6 +57,12 @@ unit titles above; when a theorem could sit in two units, put it where the title
    12, 14-20, 23 in stages (14 and 23 with a hint), 21, 22, 24, 25 at level 4. The "which point to plug
    in for the Dirichlet sum" question waits for unit 7, where Dirichlet's theorem is taught. A new sheet
    version puts the sections in course order (units 1-6, then 9-10).
+   22 Dec 2026: Itay took closed / complete systems, Hilbert and Banach spaces and the Cauchy sequence
+   definition off the syllabus (students only need to know the names). Unit 5 is now "אי שוויון בסל ופרסבל":
+   stages `u5-conv` (convergence in norm), `u5-bessel`, `u5-parseval-l2` (abstract Parseval and Parseval in
+   L2); 24 questions. Removed: stages `u5-closed`, `u5-parseval`, concepts `hilbert-space`,
+   `closed-complete`. Sheet version 16. The rows before the change are in the student database,
+   `study.settings` key `backup-unit5-20261222`.
 3. Units 7 and 8.
    Status: in staging (Dec 2026), waiting for Itay's review on the phone. Itay chose the tex order:
    unit 7 = Dirichlet's theorem and the Dirichlet kernel (2.3), unit 8 = uniform convergence, termwise
