@@ -60,6 +60,14 @@ test("staff numbers: who signed in, practised, and where they are", () => {
   assert.equal(row("c@x.il").logins, 0);
 });
 
+test("a student who started in the middle of the map is shown at the stage after the furthest one", () => {
+  const stage = (key: string) => ({ key, title: key, concepts: [] });
+  const roadmap: Roadmap = { units: [{ title: "new", stages: [stage("u1")] }, { title: "old", stages: [stage("conv-1"), stage("conv-2")] }] };
+  const roster = [{ email: "a@x.il", first_name: "a", last_name: "a", role: "student" }];
+  const progress = [{ email: "a@x.il", xp: 0, streak: 0, practice_days: 1, lessons: 1, days: [], calm: false, stages: { "conv-1": 3 }, last_day: "2026-12-17" }];
+  assert.equal(buildStats(roadmap, roster, [], progress, "2026-12-17").rows[0].at_stage, "conv-2");
+});
+
 test("one row per student from all devices; the old single report counts only alone", () => {
   const dev = (email: string, device: string, r: Partial<DeviceReport>): DeviceReport => ({
     email, device, updated_at: "2026-12-17T10:00:00Z", stages: {}, xp: 0, streak: 0, last_day: null, practice_days: 0, lessons: 0, days: [], calm: false, ...r,

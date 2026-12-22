@@ -1,7 +1,7 @@
 // Student app staff tools, the pure parts: checking a phone's progress report, reading emails typed
 // into the course list, and the numbers on the staff screen. No Next or database imports (tests use it).
 import type { Progress } from "./localProgress";
-import { streak as streakOf, type Roadmap } from "./roadmap";
+import { currentStage, streak as streakOf, type Roadmap } from "./roadmap";
 import { streakDays } from "./shop";
 
 export type ProgressReport = {
@@ -137,7 +137,7 @@ export type StudentRow = {
   last_login: string | null;
   logins: number;
   progress: ProgressReport | null;
-  /** Title of the first stage not passed yet, "סיימו הכל", or null without progress. */
+  /** Title of the stage the map points at (currentStage), "סיימו הכל", or null without progress. */
   at_stage: string | null;
   /** League nickname and league, when the student joined the leagues. */
   nickname?: string;
@@ -193,7 +193,8 @@ export function buildStats(
     const { email: _email, ...rest } = p;
     void _email;
     row.progress = rest;
-    const next = order.find((s) => !(s.key in rest.stages));
+    const at = roadmap ? currentStage(roadmap, new Set(Object.keys(rest.stages))) : undefined;
+    const next = order.find((s) => s.key === at);
     row.at_stage = order.length ? (next ? next.title : "סיימו הכל") : null;
   }
   const rows = [...byEmail.values()];

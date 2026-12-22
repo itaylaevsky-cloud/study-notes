@@ -518,7 +518,7 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
   height: 124vh;
   display: block;
   transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
-  transform: translateX(calc(var(--tab-i, 0) * 5%));
+  transform: translateX(calc(var(--tab-i, 0) * 3.75%));
 }
 .bd-band-low { top: 124vh; height: var(--bd-extra); }
 /* Tint of the tab, or on the map the colour of the unit on screen (--unit-tint, set by RoadmapView).
@@ -547,8 +547,9 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
 :root { transition: --unit-tint 0.9s ease; }
 :root[data-tab="map"] { --tab-tint: #6d4ae0; --tab-i: 0; }
 :root[data-tab="sheet"] { --tab-tint: #1d7fd1; --tab-i: 1; }
-:root[data-tab="leagues"] { --tab-tint: #e0a100; --tab-i: 2; }
-:root[data-tab="settings"] { --tab-tint: #0f8f82; --tab-i: 3; }
+:root[data-tab="shop"] { --tab-tint: #d8572a; --tab-i: 2; }
+:root[data-tab="leagues"] { --tab-tint: #e0a100; --tab-i: 3; }
+:root[data-tab="settings"] { --tab-tint: #0f8f82; --tab-i: 4; }
 [data-motion="off"] .bd-strip, [data-motion="off"] .bd-band { transform: none !important; transition: none; }
 @media (prefers-reduced-motion: reduce) { .bd-strip, .bd-band { transform: none !important; transition: none; } }
 
@@ -592,7 +593,6 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 25%;
   border-radius: 14px;
   background: var(--accent-soft);
   transition: transform 0.38s cubic-bezier(0.3, 1.25, 0.5, 1);

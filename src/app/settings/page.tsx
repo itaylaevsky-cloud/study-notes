@@ -4,7 +4,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DisplaySettings } from "@/components/DisplaySettings";
-import { getRules } from "@/lib/server/study";
+import { getCourse, getRules } from "@/lib/server/study";
 import { previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { CloudStatus, ResetProgress } from "@/components/StudentProgress";
 import { StreakReminderToggle } from "@/components/StreakAlarm";
@@ -22,6 +22,8 @@ export default async function SettingsPage() {
     // the streak reminder, feedback to the staff, and this phone's progress.
     const me = await viewer().catch(() => null);
     const unread = me?.staff ? await unreadFeedback().catch(() => 0) : 0;
+    // The preview link only while a staging course exists (after a release there is none).
+    const preview = me?.staff && previewCourse() ? await getCourse(previewCourse()!).catch(() => null) : null;
     return (
       <main>
         <TopBar title="הגדרות" />
@@ -53,8 +55,8 @@ export default async function SettingsPage() {
             <span className="text-muted">‹</span>
           </Link>
         )}
-        {me?.staff && previewCourse() && (
-          <Link href={`/c/${previewCourse()}`} className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+        {preview && (
+          <Link href={`/c/${preview.slug}`} className={`${card} lift mb-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
             <span className="text-2xl" aria-hidden>🧪</span>
             <span className="min-w-0 flex-1">
               <span className="block text-[17px] font-bold text-accent">תצוגה מקדימה: הקורס המעודכן</span>
