@@ -97,6 +97,7 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 - Formulas: any text that may hold `$$` must go through `Md` / `MdInline` (glossary and widget hints once did not). `tablePipes` (`mathBlocks.ts`) turns `|` inside a formula in a table row into `\vert`, or the table splits in the middle of the formula; used by the app and the PDF.
 - Tests that mix units (review test, daily practice, jump test) show the question's unit above it (`conceptUnits` in `roadmap.ts`). Every question must still stand alone: name the theorem and say what it states, define every symbol, never "theorem 1" or "the same series". The coefficient decay theorems are called "משפט הדעיכה" (smooth, so the coefficients decay) and "משפט החלקות" (the coefficients decay, so it is smooth).
 - The student app's cheat sheet has no lecture / recitation filter (it is one summary); the owner's app keeps it.
+- Images (question and answer photos, sheet figures) open full screen inside the app with `ZoomImage.tsx`, never in a new tab: an installed app has no way back from a raw file.
 - Staff reach the weekly open question from settings too ("שאלה פתוחה של השבוע" -> `/staff?tab=open`).
 
 ## Stack
