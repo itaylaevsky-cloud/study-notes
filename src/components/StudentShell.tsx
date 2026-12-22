@@ -1,18 +1,19 @@
 "use client";
 
-// Student app shell: the bottom tab bar (map, summary, leagues, settings), the slide-in of a page
+// Student app shell: the bottom tab bar (map, summary, shop where it is on, leagues, settings), the slide-in of a page
 // coming from another tab, and the backdrop's scroll parallax and per-tab tint (data-tab on <html>).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { unlockAudio } from "@/lib/sound";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-type Tab = { key: "map" | "sheet" | "leagues" | "settings"; label: string; icon: string; href: string };
+type Tab = { key: "map" | "sheet" | "shop" | "leagues" | "settings"; label: string; icon: string; href: string };
 
-export function tabsFor(slug: string): Tab[] {
+export function tabsFor(slug: string, shop: boolean): Tab[] {
   return [
     { key: "map", label: "מפה", icon: "🗺️", href: `/c/${slug}` },
     { key: "sheet", label: "סיכום", icon: "📖", href: `/c/${slug}/sheet` },
+    ...(shop ? [{ key: "shop" as const, label: "חנות", icon: "🛒", href: `/c/${slug}/shop` }] : []),
     { key: "leagues", label: "ליגות", icon: "🏆", href: "/leagues" },
     { key: "settings", label: "הגדרות", icon: "⚙️", href: "/settings" },
   ];
@@ -21,22 +22,23 @@ export function tabsFor(slug: string): Tab[] {
 /** Which tab a path belongs to, or null where the bar is hidden (lessons, tests, sign-in). */
 export function tabOf(path: string, slug: string): Tab["key"] | null {
   const base = `/c/${slug}`;
-  if (path === base || path === "/" || path === `${base}/shop`) return "map";
+  if (path === base || path === "/") return "map";
+  if (path === `${base}/shop`) return "shop";
   if (path === `${base}/sheet` || path === `${base}/pdf`) return "sheet";
   if (path === "/leagues") return "leagues";
   if (path === "/settings" || path === "/guide" || path === "/staff") return "settings";
   return null;
 }
 
-const ORDER = ["map", "sheet", "leagues", "settings"];
+const ORDER = ["map", "sheet", "shop", "leagues", "settings"];
 let lastTab: string | null = null;
 
-export function StudentShell({ slug: live, preview, children }: { slug: string; preview?: string | null; children: ReactNode }) {
+export function StudentShell({ slug: live, preview, shops, children }: { slug: string; preview?: string | null; /** Courses where the shop is on (mode.ts shopEnabled). */ shops: string[]; children: ReactNode }) {
   const path = usePathname();
   // Inside the staff preview of the staging course, the map and summary tabs stay in that course.
   const slug = preview && (path === `/c/${preview}` || path.startsWith(`/c/${preview}/`)) ? preview : live;
   const tab = tabOf(path, slug);
-  const tabs = tabsFor(slug);
+  const tabs = tabsFor(slug, shops.includes(slug));
 
   // Slide direction: from the side of the tab we came from (RTL: later tabs are to the left).
   const from = lastTab;
@@ -78,7 +80,7 @@ export function StudentShell({ slug: live, preview, children }: { slug: string; 
     setPending(null);
   }
 
-  const i = tab ? ORDER.indexOf(pending ?? tab) : -1;
+  const i = tab ? tabs.findIndex((t) => t.key === (pending ?? tab)) : -1;
   return (
     <>
       {pending && <div className="tab-loading" role="progressbar" aria-label="טוען" />}
@@ -90,7 +92,7 @@ export function StudentShell({ slug: live, preview, children }: { slug: string; 
           <div className="h-20" aria-hidden />
           <nav className="tab-bar" aria-label="ניווט">
             <div className="relative mx-auto flex max-w-2xl">
-              <span className="tab-pill" style={{ insetInlineStart: 0, transform: `translateX(${-i * 100}%)` }} aria-hidden />
+              <span className="tab-pill" style={{ insetInlineStart: 0, width: `${100 / tabs.length}%`, transform: `translateX(${-i * 100}%)` }} aria-hidden />
               {tabs.map((t) => (
                 <Link
                   key={t.key}

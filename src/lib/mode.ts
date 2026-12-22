@@ -19,14 +19,14 @@ export function previewCourse(): string | null {
 }
 
 /**
- * The shop and the weekly open question (student app). On for the courses listed in SHOP_COURSES
- * (comma separated); without it only in the staging course, so it can be tried before students see it.
+ * The shop and the weekly open question (student app). On for the live course and the staging course.
+ * SHOP_COURSES (comma separated slugs) narrows it; "none" turns it off everywhere without a code change.
  */
 export function shopEnabled(slug: string): boolean {
   if (!studentCourse()) return false;
   const list = process.env.SHOP_COURSES?.trim();
   if (list) return list.split(",").map((s) => s.trim()).includes(slug);
-  return slug === previewCourse();
+  return slug === studentCourse() || slug === previewCourse();
 }
 
 /** Paths that do not exist in student mode (owner tools and server-side progress). The hand edit of the

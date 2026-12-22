@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { blockedForStudents, otherCourse } from "../src/lib/mode";
+import { blockedForStudents, otherCourse, shopEnabled } from "../src/lib/mode";
+import { tabOf, tabsFor } from "../src/components/StudentShell";
 import { EMPTY, applyAnswers } from "../src/lib/localProgress";
 
 test("student mode blocks owner tools only", () => {
@@ -46,4 +47,28 @@ test("device progress keeps the last 30 tests", () => {
   for (let i = 0; i < 35; i++) p = applyAnswers(p, [{ question_id: "a", concept_key: "k", correct: true }], "review", String(i));
   assert.equal(p.attempts.length, 30);
   assert.equal(p.attempts[0].at, "5");
+});
+
+test("the tab bar has the shop only where the shop is on", () => {
+  assert.deepEqual(tabsFor("c", false).map((t) => t.key), ["map", "sheet", "leagues", "settings"]);
+  assert.deepEqual(tabsFor("c", true).map((t) => t.key), ["map", "sheet", "shop", "leagues", "settings"]);
+  assert.equal(tabOf("/c/c/shop", "c"), "shop");
+  assert.equal(tabOf("/c/c/learn/x", "c"), null);
+});
+
+test("the shop is on for the live and staging course, and SHOP_COURSES can turn it off", () => {
+  const old = { ...process.env };
+  try {
+    delete process.env.STUDENT_COURSE;
+    delete process.env.SHOP_COURSES;
+    assert.equal(shopEnabled("h"), false, "owner's app");
+    process.env.STUDENT_COURSE = "h";
+    assert.equal(shopEnabled("h"), true);
+    assert.equal(shopEnabled("h-next"), true);
+    assert.equal(shopEnabled("other"), false);
+    process.env.SHOP_COURSES = "none";
+    assert.equal(shopEnabled("h"), false);
+  } finally {
+    process.env = old;
+  }
 });

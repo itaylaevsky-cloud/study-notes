@@ -94,11 +94,13 @@ unit titles above; when a theorem could sit in two units, put it where the title
 - Build everything in course `harmonic-analysis-next` in the student database (`aparklhxaivpqxzhbtal`),
   in the order above. Students never see it (the proxy sends them to the one course); staff can open it.
 - Units 9-10 keep their stage keys exactly, so progress on phones survives the release.
-- Release: rename `harmonic-analysis` -> `harmonic-analysis-archive-2`, then
-  `harmonic-analysis-next` -> `harmonic-analysis`, in one SQL transaction, at night. Rebuild the PDF.
+- Release script: `supabase/scripts/release_next_course.sql`, way back: `rollback_release.sql` (rehearsed on a
+  local copy, 22 Dec 2026; Itay approved all units, 22 Dec 2026).
+- What it does: rename `harmonic-analysis` -> `harmonic-analysis-archive-2`, then
+  `harmonic-analysis-next` -> `harmonic-analysis`, in one SQL transaction. The PDF follows the course, so build it before.
   Cloud progress is keyed by slug, so students' records stay with `harmonic-analysis`; the staff preview
-  records under `harmonic-analysis-next` can be deleted. After the release the settings link to the preview
-  leads nowhere until a new `-next` course exists (or set `PREVIEW_COURSE`).
+  records under `harmonic-analysis-next` move to `harmonic-analysis-preview-1`. After the release the settings link to the preview
+  is hidden until a new `-next` course exists (or set `PREVIEW_COURSE`).
 
 ## Unlock rule after the release
 

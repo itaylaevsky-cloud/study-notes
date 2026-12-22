@@ -1,6 +1,6 @@
 import { StudentShell } from "@/components/StudentShell";
 import { Presence } from "@/components/Presence";
-import { appName, previewCourse, studentCourse } from "@/lib/mode";
+import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { MathBackdrop } from "@/components/MathBackdrop";
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans, Noto_Sans_Hebrew } from "next/font/google";
@@ -39,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       </head>
       <body className="min-h-full">
         {studentCourse() && <MathBackdrop />}
-        <div className="mx-auto max-w-2xl px-4 pb-16">{studentCourse() ? <StudentShell slug={studentCourse()!} preview={previewCourse()}>{children}</StudentShell> : children}</div>
+        <div className="mx-auto max-w-2xl px-4 pb-16">{studentCourse() ? <StudentShell slug={studentCourse()!} preview={previewCourse()} shops={[studentCourse()!, previewCourse()!].filter(shopEnabled)}>{children}</StudentShell> : children}</div>
         {studentCourse() && <Presence />}
       </body>
     </html>

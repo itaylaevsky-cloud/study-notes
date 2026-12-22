@@ -24,14 +24,14 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
       <main>
-        <TopBar back={`/c/${slug}`} title="החנות" />
+        <TopBar title="החנות" />
         <SetupNeeded error={e} />
       </main>
     );
   }
   return (
     <main>
-      <TopBar back={`/c/${slug}`} title="החנות" />
+      <TopBar title="החנות" />
       <ShopScreen slug={slug} {...data} />
     </main>
   );
