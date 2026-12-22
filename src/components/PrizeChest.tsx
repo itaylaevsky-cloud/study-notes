@@ -177,7 +177,7 @@ export function ChestScreen({ slug, stage, chest, onDone }: { slug: string; stag
             <button type="button" className="w-full rounded-2xl bg-white py-3.5 text-[17px] font-bold text-[#3b2486] shadow-lg" onClick={onDone}>
               המשך
             </button>
-            <p className="mt-2.5 text-[13.5px] opacity-90">הבוסט נכנס ל-XP ולחנות, לא לליגה.</p>
+            <p className="mt-2.5 text-[13.5px] opacity-90">הבוסט נכנס ל-XP ולחנות, לא לליגה. הוא חל על שלבים חדשים ועל התרגול היומי הראשון של היום, לא על חזרות.</p>
           </div>
         ) : (
           <div className="flex gap-3" aria-hidden>

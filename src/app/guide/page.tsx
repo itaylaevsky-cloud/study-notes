@@ -11,7 +11,7 @@ import { Fourier } from "@/components/Fourier";
 import { NotesHowTo } from "@/components/Notes";
 import { LeagueMedal } from "@/components/LeagueMedal";
 import { LEAGUES } from "@/lib/leagues";
-import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
+import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week, XP_NEW_STAR, XP_REPEAT } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { OPEN_MIN_STREAK, PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
@@ -162,7 +162,8 @@ export default async function GuidePage() {
 
       <Section id="daily" icon="🎯" title="תרגול יומי ונקודות XP">
         <p><b>תרגול יומי</b> הוא {DAILY_SIZE} שאלות מהשלבים שכבר עברתם. נושאים שבהם טעיתם יותר חוזרים יותר, כדי שהחומר יישאר טרי.</p>
-        <p><b>⚡ XP:</b> כל תשובה נכונה שווה 10 נקודות, וכל סיום של שלב או תרגול שווה עוד 5.{shop && <> בוסט מתיבת פרס מגדיל את זה לכמה דקות, ואת ה-XP אפשר לבזבז ב<a href="#shop" className="text-accent underline">חנות</a>.</>}</p>
+        <p><b>⚡ XP:</b> כל תשובה נכונה שווה 10 נקודות, וכל סיום של שלב או תרגול שווה עוד 5. ה-XP המלא ניתן על דברים חדשים: שלב שעוברים בפעם הראשונה, קפיצה שהצליחה, והתרגול היומי הראשון של היום.{shop && <> בוסט מתיבת פרס מגדיל את זה לכמה דקות, ואת ה-XP אפשר לבזבז ב<a href="#shop" className="text-accent underline">חנות</a>.</>}</p>
+        <p><b>חזרות:</b> חזרה על שלב שכבר עברתם, תרגול יומי נוסף באותו יום, או ניסיון שלא עבר, שווים עד {XP_REPEAT} XP. שיפור של שלב מוסיף {XP_NEW_STAR} XP על כל כוכב חדש.{shop && <> בוסט מתיבת פרס לא חל על חזרות.</>}</p>
       </Section>
 
       <Section id="leagues" icon="🏆" title="ליגות: רימן, לבג ופורייה">
@@ -184,7 +185,7 @@ export default async function GuidePage() {
       {shop && (
         <Section id="shop" icon="🛒" title="תיבות פרס, החנות והשאלה הפתוחה">
           <p>
-            <b>תיבת פרס 🎁:</b> כשעוברים שלב במפה בפעם הראשונה מקבלים תיבה. {CHEST_TAPS} הקשות פותחות אותה, ובפנים בוסט XP אקראי: {PRIZES.map((z) => `פי ${z.x} ל-${z.min} דקות (${Math.round(z.chance * 100)}%)`).join(", ")}. הזמן רץ מרגע הפתיחה, וכל תשובה נכונה בזמן הזה שווה יותר. התוספת נכנסת ל-XP וליתרה בחנות, ולא נספרת בליגה. תיבה שלא פתחתם מחכה במפה.
+            <b>תיבת פרס 🎁:</b> כשעוברים שלב במפה בפעם הראשונה מקבלים תיבה. {CHEST_TAPS} הקשות פותחות אותה, ובפנים בוסט XP אקראי: {PRIZES.map((z) => `פי ${z.x} ל-${z.min} דקות (${Math.round(z.chance * 100)}%)`).join(", ")}. הזמן רץ מרגע הפתיחה, וכל תשובה נכונה בזמן הזה שווה יותר (לא בחזרות על שלבים שכבר עברתם). התוספת נכנסת ל-XP וליתרה בחנות, ולא נספרת בליגה. תיבה שלא פתחתם מחכה במפה.
           </p>
           <p>
             ב<b>חנות</b> (בסרגל למטה, או מהכרטיס במפה) קונים דברים עם ה-XP שצברתם. קנייה יורדת רק מה<b>יתרה</b> בחנות: ה-XP במפה ובליגה לא יורד.

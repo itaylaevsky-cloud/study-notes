@@ -13,7 +13,7 @@ import { useProgress } from "./StudentProgress";
 import { btn, card } from "./ui";
 import { useCalm } from "@/lib/useCalm";
 import { isClosed, isJumpOnly, pickReview, shuffle, type Question } from "@/lib/quiz";
-import { conceptUnits, DAILY_SIZE, JUMP_SIZE, jumpQuestions, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
+import { conceptUnits, dailyXpId, DAILY_SIZE, dayOf, XP_REPEAT, JUMP_SIZE, jumpQuestions, jumpTarget, allStages, stageQuestions, unlocked, type Card, type Roadmap, type Stage } from "@/lib/roadmap";
 import type { SheetBlock } from "@/lib/types";
 import { playStart } from "@/lib/sound";
 import { hasUnlockAll } from "@/lib/shop";
@@ -164,6 +164,7 @@ export function DailyPractice({ slug, roadmap, pool, concepts }: { slug: string;
       <div className="text-4xl">🔥</div>
       <div className="mt-2 text-lg font-bold text-accent">תרגול יומי</div>
       <p className="mt-1 text-[15px]">{n} שאלות קצרות מהשלבים שעברתם, נושאים חלשים יופיעו יותר. דקה או שתיים{calm ? "." : ", וזה שומר על הרצף."}</p>
+      {p.xpLog?.[dailyXpId(dayOf(new Date()))] && <p className="mt-2 text-[14px] text-muted">כבר קיבלתם היום את ה-XP המלא על התרגול היומי. תרגול נוסף שווה עד {XP_REPEAT} XP.</p>}
       <button
         type="button"
         className={`${btn.primary} mt-4 w-full`}

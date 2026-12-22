@@ -10,15 +10,21 @@ import { GOLD_STREAK, afterStage, dayOf, week, type Roadmap } from "@/lib/roadma
 import { streakDays } from "@/lib/shop";
 import { Fourier } from "./Fourier";
 import { btn, card } from "./ui";
-import type { LessonOutcome } from "@/lib/localProgress";
+import type { LessonOutcome, SmallXp } from "@/lib/localProgress";
 import type { Answer } from "@/lib/quiz";
-import { PASS } from "@/lib/roadmap";
+import { PASS, XP_NEW_STAR, XP_REPEAT } from "@/lib/roadmap";
 import { useCalm } from "@/lib/useCalm";
 import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { NextStage, UnitDoneScreen } from "./UnitDone";
 import { ChestScreen } from "./PrizeChest";
 import { CHEERS, StreakScreen } from "./StreakFlame";
+
+const SMALL_XP: Record<SmallXp, string> = {
+  repeat: `כבר עברתם את השלב הזה, אז חזרה עליו שווה עד ${XP_REPEAT} XP, ועוד ${XP_NEW_STAR} על כל כוכב חדש. XP מלא מקבלים על שלבים חדשים.`,
+  daily: `ה-XP המלא על התרגול היומי ניתן פעם אחת ביום, אז התרגול הזה שווה עד ${XP_REPEAT} XP.`,
+  failed: `כשלא עוברים מקבלים עד ${XP_REPEAT} XP. ה-XP המלא מחכה לכם כשתעברו.`,
+};
 
 export function LessonDone({
   slug,
@@ -96,6 +102,7 @@ export function LessonDone({
         )}
       </div>
 
+      {outcome?.small && <p className="mt-3 text-[13.5px] text-muted">{SMALL_XP[outcome.small]}</p>}
       {!!outcome?.boost && (
         <div className="mt-3 rounded-xl px-3 py-2 text-[14px] font-medium" style={{ background: "color-mix(in srgb, var(--c-concept) 14%, var(--card))" }}>
           ⚡ {outcome.boost} XP מתוכם מהבוסט. הם נכנסים ליתרה בחנות, ולא נספרים בליגה.
