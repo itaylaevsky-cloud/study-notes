@@ -4,9 +4,10 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { TestRunner } from "@/components/TestRunner";
 import { StudentReviewTest } from "@/components/StudentProgress";
 import { studentCourse } from "@/lib/mode";
-import { conceptTitles, getSession, reviewPool, reviewQuestions, sessionQuestions } from "@/lib/server/study";
+import { conceptTitles, getRoadmap, getSession, reviewPool, reviewQuestions, sessionQuestions } from "@/lib/server/study";
 import { openCourse } from "@/lib/server/courseAccess";
 import type { Question } from "@/lib/quiz";
+import { conceptUnits } from "@/lib/roadmap";
 import { kindLabel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,9 @@ export default async function TestPage({ params, searchParams }: { params: Promi
       pool ? ([] as Question[]) : session ? sessionQuestions(session.session.id) : reviewQuestions(course.id),
       conceptTitles(course.id),
     ]);
-    data = { course, session, questions, concepts, pool };
+    // A review test mixes units, so each question says which unit it is from.
+    const roadmap = pool ? await getRoadmap(course.id, new Set(Object.keys(concepts))) : null;
+    data = { course, session, questions, concepts, pool, units: roadmap ? conceptUnits(roadmap) : undefined };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
@@ -38,13 +41,13 @@ export default async function TestPage({ params, searchParams }: { params: Promi
       </main>
     );
   }
-  const { course, session, questions, concepts, pool } = data;
+  const { course, session, questions, concepts, pool, units } = data;
   const title = session ? `מבחן: ${kindLabel(session.session.kind)} ${session.session.number}` : `מבחן חזרה: ${course.name_he}`;
   return (
     <main>
       <TopBar back={session ? `/s/${session.session.id}` : `/c/${course.slug}`} title={title} />
       {pool ? (
-        <StudentReviewTest slug={course.slug} title={title} questions={pool.questions} newest={pool.newest} concepts={concepts} />
+        <StudentReviewTest slug={course.slug} title={title} questions={pool.questions} newest={pool.newest} concepts={concepts} units={units} />
       ) : (
       <TestRunner
         local={student}

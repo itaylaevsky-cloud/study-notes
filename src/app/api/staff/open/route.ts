@@ -1,9 +1,9 @@
-// Staff only, the weekly open question. POST { course, title, source, body, max_xp, closes_at } publishes
-// a question and notifies the students; PATCH { id, score, xp, feedback } grades an answer; PUT { id } closes a question now;
+// Staff only, the weekly open question. POST multipart { course, data: JSON { title, source, body,
+// max_xp, closes_at }, photo0..photo2 } publishes a question (text, photos or both) and notifies the students; PATCH { id, score, xp, feedback } grades an answer; PUT { id } closes a question now;
 // DELETE { id } deletes a question with its answers.
 import { previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { staffViewer } from "@/lib/server/staff";
-import { cleanGrade, cleanOpenQuestion } from "@/lib/openQuestion";
+import { cleanGrade, cleanOpenQuestion, readPhotos } from "@/lib/openQuestion";
 import { closeQuestion, deleteQuestion, gradeAnswer, publishQuestion } from "@/lib/server/openQuestions";
 
 export const dynamic = "force-dynamic";
@@ -22,13 +22,20 @@ async function json(request: Request): Promise<Record<string, unknown> | null> {
 export async function POST(request: Request) {
   const v = await staffViewer();
   if (!v?.email) return forbidden();
-  const b = await json(request);
-  const course = typeof b?.course === "string" ? b.course : "";
+  const form = await request.formData().catch(() => null);
+  if (!form) return Response.json({ error: "בקשה לא תקינה" }, { status: 400 });
+  const course = String(form.get("course") ?? "");
   if (!(course === studentCourse() || course === previewCourse()) || !shopEnabled(course)) return Response.json({ error: "הקורס הזה לא פתוח לשאלה פתוחה" }, { status: 400 });
-  const q = cleanOpenQuestion(b, new Date());
+  const photos = await readPhotos(form);
+  if ("error" in photos) return Response.json({ error: photos.error }, { status: photos.status });
+  let data: unknown = null;
+  try {
+    data = JSON.parse(String(form.get("data") ?? "null"));
+  } catch {}
+  const q = cleanOpenQuestion(data, new Date(), photos.length);
   if ("error" in q) return Response.json(q, { status: 400 });
   try {
-    return Response.json(await publishQuestion(course, q, { email: v.email, name: v.name }));
+    return Response.json(await publishQuestion(course, q, photos, { email: v.email, name: v.name }));
   } catch (e) {
     console.error("open question", e);
     return Response.json({ error: "השמירה נכשלה" }, { status: 500 });

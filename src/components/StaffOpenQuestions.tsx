@@ -1,10 +1,11 @@
 "use client";
 
-// Staff screen, the weekly open question: publish a question (an exam question, markdown with $$ math),
+// Staff screen, the weekly open question: publish a question (an exam question: markdown with $$ math, up to 3 photos of it, or both),
 // see the answers (text and photos) and grade each one with a score, XP and a short note.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Md, MdInline } from "./Md";
+import { appendPhotos, PhotoPicker, QuestionPhotos, type Photo } from "./PhotoPicker";
 import { btn, card, field } from "./ui";
 import { suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { PRICES } from "@/lib/shop";
@@ -12,15 +13,16 @@ import { PRICES } from "@/lib/shop";
 export type OpenCourseData = { slug: string; label: string; questions: OpenQuestion[]; answers: OpenAnswer[] };
 
 async function send(method: string, body: unknown) {
-  const res = await fetch("/api/staff/open", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch("/api/staff/open", body instanceof FormData ? { method, body } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const a = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(a.error ?? "הפעולה נכשלה");
   return a;
 }
 
+// In Israel time, so the server and the phone write the same text.
 function when(iso: string): string {
   const d = new Date(iso);
-  return `${d.toLocaleDateString("he-IL", { day: "numeric", month: "numeric" })} ${d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString("he-IL", { day: "numeric", month: "numeric", timeZone: "Asia/Jerusalem" })} ${d.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jerusalem" })}`;
 }
 
 function isOpen(q: OpenQuestion): boolean {
@@ -131,6 +133,7 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
   const [title, setTitle] = useState("");
   const [source, setSource] = useState("");
   const [body, setBody] = useState("");
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [maxXp, setMaxXp] = useState(PRICES.open * 2);
   const [closes, setCloses] = useState("");
   const [busy, setBusy] = useState(false);
@@ -141,7 +144,9 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
       <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לשלוח תשובה אחת, ומשלם שוב על כל שאלה חדשה. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה: רק אליכם), אז כדאי לבדוק את הנוסח לפני.</p>
       <input className={field} placeholder="כותרת, למשל: טור פורייה של |x|" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
       <input className={field} placeholder="מקור (לא חובה), למשל: מבחן 2024 מועד א" value={source} maxLength={80} onChange={(e) => setSource(e.target.value)} />
-      <textarea className={`${field} min-h-40 text-[14px]`} placeholder="נוסח השאלה. נוסחאות בין $$...$$, למשל $$\int_{-\pi}^{\pi} f(x)\,dx$$" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
+      <textarea className={`${field} min-h-40 text-[14px]`} placeholder="נוסח השאלה (לא חובה אם מצרפים תמונה). נוסחאות בין $$...$$, למשל $$\int_{-\pi}^{\pi} f(x)\,dx$$" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
+      <p className="text-[13px] text-muted">אפשר גם לצרף את השאלה כתמונה, צילום או צילום מסך מהמבחן, במקום להקליד נוסחאות:</p>
+      <PhotoPicker photos={photos} onChange={setPhotos} />
       {body.trim() && (
         <div className="rounded-xl bg-accent-soft p-3">
           <div className="mb-1 text-[12px] font-semibold text-muted">תצוגה מקדימה</div>
@@ -162,17 +167,22 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
       <button
         type="button"
         className={`${btn.primary} w-full`}
-        disabled={busy || !title.trim() || !body.trim()}
+        disabled={busy || !title.trim() || (!body.trim() && !photos.length)}
         onClick={async () => {
           setBusy(true);
           setErr(null);
           try {
             // A closing date means the end of that day, Israel time (23:59).
             const closes_at = closes ? new Date(`${closes}T23:59:00+02:00`).toISOString() : null;
-            const r = await send("POST", { course: slug, title, source, body, max_xp: maxXp, closes_at });
+            const form = new FormData();
+            form.set("course", slug);
+            form.set("data", JSON.stringify({ title, source, body, max_xp: maxXp, closes_at }));
+            appendPhotos(form, photos);
+            const r = await send("POST", form);
             setTitle("");
             setSource("");
             setBody("");
+            setPhotos([]);
             setCloses("");
             onDone(`השאלה פורסמה. היא מופיעה עכשיו בחנות ובכרטיס החנות במפה. ${r.notified ? "ההודעה נשלחה." : "ההודעה לא נשלחה, אפשר לשלוח אותה מלשונית ההודעות."}`);
           } catch (e) {
@@ -248,7 +258,8 @@ export function StaffOpenQuestions({ courses }: { courses: OpenCourseData[] }) {
               </span>
             </summary>
             <div className="mt-3 rounded-xl bg-accent-soft p-3">
-              <Md>{q.body}</Md>
+              {q.body && <Md>{q.body}</Md>}
+              <QuestionPhotos id={q.id} count={q.photos} />
             </div>
             <div className="mt-2 flex gap-4 text-[13px]">
               {live && (

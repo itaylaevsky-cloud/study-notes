@@ -8,7 +8,10 @@ export type OpenQuestion = {
   course: string;
   title: string;
   source: string;
+  /** May be empty when the question is given as photos. */
   body: string;
+  /** Photos of the question itself, served by /api/open/question/<id>/<n>. */
+  photos: number;
   max_xp: number;
   opens_at: string;
   closes_at: string | null;
@@ -37,6 +40,7 @@ export type MyAnswer = Pick<OpenAnswer, "id" | "question_id" | "body" | "photos"
 
 export const MAX_ANSWER = 6000;
 export const MAX_PHOTOS = 3;
+export const PHOTO_MIMES = ["image/jpeg", "image/png", "image/webp"];
 /** Largest photo after the phone shrinks it (bytes). */
 export const MAX_PHOTO_BYTES = 1_200_000;
 
@@ -48,8 +52,8 @@ export function currentQuestion(qs: OpenQuestion[], now: Date): OpenQuestion | n
 
 export type NewOpenQuestion = { title: string; source: string; body: string; max_xp: number; closes_at: string | null };
 
-/** Checks a question from the staff screen; returns it cleaned, or an error in Hebrew. */
-export function cleanOpenQuestion(v: unknown, now: Date): NewOpenQuestion | { error: string } {
+/** Checks a question from the staff screen (`photos`: how many came with it); returns it cleaned, or an error in Hebrew. */
+export function cleanOpenQuestion(v: unknown, now: Date, photos = 0): NewOpenQuestion | { error: string } {
   if (!v || typeof v !== "object") return { error: "בקשה לא תקינה" };
   const r = v as Record<string, unknown>;
   const title = typeof r.title === "string" ? r.title.replace(/\s+/g, " ").trim() : "";
@@ -58,7 +62,7 @@ export function cleanOpenQuestion(v: unknown, now: Date): NewOpenQuestion | { er
   if (!title) return { error: "צריך כותרת" };
   if (title.length > 80) return { error: "הכותרת ארוכה מדי (עד 80 תווים)" };
   if (source.length > 80) return { error: "המקור ארוך מדי (עד 80 תווים)" };
-  if (!body) return { error: "צריך את נוסח השאלה" };
+  if (!body && !photos) return { error: "צריך את נוסח השאלה, או תמונה שלה" };
   if (body.length > 4000) return { error: "השאלה ארוכה מדי (עד 4000 תווים)" };
   const max_xp = typeof r.max_xp === "number" && Number.isInteger(r.max_xp) ? r.max_xp : NaN;
   if (!(max_xp >= 0 && max_xp <= 20000)) return { error: "ה-XP המרבי צריך להיות בין 0 ל-20000" };
@@ -103,4 +107,19 @@ export function newQuestionMessage(q: Pick<NewOpenQuestion, "title" | "max_xp">)
     title: "שאלה פתוחה חדשה מחכה בחנות",
     body: `${name}שליחת תשובה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. שימו לב: הגישה נקנית לכל שאלה בנפרד, גם אם כבר שילמתם על שאלה קודמת.`,
   };
+}
+
+export type UploadedPhoto = { mime: string; bytes: Uint8Array };
+
+/** The photos of a posted form (photo0, photo1, ...), checked; or an error in Hebrew with its status. */
+export async function readPhotos(form: FormData): Promise<UploadedPhoto[] | { error: string; status: number }> {
+  const out: UploadedPhoto[] = [];
+  for (let n = 0; n < MAX_PHOTOS; n++) {
+    const f = form.get(`photo${n}`);
+    if (!f || typeof f === "string") continue;
+    if (!PHOTO_MIMES.includes(f.type)) return { error: "אפשר לצרף רק תמונות", status: 415 };
+    if (f.size > MAX_PHOTO_BYTES) return { error: "תמונה גדולה מדי", status: 413 };
+    out.push({ mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) });
+  }
+  return out;
 }
