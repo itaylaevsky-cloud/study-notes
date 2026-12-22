@@ -80,7 +80,7 @@ function Notice({ notice, onClose }: { notice: NoticeText; onClose: () => void }
 
 /** Not enough XP: how much is missing and how to earn it. */
 function tooPoor(price: number, left: number): NoticeText {
-  return { title: "עוד קצת XP", text: `המחיר הוא ${price} XP ויש לכם ${left}. חסרים ${price - left}. כל תשובה נכונה בשלבים ובתרגול היומי שווה 10.` };
+  return { title: "עוד קצת XP", text: `המחיר הוא ${price} XP ויש לכם ${left}. חסרים ${price - left}. כל תשובה נכונה בשלבים חדשים ובתרגול היומי הראשון של היום שווה 10.` };
 }
 
 /**

@@ -236,6 +236,16 @@ export function xpFor(correct: number): number {
   return correct * XP_RIGHT + XP_DONE;
 }
 
+/** The most XP for practice that opens nothing new, so repeating one easy stage does not pay. */
+export const XP_REPEAT = 10;
+/** Added for every star a repeated stage gains (each star is won only once). */
+export const XP_NEW_STAR = 20;
+
+/** The XP log id of a day's first daily practice: the full XP once a day, also with two phones. */
+export function dailyXpId(day: string): string {
+  return `daily:${day}`;
+}
+
 /** Checks a roadmap read from the database; returns a reason, or null when it is fine. */
 export function checkRoadmap(r: unknown, concepts: Set<string>): string | null {
   const u = (r as Roadmap)?.units;

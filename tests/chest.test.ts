@@ -5,6 +5,7 @@ import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { cleanProgress, mergeProgress } from "../src/lib/cloudProgress";
 import { weekXp } from "../src/lib/leagues";
 import { balance, openStreakMissing } from "../src/lib/shop";
+import { dailyXpId } from "../src/lib/roadmap";
 
 const DAY = "2026-12-22";
 const T = (hhmm: string) => `${DAY}T${hhmm}:00.000Z`;
@@ -45,7 +46,7 @@ test("the boost counts by the minute of each answer, in the total and not in the
   assert.equal(next.xp, 70);
   assert.equal(balance(next), 70);
   assert.equal(weekXp(next.xpDays, DAY), 50, "the league gets the usual XP");
-  assert.deepEqual(next.xpLog?.[boostXpId("l2")], [DAY, 20]);
+  assert.deepEqual(next.xpLog?.[boostXpId(dailyXpId(DAY))], [DAY, 20]);
   const back = cleanProgress(JSON.parse(JSON.stringify(next)))!;
   assert.equal(back.xp, 70);
   assert.equal(weekXp(back.xpDays, DAY), 50);

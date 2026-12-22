@@ -2,7 +2,7 @@
 // Same strength rule as study.record_attempt: start 0.5, move 30% toward the result each time.
 
 import type { Answer } from "./quiz";
-import { PASS, stars as starsFor, streak, xpFor } from "./roadmap";
+import { dailyXpId, PASS, stars as starsFor, streak, XP_NEW_STAR, XP_REPEAT, xpFor } from "./roadmap";
 import { withXpLog, xpFromLog, type XpLog } from "./cloudProgress";
 import { deviceId } from "./device";
 import { boostXp, boostXpId, openChest, rollPrize, type Chest, type Prize } from "./chest";
@@ -32,7 +32,13 @@ export type Progress = {
   chests?: Record<string, Chest>;
 };
 
-export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number; /** A stage passed for the first time. */ newStage: boolean; /** Extra XP from a chest's boost (on top of xp, not in the league). */ boost: number; /** A chest was won and waits to be opened. */ chest: boolean };
+/**
+ * Why a lesson paid only a little: a stage that was passed before, a second daily practice on the same day,
+ * or a stage or jump test that was not passed.
+ */
+export type SmallXp = "repeat" | "daily" | "failed";
+
+export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number; /** A stage passed for the first time. */ newStage: boolean; /** Extra XP from a chest's boost (on top of xp, not in the league). */ boost: number; /** A chest was won and waits to be opened. */ chest: boolean; /** Set when the lesson paid little XP, with the reason. */ small: SmallXp | null };
 
 export const EMPTY: Progress = { strength: {}, attempts: [] };
 const KEY = (slug: string) => `sn-progress:${slug}`;
@@ -56,6 +62,9 @@ export function applyAnswers(p: Progress, answers: Answer[], kind: string, at: s
 /**
  * The progress after a finished lesson (a stage quiz, or the daily practice when `stage` is null):
  * strengths as in any test, the day counts toward the streak, XP is added, and a passed stage keeps its best stars.
+ * Full XP (and a chest's boost) is for new things only: a stage passed for the first time (or first played after
+ * a jump over it), a passed jump test, and the first daily practice of the day. The rest pays up to XP_REPEAT,
+ * and a repeated stage also pays for each star it gains.
  */
 export function applyLesson(
   p: Progress,
@@ -74,27 +83,31 @@ export function applyLesson(
   const correct = answers.filter((a) => a.correct).length;
   const score = answers.length ? Math.round((100 * correct) / answers.length) : 0;
   const passed = jump ? answers.length > 0 && correct === answers.length : score >= PASS;
-  const xp = xpFor(correct);
   const oldDays = p.days ?? [];
   const firstToday = !oldDays.includes(today);
   const days = firstToday ? [...oldDays, today].slice(-400) : oldDays;
   const stagesNow = { ...(p.stages ?? {}) };
   const st = starsFor(score);
   const newStage = !!stage && passed && !stagesNow[stage];
+  const oldStars = stage ? (stagesNow[stage]?.stars ?? 0) : 0;
+  const daily = !stage && !jump;
+  const small: SmallXp | null = daily ? (p.xpLog?.[dailyXpId(today)] ? "daily" : null) : oldStars > 0 ? "repeat" : passed ? null : "failed";
+  const xp = small ? Math.min(XP_REPEAT, xpFor(correct)) + (small === "repeat" ? XP_NEW_STAR * Math.max(0, st - oldStars) : 0) : xpFor(correct);
+  const xpId = daily && !small ? dailyXpId(today) : lessonId;
   if (stage && passed) {
     const old = stagesNow[stage];
     if (!old || score > old.best) stagesNow[stage] = { stars: Math.max(st, old?.stars ?? 0), best: score, at };
   }
   if (jump && passed) for (const k of jump) if (!stagesNow[k]) stagesNow[k] = { stars: 0, best: 0, at };
-  const boost = boostXp(p, answers, Date.parse(at));
-  const xpLog: XpLog = { ...(withXpLog(p, "local").xpLog ?? {}), [lessonId]: [today, xp] };
-  if (boost > 0) xpLog[boostXpId(lessonId)] = [today, boost];
+  const boost = small ? 0 : boostXp(p, answers, Date.parse(at));
+  const xpLog: XpLog = { ...(withXpLog(p, "local").xpLog ?? {}), [xpId]: [today, xp] };
+  if (boost > 0) xpLog[boostXpId(xpId)] = [today, boost];
   const chest = newStage && !!prize && !p.chests?.[stage!];
   const totals = xpFromLog(xpLog);
   const totalXp = totals.xp;
   const next: Progress = { ...base, stages: stagesNow, days, xpLog, ...totals };
   if (chest) next.chests = { ...(p.chests ?? {}), [stage!]: { ...prize!, won: at } };
-  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp, newStage, boost, chest } };
+  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp, newStage, boost, chest, small } };
 }
 
 function parse(raw: string | null): Progress {
