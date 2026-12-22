@@ -118,6 +118,10 @@ or proofs; give guidance when a trick is needed (for example which vectors to pl
 Heavy calculation questions get `difficulty: 4` and appear only in jump tests. Gram-Schmidt is no longer in
 the course and was removed from unit 4.
 
+Every question must stand alone (Itay, 22.12): review tests mix units, so name the theorem and say what it
+states, define every symbol (whose coefficients are c_n?), and never write "theorem 1" or "the same series".
+The two coefficient decay theorems are "משפט הדעיכה" (theorem 1 above) and "משפט החלקות" (theorem 2).
+
 Use the common mistakes sheet for the wrong options: each wrong option should be a mistake students
 really make.
 

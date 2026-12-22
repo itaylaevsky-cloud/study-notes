@@ -1,7 +1,7 @@
 "use client";
 
 // The course cheat sheet: legend, contents, glossary, refresher, then one section per topic.
-// Filter by lecture / recitation, search, open or close sections, and (edit mode) fix any block by hand.
+// Filter by lecture / recitation (not in the student app), search, open or close sections, and (edit mode) fix any block by hand.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, startTransition, type ReactNode } from "react";
 import { Box, Legend } from "./Box";
@@ -292,7 +292,8 @@ export function SheetView({
       {noteError && <p className="text-[14px]" style={{ color: "var(--c-important)" }}>הטלפון לא אפשר לשמור את ההערה (אולי גלישה בסתר או זיכרון מלא).</p>}
       {editMode && <p className="text-[14px] text-muted">לחץ על ✎ ליד קופסה או פסקה. כל שמירה היא גרסה חדשה, ו-Claude ו-Gemini ישאירו את מה שערכת.</p>}
 
-      <div className="flex rounded-2xl bg-accent-soft p-1 text-[15px]">
+      {/* The student app's sheet is one summary, so there is nothing to split. */}
+      {!personal && <div className="flex rounded-2xl bg-accent-soft p-1 text-[15px]">
         {(
           [
             ["all", "הכל"],
@@ -309,7 +310,7 @@ export function SheetView({
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       <input className={field} placeholder="חיפוש בדף הסיכום" value={query} onChange={(e) => setQuery(e.target.value)} type="search" />
 
       {!filtering && (

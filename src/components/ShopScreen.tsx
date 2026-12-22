@@ -10,13 +10,14 @@ import { useRouter } from "next/navigation";
 import { useProgress } from "./StudentProgress";
 import { Fourier } from "./Fourier";
 import { Md, MdInline } from "./Md";
+import { appendPhotos, PhotoPicker, QuestionPhotos, type Photo } from "./PhotoPicker";
 import { btn, card, field } from "./ui";
 import { buyItem, readProgress, writeProgress } from "@/lib/localProgress";
 import { cloudOwner, syncCloud } from "@/lib/cloudSync";
 import { cleanProgress, mergeProgress } from "@/lib/cloudProgress";
-import { balance, hasUnlockAll, PRICES, reviveOffer, spentXp, streakDays } from "@/lib/shop";
+import { balance, hasUnlockAll, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
 import { dayOf, streak } from "@/lib/roadmap";
-import { MAX_ANSWER, MAX_PHOTOS, MAX_PHOTO_BYTES, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { MAX_ANSWER, MAX_PHOTOS, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
 
 function useToday(): string | null {
   return useSyncExternalStore(
@@ -24,21 +25,6 @@ function useToday(): string | null {
     () => dayOf(new Date()),
     () => null,
   );
-}
-
-/** Shrinks a photo on the phone (longest side 1600px, JPEG) so it uploads fast and fits the limit. */
-async function shrink(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(img.width * scale);
-  canvas.height = Math.round(img.height * scale);
-  canvas.getContext("2d")!.drawImage(img, 0, 0, canvas.width, canvas.height);
-  for (const q of [0.82, 0.68, 0.5]) {
-    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
-    if (blob && blob.size <= MAX_PHOTO_BYTES) return blob;
-  }
-  throw new Error("התמונה גדולה מדי");
 }
 
 function Item({
@@ -73,22 +59,48 @@ function Item({
   );
 }
 
-/** A button that asks once more before spending XP. */
-function BuyButton({ label, price, can, onBuy }: { label: string; price: number; can: boolean; onBuy: () => void }) {
+type NoticeText = { title: string; text: string };
+
+/** A sheet from the bottom that says why a purchase is not possible (or not needed) right now. */
+function Notice({ notice, onClose }: { notice: NoticeText; onClose: () => void }) {
+  return (
+    <div className="shop-notice fixed inset-0 !m-0 z-50 flex items-end justify-center p-4" role="dialog" aria-modal="true" aria-label={notice.title} onClick={onClose}>
+      <div className={`${card} shop-notice-card flex w-full max-w-md flex-col items-center p-5 text-center shadow-xl`} onClick={(e) => e.stopPropagation()}>
+        <Fourier mood="happy" size={72} />
+        <div className="mt-2 text-[18px] font-bold text-accent">{notice.title}</div>
+        <p className="mt-1 text-[15px]">{notice.text}</p>
+        <button type="button" autoFocus className={`${btn.primary} mt-4 w-full`} onClick={onClose}>
+          הבנתי
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Not enough XP: how much is missing and how to earn it. */
+function tooPoor(price: number, left: number): NoticeText {
+  return { title: "עוד קצת XP", text: `המחיר הוא ${price} XP ויש לכם ${left}. חסרים ${price - left}. כל תשובה נכונה בשלבים ובתרגול היומי שווה 10.` };
+}
+
+/**
+ * A button that asks once more before spending XP. When buying makes no sense now (`blocked`) it looks
+ * quieter but still answers: a tap says why.
+ */
+function BuyButton({ label, price, blocked, onBlocked, onBuy }: { label: string; price: number; blocked: NoticeText | null; onBlocked: (n: NoticeText) => void; onBuy: () => void }) {
   const [sure, setSure] = useState(false);
   return (
     <button
       type="button"
-      disabled={!can}
-      className={`shop-price w-full rounded-2xl px-4 py-3 text-[16px] font-bold transition active:translate-y-[2px]`}
+      className={`shop-price ${blocked ? "off" : ""} w-full rounded-2xl px-4 py-3 text-[16px] font-bold transition active:translate-y-[2px]`}
       onClick={() => {
+        if (blocked) return onBlocked(blocked);
         if (!sure) return setSure(true);
         setSure(false);
         onBuy();
       }}
       onBlur={() => setSure(false)}
     >
-      {sure ? `בטוחים? לחצו שוב כדי לשלם ${price} XP` : label}
+      {sure && !blocked ? `בטוחים? לחצו שוב כדי לשלם ${price} XP` : label}
     </button>
   );
 }
@@ -100,7 +112,9 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
   const left = balance(p);
   const offer = today ? reviveOffer(p, today) : null;
   const run = today ? streak(streakDays(p), today) : 0;
+  const revive = revivePrice(p);
   const unlockedAll = hasUnlockAll(p);
+  const [notice, setNotice] = useState<NoticeText | null>(null);
   const [done, setDone] = useState<{ text: string; key: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,7 +136,7 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
           <div className="text-[13px] opacity-85">היתרה שלכם</div>
           <div className="mt-0.5 text-3xl font-bold tabular-nums">⚡ {left} XP</div>
           <div className="mt-1 text-[12.5px] opacity-85">
-            {spentXp(p) > 0 ? `הרווחתם ${p.xp ?? 0} XP, ${spentXp(p)} מהם כבר בחנות. ` : ""}קניות יורדות רק מהיתרה: ה-XP בליגות ובמפה לא משתנה.
+            {spentXp(p) > 0 ? `הרווחתם ${p.xp ?? 0} XP והוצאתם ${spentXp(p)} בחנות. ` : ""}קניות יורדות רק מהיתרה: ה-XP בליגות ובמפה לא משתנה.
           </div>
         </div>
         <Fourier mood={done ? "cheer" : "happy"} size={76} className="hero-fourier shrink-0" />
@@ -130,7 +144,10 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
 
       {done && (
         <div key={done.key} className={`${card} shop-bought p-3 text-center text-[15px] font-semibold`} role="status">
-          🎉 {done.text}
+          🎉 {done.text}{" "}
+          <Link href={`/c/${slug}`} className="text-accent underline">
+            למפה
+          </Link>
         </div>
       )}
       {error && (
@@ -142,44 +159,51 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
       <Item
         icon="❤️‍🔥"
         title="החייאת סטריק"
-        price={PRICES.revive}
-        action={offer ? <BuyButton label={`החייאה ב-${PRICES.revive} XP`} price={PRICES.revive} can={left >= PRICES.revive} onBuy={() => buy("revive", `הסטריק חזר לחיים: ${offer.after} ימים ברצף!`)} /> : undefined}
+        price={revive}
+        action={
+          today && (
+            <BuyButton
+              label={`החייאה ב-${revive} XP`}
+              price={revive}
+              blocked={!offer ? { title: run > 0 ? "הסטריק שלכם בסדר גמור" : "אין סטריק להחיות", text: whyNoRevive(p, today) } : left < revive ? tooPoor(revive, left) : null}
+              onBlocked={setNotice}
+              onBuy={() => offer && buy("revive", `הסטריק חזר לחיים: ${offer.after} ימים ברצף!`)}
+            />
+          )
+        }
       >
         {offer ? (
           <>
             פספסתם {offer.missing.length === 1 ? "יום אחד" : `${offer.missing.length} ימים`} והסטריק של {offer.lost} ימים נשבר. החייאה ממלאת את {offer.missing.length === 1 ? "היום שפוספס" : "הימים שפוספסו"} ומחזירה רצף של{" "}
             <b>{offer.after}</b> ימים.
-            {left < PRICES.revive && <span className="block">חסרים לכם {PRICES.revive - left} XP.</span>}
-          </>
-        ) : run > 0 ? (
-          `הסטריק שלכם חי (${run} ימים), אין מה להחיות. אם יום יתפספס, אפשר יהיה להחיות אותו כאן עד יומיים אחרי.`
-        ) : (
-          `אם הסטריק נשבר (עד ${3} ימים שפוספסו), אפשר להחיות אותו כאן עד יומיים אחרי.`
-        )}
-      </Item>
-
-      <Item
-        icon="🔓"
-        title="פתיחת כל השלבים"
-        price={PRICES.unlock}
-        action={unlockedAll ? undefined : <BuyButton label={`פתיחה ב-${PRICES.unlock} XP`} price={PRICES.unlock} can={left >= PRICES.unlock} onBuy={() => buy("unlock", "כל השלבים במפה פתוחים!")} />}
-      >
-        {unlockedAll ? (
-          <>
-            ✓ כל השלבים במפה פתוחים לכם.{" "}
-            <Link href={`/c/${slug}`} className="font-semibold text-accent underline">
-              למפה
-            </Link>
           </>
         ) : (
-          <>
-            כל שלב במפה נפתח מיד, בלי לעבור את השלבים שלפניו ובלי מבחני קפיצה. הכוכבים וההתקדמות נשארים כמו שהם.
-            {left < PRICES.unlock && <span className="block">חסרים לכם {PRICES.unlock - left} XP.</span>}
-          </>
+          `אם הסטריק נשבר (עד ${REVIVE_MAX_GAP} ימים שפוספסו), אפשר להחיות אותו כאן עד יומיים אחרי.`
         )}
+        <span className="block">כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</span>
       </Item>
 
-      <OpenQuestionBox slug={slug} question={question} answered={answered} signedIn={signedIn} left={left} onSent={() => router.refresh()} />
+      {/* Bought once: after that there is nothing to sell, so the item is gone. */}
+      {!unlockedAll && (
+        <Item
+          icon="🔓"
+          title="פתיחת כל השלבים"
+          price={PRICES.unlock}
+          action={
+            <BuyButton
+              label={`פתיחה ב-${PRICES.unlock} XP`}
+              price={PRICES.unlock}
+              blocked={left < PRICES.unlock ? tooPoor(PRICES.unlock, left) : null}
+              onBlocked={setNotice}
+              onBuy={() => buy("unlock", "כל השלבים במפה פתוחים!")}
+            />
+          }
+        >
+          כל שלב במפה נפתח מיד, בלי לעבור את השלבים שלפניו ובלי מבחני קפיצה. הכוכבים וההתקדמות נשארים כמו שהם.
+        </Item>
+      )}
+
+      <OpenQuestionBox slug={slug} question={question} answered={answered} signedIn={signedIn} left={left} onNotice={setNotice} onSent={() => router.refresh()} />
 
       {mine.length > 0 && (
         <section className="space-y-2">
@@ -189,6 +213,7 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
           ))}
         </section>
       )}
+      {notice && <Notice notice={notice} onClose={() => setNotice(null)} />}
     </div>
   );
 }
@@ -234,6 +259,7 @@ function OpenQuestionBox({
   answered,
   signedIn,
   left,
+  onNotice,
   onSent,
 }: {
   slug: string;
@@ -241,36 +267,34 @@ function OpenQuestionBox({
   answered: MyAnswer | undefined;
   signedIn: boolean;
   left: number;
+  onNotice: (n: NoticeText) => void;
   onSent: () => void;
 }) {
   const [text, setText] = useState("");
-  const [photos, setPhotos] = useState<{ blob: Blob; url: string }[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sure, setSure] = useState(false);
 
   if (!question)
     return (
-      <Item icon="📝" title="שאלה פתוחה של השבוע" price={PRICES.open}>
-        כל שבוע עולה כאן שאלה פתוחה ממבחן. שולחים תשובה (כתובה או צילום של דף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. התשלום הוא לכל שאלה בנפרד. השאלה הבאה תעלה בקרוב.
+      <Item
+        icon="📝"
+        title="שאלה פתוחה של השבוע"
+        price={PRICES.open}
+        action={
+          <BuyButton
+            label="לשאלה של השבוע"
+            price={PRICES.open}
+            blocked={{ title: "עוד אין שאלה פתוחה", text: "המתרגל עוד לא פרסם שאלה חדשה. כשתעלה שאלה תופיע הודעה בראש המפה, ואפשר לשמור בינתיים את ה-XP." }}
+            onBlocked={onNotice}
+            onBuy={() => {}}
+          />
+        }
+      >
+        כל שבוע עולה כאן שאלה פתוחה ממבחן. שולחים תשובה (כתובה או עד {MAX_PHOTOS} צילומים של הדף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. התשלום הוא לכל שאלה בנפרד.
       </Item>
     );
-
-  async function addPhotos(files: FileList | null) {
-    setError(null);
-    if (!files) return;
-    try {
-      const room = MAX_PHOTOS - photos.length;
-      const out: { blob: Blob; url: string }[] = [];
-      for (const f of [...files].slice(0, room)) {
-        const blob = await shrink(f);
-        out.push({ blob, url: URL.createObjectURL(blob) });
-      }
-      setPhotos((ps) => [...ps, ...out]);
-    } catch (e) {
-      setError((e as Error).message || "לא הצלחנו לקרוא את התמונה");
-    }
-  }
 
   async function send() {
     setBusy(true);
@@ -286,7 +310,7 @@ function OpenQuestionBox({
       form.set("owner", owner);
       form.set("data", JSON.stringify(readProgress(slug)));
       form.set("body", text.trim());
-      photos.forEach((ph, n) => form.set(`photo${n}`, ph.blob, `photo${n}.jpg`));
+      appendPhotos(form, photos);
       const res = await fetch("/api/open", { method: "POST", body: form });
       const a = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(a.error ?? "השליחה נכשלה");
@@ -303,7 +327,8 @@ function OpenQuestionBox({
     }
   }
 
-  const can = signedIn && left >= PRICES.open && (text.trim().length > 0 || photos.length > 0) && !busy;
+  const blocked =
+    left < PRICES.open ? tooPoor(PRICES.open, left) : !text.trim() && !photos.length ? { title: "עוד אין תשובה", text: `כתבו תשובה, או צלמו את הדף שלכם (עד ${MAX_PHOTOS} תמונות), ואז שלחו.` } : null;
   return (
     <section className={`${card} rise overflow-hidden`}>
       <div className="open-q-head px-4 py-3 text-white">
@@ -311,11 +336,12 @@ function OpenQuestionBox({
         <div className="text-lg font-bold"><MdInline>{question.title}</MdInline></div>
         <div className="text-[12.5px] opacity-90">
           שליחה: ⚡ {PRICES.open} · ציון טוב: עד ⚡ {question.max_xp}
-          {question.closes_at ? ` · פתוחה עד ${new Date(question.closes_at).toLocaleDateString("he-IL", { day: "numeric", month: "numeric" })}` : ""}
+          {question.closes_at ? ` · פתוחה עד ${new Date(question.closes_at).toLocaleDateString("he-IL", { day: "numeric", month: "numeric", timeZone: "Asia/Jerusalem" })}` : ""}
         </div>
       </div>
       <div className="p-4">
-        <Md>{question.body}</Md>
+        {question.body && <Md>{question.body}</Md>}
+        <QuestionPhotos id={question.id} count={question.photos} />
         {answered ? (
           <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-[14px]">
             {answered.status === "graded" ? `✓ נבדק: ציון ${answered.score}, קיבלתם ${answered.xp} XP. פרטים למטה.` : "✓ התשובה שלכם נשלחה ומחכה לבדיקה. כשהיא תיבדק תגיע הודעה."}
@@ -326,33 +352,12 @@ function OpenQuestionBox({
           <div className="mt-3 space-y-2">
             <textarea
               className={`${field} min-h-36 text-[15px]`}
-              placeholder="כתבו כאן את התשובה, או צלמו את הדף שלכם"
+              placeholder={`כתבו כאן את התשובה, או צרפו עד ${MAX_PHOTOS} תמונות של הדף שלכם`}
               value={text}
               maxLength={MAX_ANSWER}
               onChange={(e) => setText(e.target.value)}
             />
-            <div className="flex flex-wrap items-center gap-2">
-              {photos.map((ph, n) => (
-                <span key={ph.url} className="relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={ph.url} alt={`תמונה ${n + 1}`} className="h-20 rounded-lg ring-1 ring-line" />
-                  <button
-                    type="button"
-                    className="absolute -top-2 -end-2 flex h-6 w-6 items-center justify-center rounded-full bg-card text-[13px] ring-1 ring-line"
-                    aria-label="הסרת התמונה"
-                    onClick={() => setPhotos((ps) => ps.filter((_, k) => k !== n))}
-                  >
-                    ✕
-                  </button>
-                </span>
-              ))}
-              {photos.length < MAX_PHOTOS && (
-                <label className={`${btn.soft} cursor-pointer text-[14px]`}>
-                  📷 צירוף צילום ({photos.length}/{MAX_PHOTOS})
-                  <input type="file" accept="image/*" multiple className="hidden" onChange={(e) => void addPhotos(e.target.files)} />
-                </label>
-              )}
-            </div>
+            <PhotoPicker photos={photos} onChange={setPhotos} />
             {error && (
               <p className="rounded-xl px-3 py-2 text-[14px]" style={{ background: "color-mix(in srgb, var(--c-important) 14%, transparent)" }} role="alert">
                 {error}
@@ -360,15 +365,14 @@ function OpenQuestionBox({
             )}
             <button
               type="button"
-              disabled={!can}
-              className="shop-price w-full rounded-2xl px-4 py-3 text-[16px] font-bold transition active:translate-y-[2px]"
-              onClick={() => (sure ? void send() : setSure(true))}
+              disabled={busy}
+              className={`shop-price ${blocked ? "off" : ""} w-full rounded-2xl px-4 py-3 text-[16px] font-bold transition active:translate-y-[2px]`}
+              onClick={() => (blocked ? onNotice(blocked) : sure ? void send() : setSure(true))}
               onBlur={() => setSure(false)}
             >
-              {busy ? "שולח..." : sure ? `בטוחים? אפשר לשלוח רק פעם אחת. לחצו שוב (${PRICES.open} XP)` : `שליחה לבדיקה ב-${PRICES.open} XP`}
+              {busy ? "שולח..." : sure && !blocked ? `בטוחים? אפשר לשלוח רק פעם אחת. לחצו שוב (${PRICES.open} XP)` : `שליחה לבדיקה ב-${PRICES.open} XP`}
             </button>
             <p className="text-[13px] text-muted">התשלום הוא על השאלה הזאת בלבד. בכל שאלה חדשה משלמים שוב. ה-XP שתקבלו על התשובה נכנס ליתרה בחנות, אבל לא נספר בליגה.</p>
-            {left < PRICES.open && <p className="text-[13px] text-muted">חסרים לכם {PRICES.open - left} XP. כל שאלה נכונה בשלבים ובתרגול היומי שווה 10.</p>}
           </div>
         )}
       </div>

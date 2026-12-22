@@ -6,7 +6,7 @@
 // Animations live in globals.css (.flame-svg, .streak-screen ...); with animations off every part
 // simply shows its final state.
 import { useEffect, useState } from "react";
-import { playChime } from "@/lib/sound";
+import { STREAK_LEAD, playStreak } from "@/lib/sound";
 import { GOLD_STREAK } from "@/lib/roadmap";
 import { Fourier } from "./Fourier";
 
@@ -74,15 +74,18 @@ export function StreakScreen({ streak, week, onDone }: { streak: number; week: {
   const [line] = useState(() => CHEERS[Math.floor(Math.random() * CHEERS.length)]);
   const gold = streak >= GOLD_STREAK;
   useEffect(() => {
-    // The chime and a short buzz land with the number roll.
-    const t = setTimeout(() => {
-      void playChime();
+    // The sound starts while the flame ignites; its big chord and a short buzz land with the number roll.
+    const sound = setTimeout(() => void playStreak(gold), 1150 - STREAK_LEAD * 1000);
+    const buzz = setTimeout(() => {
       try {
         navigator.vibrate?.([25, 40, 70]);
       } catch {}
     }, 1150);
-    return () => clearTimeout(t);
-  }, []);
+    return () => {
+      clearTimeout(sound);
+      clearTimeout(buzz);
+    };
+  }, [gold]);
   const prev = Math.max(0, streak - 1);
   return (
     <div className="streak-screen fixed inset-0 !m-0 z-50 flex flex-col items-center justify-center overflow-hidden px-6 text-center text-white" role="dialog" aria-label={`רצף של ${streak} ימים`}>

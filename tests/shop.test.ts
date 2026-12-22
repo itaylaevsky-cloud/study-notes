@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { weekXp } from "../src/lib/leagues";
-import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openXpId, PRICES, reviveOffer, spentXp, streakDays } from "../src/lib/shop";
+import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openXpId, PRICES, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "../src/lib/shop";
 import { cleanProgress, mergeProgress, xpFromLog } from "../src/lib/cloudProgress";
 import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { streak } from "../src/lib/roadmap";
-import { cleanGrade, cleanOpenQuestion, currentQuestion, newQuestionMessage, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
+import { cleanGrade, cleanOpenQuestion, currentQuestion, newQuestionMessage, readPhotos, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
 
 const AT = "2026-12-21T10:00:00.000Z";
 const rich = (days: string[], xp = 6000): Progress => ({ ...EMPTY, days, xpLog: { a: ["2026-12-01", xp] }, xp });
@@ -76,7 +76,7 @@ test("lesson streak counts revived days", () => {
   assert.equal(outcome.streak, 4);
 });
 
-const Q = (id: number, opens: string, closes: string | null = null): OpenQuestion => ({ id, course: "c", title: "t", source: "", body: "b", max_xp: 2000, opens_at: opens, closes_at: closes, created_at: opens });
+const Q = (id: number, opens: string, closes: string | null = null): OpenQuestion => ({ id, course: "c", title: "t", source: "", body: "b", photos: 0, max_xp: 2000, opens_at: opens, closes_at: closes, created_at: opens });
 
 test("current open question is the newest open one", () => {
   const now = new Date("2026-12-21T12:00:00Z");
@@ -89,6 +89,8 @@ test("open question and grade checks", () => {
   const now = new Date("2026-12-21T12:00:00Z");
   assert.ok("error" in cleanOpenQuestion({ title: "", body: "x", max_xp: 1 }, now));
   assert.ok("error" in cleanOpenQuestion({ title: "a", body: "x", max_xp: 1, closes_at: "2026-12-01" }, now));
+  assert.ok("error" in cleanOpenQuestion({ title: "a", body: " ", max_xp: 1 }, now), "no text and no photo");
+  assert.ok(!("error" in cleanOpenQuestion({ title: "a", body: "", max_xp: 1 }, now, 1)), "a photo is enough");
   assert.deepEqual(cleanOpenQuestion({ title: " a  b ", body: " x ", max_xp: 1500 }, now), { title: "a b", source: "", body: "x", max_xp: 1500, closes_at: null });
   assert.deepEqual(cleanGrade({ id: 3, score: 80, xp: 1600, feedback: " ok " }), { id: 3, score: 80, xp: 1600, feedback: "ok" });
   assert.ok("error" in cleanGrade({ id: 3, score: 120, xp: 1 }));
@@ -112,4 +114,36 @@ test("new question message says each question is paid separately and fits the li
   assert.match(m.body, new RegExp(`${PRICES.open} XP`));
   assert.match(m.body, /לכל שאלה בנפרד/);
   assert.ok(!newQuestionMessage({ title: "טור של $$|x|$$", max_xp: 400 }).body.includes("$$"));
+});
+
+test("each revival makes the next one 100 XP dearer", () => {
+  const p = rich(["2026-12-17", "2026-12-18"], 700);
+  assert.equal(revivePrice(p), 200);
+  const a = buy(p, "revive", "2026-12-20", AT);
+  assert.ok("next" in a);
+  assert.equal(balance(a.next), 500);
+  assert.equal(revivePrice(a.next), 300);
+  // Practised on the 20th, missed the 21st.
+  const b = buy({ ...a.next, days: [...a.next.days!, "2026-12-20"] }, "revive", "2026-12-22", AT);
+  assert.ok("next" in b);
+  assert.equal(balance(b.next), 200);
+  assert.equal(revivePrice(b.next), 400);
+  const poor = buy({ ...b.next, days: [...b.next.days!, "2026-12-22"] }, "revive", "2026-12-24", AT);
+  assert.ok("error" in poor, "400 is more than the 200 left");
+});
+
+test("why there is nothing to revive", () => {
+  assert.match(whyNoRevive(rich(["2026-12-20", "2026-12-21"]), "2026-12-21"), /2 ימים ברצף/);
+  assert.match(whyNoRevive(rich([]), "2026-12-21"), /עוד לא התחלתם/);
+  assert.match(whyNoRevive(rich(["2026-12-01"]), "2026-12-21"), /יותר מדי זמן/);
+});
+
+test("photos of a posted form are checked", async () => {
+  const form = new FormData();
+  form.set("photo0", new Blob([new Uint8Array([1, 2])], { type: "image/jpeg" }), "a.jpg");
+  form.set("photo2", new Blob([new Uint8Array([3])], { type: "image/png" }), "b.png");
+  const ok = await readPhotos(form);
+  assert.ok(Array.isArray(ok) && ok.length === 2 && ok[1].mime === "image/png");
+  form.set("photo1", new Blob(["<svg/>"], { type: "image/svg+xml" }), "c.svg");
+  assert.ok("error" in (await readPhotos(form)));
 });

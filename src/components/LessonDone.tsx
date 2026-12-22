@@ -4,7 +4,7 @@
 // stage that completes a unit), then stars, XP, the streak and the way to the next stage.
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { playChime } from "@/lib/sound";
+import { playLessonDone } from "@/lib/sound";
 import { GOLD_STREAK, afterStage, dayOf, week, type Roadmap } from "@/lib/roadmap";
 import { streakDays } from "@/lib/shop";
 import { Fourier } from "./Fourier";
@@ -115,7 +115,7 @@ export function LessonDone({
 }
 
 function Chime() {
-  useEffect(() => void playChime(), []);
+  useEffect(() => void playLessonDone(), []);
   return null;
 }
 
@@ -154,7 +154,7 @@ function Celebration({ streak, onDone }: { streak: number; onDone: () => void })
   const calm = useCalm();
   const [line] = useState(() => CHEERS[Math.floor(Math.random() * CHEERS.length)]);
   const gold = !calm && streak >= GOLD_STREAK;
-  useEffect(() => void playChime(), []);
+  useEffect(() => void playLessonDone(), []);
   return (
     <div className="celebrate fixed inset-0 !m-0 z-50 flex flex-col items-center justify-center px-6 text-center text-white" role="dialog" aria-label="כל הכבוד">
       <Confetti />

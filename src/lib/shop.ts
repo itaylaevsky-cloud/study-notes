@@ -17,8 +17,11 @@ export type Purchase = {
   days?: string[];
 };
 
-/** Prices in XP. "open" is paid again for every new weekly question. */
+/** Prices in XP. "revive" is the first revival's price (see revivePrice). "open" is paid again for every new weekly question. */
 export const PRICES: Record<ShopItem, number> = { revive: 200, unlock: 1000, open: 200 };
+
+/** Every revival a student buys makes their next one this much dearer. */
+export const REVIVE_STEP = 100;
 
 /** A streak can be revived when it broke at most this many days in a row ago (missed days). */
 export const REVIVE_MAX_GAP = 3;
@@ -37,6 +40,21 @@ export function balance(p: Progress): number {
 
 export function hasUnlockAll(p: Progress): boolean {
   return !!p.purchases?.[UNLOCK_ID];
+}
+
+/** What the next streak revival costs this student: 200 XP, then 300, 400... */
+export function revivePrice(p: Progress): number {
+  const bought = Object.values(p.purchases ?? {}).filter((x) => x.item === "revive").length;
+  return PRICES.revive + REVIVE_STEP * bought;
+}
+
+/** Why there is nothing to revive right now, in Hebrew (call when reviveOffer is null). */
+export function whyNoRevive(p: Progress, today: string): string {
+  const days = streakDays(p);
+  const run = streak(days, today);
+  if (run > 0) return `הסטריק שלכם חי ובועט: ${run === 1 ? "יום אחד" : `${run} ימים`} ברצף. אין מה להחיות, שמרו את ה-XP.`;
+  if (!days.length) return "עוד לא התחלתם סטריק. תרגול אחד היום, ויש לכם רצף.";
+  return `הסטריק נשבר לפני יותר מדי זמן. אפשר להחיות רק אם פספסתם עד ${REVIVE_MAX_GAP} ימים, ועד יומיים אחרי. תרגול אחד היום מתחיל רצף חדש.`;
 }
 
 /** Practice days and revived days together: what the streak, the week row and Fourier count. */
@@ -90,7 +108,7 @@ export type BuyResult = { next: Progress } | { error: string };
 
 /** Buys a streak revival or "open every stage" on the phone. The open question is bought on the server. */
 export function buy(p: Progress, item: "revive" | "unlock", today: string, at: string): BuyResult {
-  const price = PRICES[item];
+  const price = item === "revive" ? revivePrice(p) : PRICES[item];
   if (balance(p) < price) return { error: `צריך ${price} XP, ויש לכם ${balance(p)}` };
   let id: string;
   let purchase: Purchase;

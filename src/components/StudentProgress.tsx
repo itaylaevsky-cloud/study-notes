@@ -121,12 +121,14 @@ export function StudentReviewTest({
   questions,
   newest,
   concepts,
+  units,
 }: {
   slug: string;
   title: string;
   questions: Question[];
   newest: string[];
   concepts: Concepts;
+  units?: Record<string, string>;
 }) {
   const [picked, setPicked] = useState<Question[] | null>(null);
   const [round, setRound] = useState(0);
@@ -152,7 +154,7 @@ export function StudentReviewTest({
       </div>
     );
   }
-  return <TestRunner key={round} slug={slug} kind="review" title={title} questions={picked} concepts={concepts} againHref={`/c/${slug}/test`} local />;
+  return <TestRunner key={round} slug={slug} kind="review" title={title} questions={picked} concepts={concepts} againHref={`/c/${slug}/test`} units={units} local />;
 }
 
 export function ResetProgress({ slug }: { slug: string }) {

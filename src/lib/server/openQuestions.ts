@@ -9,12 +9,14 @@ import { sendMessage } from "./messages";
 import { sendPushTo } from "./push";
 import { EMPTY, type Progress } from "../localProgress";
 import { balance, openPurchase, openXpId, PRICES } from "../shop";
-import { currentQuestion, newQuestionMessage, type Grade, type MyAnswer, type NewOpenQuestion, type OpenAnswer, type OpenQuestion } from "../openQuestion";
+import { currentQuestion, newQuestionMessage, type Grade, type MyAnswer, type NewOpenQuestion, type OpenAnswer, type OpenQuestion, type UploadedPhoto } from "../openQuestion";
 import { israelDay } from "../streakReminder";
 import { studentCourse } from "../mode";
 
-const Q_COLS = "id, course, title, source, body, max_xp, opens_at, closes_at, created_at";
+const Q_COLS = "id, course, title, source, body, photos, max_xp, opens_at, closes_at, created_at";
 const A_COLS = "id, question_id, email, name, body, photos, cost, status, score, xp, feedback, graded_by, graded_at, created_at";
+
+const hex = (bytes: Uint8Array) => "\\x" + Buffer.from(bytes).toString("hex");
 
 export async function listQuestions(course: string, limit = 30): Promise<OpenQuestion[]> {
   return must(await db().from("open_questions").select(Q_COLS).eq("course", course).order("opens_at", { ascending: false }).limit(limit)) as OpenQuestion[];
@@ -29,8 +31,15 @@ export async function activeQuestion(course: string): Promise<OpenQuestion | nul
  * The staging course is open to staff only, so there only the publisher gets the message, as a sample.
  * A message that fails does not undo the question: `notified` is false then.
  */
-export async function publishQuestion(course: string, q: NewOpenQuestion, by: { email: string; name: string }): Promise<{ id: number; notified: boolean }> {
-  const row = must(await db().from("open_questions").insert({ course, ...q, created_by: by.email }).select("id").single()) as { id: number };
+export async function publishQuestion(course: string, q: NewOpenQuestion, photos: UploadedPhoto[], by: { email: string; name: string }): Promise<{ id: number; notified: boolean }> {
+  const row = must(await db().from("open_questions").insert({ course, ...q, photos: photos.length, created_by: by.email }).select("id").single()) as { id: number };
+  try {
+    for (const [n, p] of photos.entries()) must(await db().from("open_question_photos").insert({ question_id: row.id, n, mime: p.mime, data: hex(p.bytes) }));
+  } catch (e) {
+    // No half published question: without its photos it may have no text at all.
+    await deleteQuestion(row.id);
+    throw e;
+  }
   try {
     const to = course === studentCourse() ? null : by.email;
     await sendMessage({ to, ...newQuestionMessage(q), link: "none", push: true, url: `/c/${course}/shop` }, by);
@@ -64,6 +73,18 @@ export async function answersFor(questionIds: number[]): Promise<OpenAnswer[]> {
   return must(await db().from("open_answers").select(A_COLS).in("question_id", questionIds).order("status", { ascending: false }).order("created_at", { ascending: true }).limit(2000)) as OpenAnswer[];
 }
 
+/** A photo of the question itself, with its course (who may see it depends on the course). */
+export async function questionPhoto(questionId: number, n: number): Promise<{ mime: string; bytes: Buffer; course: string } | null> {
+  const row = must(await db().from("open_question_photos").select("mime, data, open_questions(course)").eq("question_id", questionId).eq("n", n).maybeSingle()) as {
+    mime: string;
+    data: unknown;
+    open_questions: { course: string } | { course: string }[] | null;
+  } | null;
+  if (!row) return null;
+  const q = Array.isArray(row.open_questions) ? row.open_questions[0] : row.open_questions;
+  return { mime: row.mime, bytes: byteaToBuffer(row.data), course: q?.course ?? "" };
+}
+
 export async function answerPhoto(answerId: number, n: number): Promise<{ mime: string; bytes: Buffer; email: string } | null> {
   const row = must(await db().from("open_answer_photos").select("mime, data, open_answers(email)").eq("answer_id", answerId).eq("n", n).maybeSingle()) as {
     mime: string;
@@ -88,7 +109,7 @@ export async function submitAnswer(input: {
   course: string;
   questionId: number;
   body: string;
-  photos: { mime: string; bytes: Uint8Array }[];
+  photos: UploadedPhoto[];
   progress: Progress;
 }): Promise<SubmitResult> {
   const q = await activeQuestion(input.course);
@@ -110,7 +131,7 @@ export async function submitAnswer(input: {
   const id = (row as { id: number }).id;
   try {
     for (const [n, p] of input.photos.entries())
-      must(await db().from("open_answer_photos").insert({ answer_id: id, n, mime: p.mime, data: "\\x" + Buffer.from(p.bytes).toString("hex") }));
+      must(await db().from("open_answer_photos").insert({ answer_id: id, n, mime: p.mime, data: hex(p.bytes) }));
   } catch (e) {
     // Nothing is charged for an answer that could not be saved whole.
     await db().from("open_answers").delete().eq("id", id);

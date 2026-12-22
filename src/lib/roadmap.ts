@@ -22,6 +22,11 @@ export function allStages(r: Roadmap): Stage[] {
   return r.units.flatMap((u) => u.stages);
 }
 
+/** The unit title of every concept on the map: tests that mix units show it above the question. */
+export function conceptUnits(r: Roadmap): Record<string, string> {
+  return Object.fromEntries(r.units.flatMap((u) => u.stages.flatMap((s) => s.concepts.map((c) => [c, u.title]))));
+}
+
 export function findStage(r: Roadmap, key: string): { unit: Unit; stage: Stage; index: number } | null {
   let index = 0;
   for (const unit of r.units)

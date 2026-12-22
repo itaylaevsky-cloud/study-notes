@@ -14,7 +14,7 @@ import { LEAGUES } from "@/lib/leagues";
 import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
-import { PRICES, REVIVE_MAX_GAP } from "@/lib/shop";
+import { PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
 import { MAX_PHOTOS } from "@/lib/openQuestion";
 import { staffViewer } from "@/lib/server/staff";
 
@@ -148,7 +148,7 @@ export default async function GuidePage() {
             ב<b>חנות</b> (הכרטיס במפה) קונים דברים עם ה-XP שצברתם. קנייה יורדת רק מה<b>יתרה</b> בחנות: ה-XP במפה ובליגה לא יורד.
           </p>
           <ul className="list-disc space-y-1 ps-5">
-            <li><b>החייאת סטריק ({PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד יומיים אחרי שנשבר.</li>
+            <li><b>החייאת סטריק (מ-{PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד יומיים אחרי שנשבר. כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</li>
             <li><b>פתיחת כל השלבים ({PRICES.unlock} XP):</b> כל המפה נפתחת, בלי לעבור שלב אחרי שלב. קונים פעם אחת.</li>
             <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. שולחים תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות), והמתרגל בודק ונותן ציון, הערה ו-XP.</li>
           </ul>

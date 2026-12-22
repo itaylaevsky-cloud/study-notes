@@ -6,11 +6,9 @@ import { viewer } from "@/lib/server/staff";
 import { cleanProgress } from "@/lib/cloudProgress";
 import { ownerTag } from "@/lib/server/cloud";
 import { submitAnswer } from "@/lib/server/openQuestions";
-import { MAX_ANSWER, MAX_PHOTOS, MAX_PHOTO_BYTES } from "@/lib/openQuestion";
+import { MAX_ANSWER, readPhotos } from "@/lib/openQuestion";
 
 export const dynamic = "force-dynamic";
-
-const MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 export async function POST(request: Request) {
   const student = studentCourse();
@@ -26,14 +24,8 @@ export async function POST(request: Request) {
     if (!progress) return Response.json({ error: "בקשה לא תקינה" }, { status: 400 });
     const body = String(form.get("body") ?? "").trim();
     if (body.length > MAX_ANSWER) return Response.json({ error: `התשובה ארוכה מדי (עד ${MAX_ANSWER} תווים)` }, { status: 400 });
-    const photos: { mime: string; bytes: Uint8Array }[] = [];
-    for (let n = 0; n < MAX_PHOTOS; n++) {
-      const f = form.get(`photo${n}`);
-      if (!f || typeof f === "string") continue;
-      if (!MIME.has(f.type)) return Response.json({ error: "אפשר לצרף רק תמונות" }, { status: 415 });
-      if (f.size > MAX_PHOTO_BYTES) return Response.json({ error: "תמונה גדולה מדי" }, { status: 413 });
-      photos.push({ mime: f.type, bytes: new Uint8Array(await f.arrayBuffer()) });
-    }
+    const photos = await readPhotos(form);
+    if ("error" in photos) return Response.json({ error: photos.error }, { status: photos.status });
     if (!body && !photos.length) return Response.json({ error: "צריך לכתוב תשובה או לצרף תמונה" }, { status: 400 });
     const r = await submitAnswer({ email: v.email, name: v.name, course, questionId: Number(form.get("question")), body, photos, progress });
     if (!r.ok) return Response.json({ error: r.error }, { status: r.status });

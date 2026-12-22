@@ -39,6 +39,7 @@ export function TestRunner({
   local = false,
   lesson,
   skipCalc = false,
+  units,
 }: {
   slug: string;
   kind: "session" | "review";
@@ -52,6 +53,8 @@ export function TestRunner({
   lesson?: { stage: string | null; title: string; jump?: string[]; jumpTo?: string; roadmap?: Roadmap };
   /** Stage quizzes and daily practice: a calculation question may be skipped (not counted). */
   skipCalc?: boolean;
+  /** Tests that mix units: the unit title of each concept, shown above the question (roadmap.ts conceptUnits). */
+  units?: Record<string, string>;
 }) {
   // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
   // The review test already picks and orders questions randomly on the server, so this still varies.
@@ -225,6 +228,7 @@ export function TestRunner({
   const right = current !== undefined && current !== "skip" && current.correct;
   const isLast = i === questions.length - 1;
   const order = orders[i];
+  const unit = q.concept_key ? units?.[q.concept_key] : undefined;
 
   return (
     <div className="space-y-4">
@@ -248,6 +252,12 @@ export function TestRunner({
           })}
         </div>
       </div>
+
+      {unit && (
+        <p className="!mb-1.5 text-[13.5px] text-muted">
+          מתוך היחידה: <MdInline className="font-semibold">{unit}</MdInline>
+        </p>
+      )}
 
       {q.calc && (
         <div key={`c${i}`} className="rise flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[14px] font-medium text-accent">
