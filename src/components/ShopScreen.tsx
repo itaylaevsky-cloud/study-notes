@@ -3,7 +3,7 @@
 // Student app, the shop: the XP balance, a streak revival, opening every stage, and
 // the weekly open question (paid again for each question, graded by staff). Revival and unlock are bought
 // on the phone (shop.ts) and reach the account at the next cloud sync; the open question is paid on the
-// server, which checks the balance on the account's whole record.
+// server, needs a streak of 3 days or more, and checks the balance on the account's whole record.
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
@@ -15,7 +15,7 @@ import { btn, card, field } from "./ui";
 import { buyItem, readProgress, writeProgress } from "@/lib/localProgress";
 import { cloudOwner, syncCloud } from "@/lib/cloudSync";
 import { cleanProgress, mergeProgress } from "@/lib/cloudProgress";
-import { balance, hasUnlockAll, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
+import { balance, hasUnlockAll, OPEN_MIN_STREAK, openStreakMissing, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
 import { dayOf, streak } from "@/lib/roadmap";
 import { MAX_ANSWER, MAX_PHOTOS, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
 
@@ -203,7 +203,7 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
         </Item>
       )}
 
-      <OpenQuestionBox slug={slug} question={question} answered={answered} signedIn={signedIn} left={left} onNotice={setNotice} onSent={() => router.refresh()} />
+      <OpenQuestionBox slug={slug} question={question} answered={answered} signedIn={signedIn} left={left} missing={today ? openStreakMissing(p, today) : null} canRevive={!!offer && offer.after >= OPEN_MIN_STREAK} onNotice={setNotice} onSent={() => router.refresh()} />
 
       {mine.length > 0 && (
         <section className="space-y-2">
@@ -259,6 +259,8 @@ function OpenQuestionBox({
   answered,
   signedIn,
   left,
+  missing,
+  canRevive,
   onNotice,
   onSent,
 }: {
@@ -267,6 +269,10 @@ function OpenQuestionBox({
   answered: MyAnswer | undefined;
   signedIn: boolean;
   left: number;
+  /** Days missing from the streak the question needs (0 = open, null = not known yet). */
+  missing: number | null;
+  /** A streak revival on sale would be enough to open it. */
+  canRevive: boolean;
   onNotice: (n: NoticeText) => void;
   onSent: () => void;
 }) {
@@ -292,7 +298,7 @@ function OpenQuestionBox({
           />
         }
       >
-        כל שבוע עולה כאן שאלה פתוחה ממבחן. שולחים תשובה (כתובה או עד {MAX_PHOTOS} צילומים של הדף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. התשלום הוא לכל שאלה בנפרד.
+        כל שבוע עולה כאן שאלה פתוחה ממבחן. שולחים תשובה (כתובה או עד {MAX_PHOTOS} צילומים של הדף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. היא נפתחת עם סטריק של {OPEN_MIN_STREAK} ימים ומעלה. התשלום הוא לכל שאלה בנפרד.
       </Item>
     );
 
@@ -327,6 +333,8 @@ function OpenQuestionBox({
     }
   }
 
+  // Whoever already answered keeps seeing the question.
+  const locked = !answered && missing !== 0;
   const blocked =
     left < PRICES.open ? tooPoor(PRICES.open, left) : !text.trim() && !photos.length ? { title: "עוד אין תשובה", text: `כתבו תשובה, או צלמו את הדף שלכם (עד ${MAX_PHOTOS} תמונות), ואז שלחו.` } : null;
   return (
@@ -340,9 +348,11 @@ function OpenQuestionBox({
         </div>
       </div>
       <div className="p-4">
-        {question.body && <Md>{question.body}</Md>}
-        <QuestionPhotos id={question.id} count={question.photos} />
-        {answered ? (
+        {!locked && question.body && <Md>{question.body}</Md>}
+        {!locked && <QuestionPhotos id={question.id} count={question.photos} />}
+        {locked ? (
+          <OpenLock slug={slug} missing={missing} canRevive={canRevive} />
+        ) : answered ? (
           <p className="mt-3 rounded-xl bg-accent-soft px-3 py-2 text-[14px]">
             {answered.status === "graded" ? `✓ נבדק: ציון ${answered.score}, קיבלתם ${answered.xp} XP. פרטים למטה.` : "✓ התשובה שלכם נשלחה ומחכה לבדיקה. כשהיא תיבדק תגיע הודעה."}
           </p>
@@ -377,5 +387,32 @@ function OpenQuestionBox({
         )}
       </div>
     </section>
+  );
+}
+
+/** In place of the question while the streak is too short: the days so far, and the way there. */
+function OpenLock({ slug, missing, canRevive }: { slug: string; missing: number | null; canRevive: boolean }) {
+  // The streak is only known on the phone.
+  if (missing === null) return <div className="h-32" />;
+  const run = OPEN_MIN_STREAK - missing;
+  return (
+    <div className="text-center">
+      <div className="flex justify-center gap-3 text-4xl" role="img" aria-label={`${run} מתוך ${OPEN_MIN_STREAK} ימים ברצף`}>
+        {Array.from({ length: OPEN_MIN_STREAK }, (_, k) => (
+          <span key={k} className={`open-lock-flame ${k < run ? "on" : ""}`}>
+            🔥
+          </span>
+        ))}
+      </div>
+      <div className="mt-2 text-[17px] font-bold text-accent">🔒 נפתחת עם סטריק של {OPEN_MIN_STREAK} ימים</div>
+      <p className="mt-1 text-[14.5px]">
+        {run === 0 ? "כרגע אין לכם רצף. " : run === 1 ? "יש לכם יום אחד ברצף. " : `יש לכם ${run} ימים ברצף. `}
+        {missing === 1 ? "עוד יום אחד של תרגול והשאלה נפתחת." : `עוד ${missing} ימים של תרגול ברצף והשאלה נפתחת.`}
+        {canRevive && " אפשר גם להחיות את הסטריק כאן בחנות, וזה יפתח אותה מיד."}
+      </p>
+      <Link href={`/c/${slug}/learn/daily`} className={`${btn.primary} mt-3 w-full`}>
+        לתרגול היומי
+      </Link>
+    </div>
   );
 }

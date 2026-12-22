@@ -784,3 +784,61 @@ a:active .path-node.open .path-node-face, a:active .path-node.current .path-node
 main.no-page-in { animation: fade-in 0.18s ease-out; }
 [data-motion="off"] .sheet-loader-bar::after { animation: sheet-bar 1.6s linear infinite !important; }
 [data-motion="off"] .sheet-more-spin { animation: spin 1s linear infinite !important; }
+
+/* The prize chest (PrizeChest.tsx). data-step = taps so far (3 = open), data-tier = how rare the prize is. */
+.chest-screen { --glow: #5ff0d8; background: radial-gradient(circle at 50% 55%, #6547d8, #38218a 55%, #1a0f4a); animation: fade-in 0.25s ease-out both; }
+.chest-screen[data-tier="2"] { --glow: #ff9df5; }
+.chest-screen[data-tier="3"] { --glow: #ffdf5a; }
+.chest-title { animation: rise 0.4s ease-out 0.1s both; }
+.chest-tap { width: 240px; height: 210px; flex: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; outline: none; }
+.chest-tap:focus-visible .chest-body { outline: 3px solid #fff; outline-offset: 8px; border-radius: 16px; }
+.chest-body { position: relative; display: block; transform-origin: 50% 95%; }
+.chest-svg { display: block; overflow: visible; }
+.chest-svg g, .chest-svg path, .chest-svg rect { transform-box: fill-box; }
+.chest-halo { position: absolute; inset: -30px; border-radius: 999px; background: radial-gradient(circle, var(--glow), transparent 68%); opacity: 0; transition: opacity 0.35s; }
+.chest-screen[data-step="1"] .chest-halo { opacity: 0.22; }
+.chest-screen[data-step="2"] .chest-halo { opacity: 0.5; }
+.chest-screen[data-step="3"] .chest-halo { opacity: 0.75; }
+.chest-crack, .chest-inner, .chest-beam, .chest-pile { opacity: 0; }
+.chest-lid { transform-origin: 10% 100%; }
+.chest-screen[data-step="1"] .chest-crack { opacity: 0.75; }
+.chest-screen[data-step="1"] .chest-lid { transform: translateY(-3px); }
+.chest-screen[data-step="2"] .chest-crack { opacity: 1; }
+.chest-screen[data-step="2"] .chest-lid { transform: translateY(-9px) rotate(-2deg); }
+.chest-screen[data-step="1"] .chest-lock { transform: rotate(9deg); transform-origin: 50% 0; }
+.chest-screen[data-step="2"] .chest-lock { opacity: 0; animation: chest-lock-off 0.6s ease-in both; }
+.chest-screen[data-step="3"] .chest-lock { opacity: 0; }
+.chest-screen[data-step="3"] .chest-lid { transform: translate(-14px, -50px) rotate(-24deg); animation: chest-lid-open 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+.chest-screen[data-step="3"] :is(.chest-inner, .chest-pile) { opacity: 1; }
+.chest-screen[data-step="3"] .chest-beam { opacity: 0.8; animation: chest-beam 0.6s ease-out both; transform-origin: 50% 100%; }
+.chest-screen[data-step="0"] .chest-body { animation: chest-drop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) 0.1s both, chest-idle 1.9s ease-in-out 1s infinite; }
+.chest-screen[data-step="1"] .chest-body { animation: chest-shake 0.45s ease-out both; --s: 5deg; }
+.chest-screen[data-step="2"] .chest-body { animation: chest-shake 0.55s ease-out both, chest-tremble 0.16s linear 0.55s infinite; --s: 9deg; }
+.chest-screen[data-step="3"] .chest-body { animation: chest-burst 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+@keyframes chest-drop { from { transform: translateY(-70vh) rotate(-8deg); } 70% { transform: translateY(0) scale(1.1, 0.86); } to { transform: none; } }
+@keyframes chest-idle { 0%, 70%, 100% { transform: none; } 78% { transform: scale(1.05, 0.94); } 86% { transform: translateY(-13px) scale(0.97, 1.04); } 94% { transform: scale(1.03, 0.97); } }
+@keyframes chest-shake { 0% { transform: scale(1.12, 0.85); } 20% { transform: translateY(-16px) rotate(var(--s)); } 40% { transform: rotate(calc(var(--s) * -1)); } 60% { transform: rotate(calc(var(--s) * 0.6)); } 80% { transform: rotate(calc(var(--s) * -0.3)); } 100% { transform: none; } }
+@keyframes chest-tremble { 0%, 100% { transform: translateX(-1.5px) rotate(-0.6deg); } 50% { transform: translateX(1.5px) rotate(0.6deg); } }
+@keyframes chest-burst { 0% { transform: scale(1.18, 0.74); } 35% { transform: scale(0.92, 1.14); } 100% { transform: none; } }
+@keyframes chest-lock-off { 0% { opacity: 1; transform: none; } 25% { opacity: 1; transform: translate(6px, -22px) rotate(30deg); } 100% { opacity: 0; transform: translate(34px, 130px) rotate(200deg); } }
+@keyframes chest-lid-open { from { transform: translateY(-9px) rotate(-2deg); } }
+@keyframes chest-beam { from { opacity: 0; transform: scaleY(0.1); } }
+.chest-rays { position: absolute; left: 50%; top: 56%; width: 180vmax; height: 180vmax; margin: -90vmax 0 0 -90vmax; opacity: 0; background: repeating-conic-gradient(color-mix(in srgb, var(--glow) 34%, transparent) 0 9deg, transparent 9deg 24deg); -webkit-mask: radial-gradient(circle, #000 8%, transparent 42%); mask: radial-gradient(circle, #000 8%, transparent 42%); }
+.chest-screen[data-step="3"] .chest-rays { opacity: 1; animation: fade-in 0.4s ease-out both, spin 26s linear infinite; }
+.chest-coins { position: absolute; left: 50%; top: 42%; }
+.chest-coins > span { position: absolute; font-size: 24px; color: var(--glow); opacity: 0; animation: chest-coin 1.25s cubic-bezier(0.2, 0.7, 0.5, 1) both; }
+@keyframes chest-coin { 0% { opacity: 0; transform: translate(-50%, 0) scale(0.4); } 15% { opacity: 1; } 55% { opacity: 1; transform: translate(calc(-50% + var(--dx)), var(--up)) scale(1.15); } 100% { opacity: 0; transform: translate(calc(-50% + var(--dx) * 1.35), calc(var(--up) + 130px)) scale(0.8) rotate(80deg); } }
+.chest-prize { animation: chest-prize 0.7s cubic-bezier(0.3, 1.45, 0.5, 1) 0.2s both; }
+@keyframes chest-prize { from { opacity: 0; transform: translateY(150px) scale(0.25); } }
+.chest-x { font-size: 66px; line-height: 1.05; font-weight: 900; color: var(--glow); text-shadow: 0 4px 0 rgb(0 0 0 / 0.3), 0 0 26px color-mix(in srgb, var(--glow) 60%, transparent); }
+.chest-end { animation: rise 0.4s ease-out 0.95s both; }
+.chest-dot { width: 15px; height: 15px; border-radius: 999px; background: rgb(255 255 255 / 0.25); transition: background 0.2s, transform 0.2s; }
+.chest-dot.on { background: var(--glow); transform: scale(1.25); }
+.boost-pill { background: linear-gradient(135deg, #ffc93c, #f08c00); color: #3d2200; box-shadow: 0 2px 0 #b86400; }
+.chest-card { background: linear-gradient(135deg, #ffe08a, #ffbd3c); color: #3d2200; }
+.open-lock-flame { filter: grayscale(1); opacity: 0.35; }
+.open-lock-flame.on { filter: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .chest-screen, .chest-screen * { animation: none !important; }
+}
+[data-motion="off"] .chest-coins { display: none; }

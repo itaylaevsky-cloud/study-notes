@@ -47,7 +47,7 @@ export function matchCorrect(pairs: MatchPair[], wires: (string | null)[]): bool
   return pairs.length > 0 && pairs.every((p, i) => wires[i] === p.target);
 }
 
-export type Answer = { question_id: string; concept_key: string | null; correct: boolean };
+export type Answer = { question_id: string; concept_key: string | null; correct: boolean; /** When it was answered (ms), for an XP boost (chest.ts). */ at?: number };
 
 /**
  * May the student skip this calculation question (in a test that allows skipping)?

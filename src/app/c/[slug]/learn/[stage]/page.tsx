@@ -5,6 +5,8 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { DailyPractice, JumpTest, Lesson } from "@/components/Lesson";
 import { conceptTitles, getRoadmap, latestSheet, reviewPool } from "@/lib/server/study";
 import { isPreview, openCourse } from "@/lib/server/courseAccess";
+import { BoostPill } from "@/components/PrizeChest";
+import { shopEnabled } from "@/lib/mode";
 import { findStage, stageCards } from "@/lib/roadmap";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,7 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
     return (
       <main>
         <TopBar back={`/c/${course.slug}`} title="תרגול יומי" />
+        <BoostPill slug={course.slug} />
         <DailyPractice slug={course.slug} roadmap={roadmap} pool={pool} concepts={concepts} />
       </main>
     );
@@ -44,6 +47,7 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
     return (
       <main>
         <TopBar back={`/c/${course.slug}`} title={`קפיצה ליחידה ${unit + 1}`} />
+        <BoostPill slug={course.slug} />
         <JumpTest slug={course.slug} roadmap={roadmap} unit={unit} pool={pool} concepts={concepts} />
       </main>
     );
@@ -56,7 +60,8 @@ export default async function LearnPage({ params }: { params: Promise<{ slug: st
   return (
     <main>
       <TopBar back={`/c/${course.slug}`} title={<MdInline>{stage.title}</MdInline>} />
-      <Lesson slug={course.slug} roadmap={roadmap} stage={stage} unitTitle={unit.title} cards={cards} pool={pool.filter((q) => q.concept_key && want.has(q.concept_key))} concepts={concepts} preview={isPreview(course.slug)} />
+      <BoostPill slug={course.slug} />
+      <Lesson slug={course.slug} roadmap={roadmap} stage={stage} unitTitle={unit.title} cards={cards} pool={pool.filter((q) => q.concept_key && want.has(q.concept_key))} concepts={concepts} preview={isPreview(course.slug)} chests={shopEnabled(course.slug)} />
     </main>
   );
 }

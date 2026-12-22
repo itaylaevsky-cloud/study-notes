@@ -5,6 +5,7 @@ import type { Answer } from "./quiz";
 import { PASS, stars as starsFor, streak, xpFor } from "./roadmap";
 import { withXpLog, xpFromLog, type XpLog } from "./cloudProgress";
 import { deviceId } from "./device";
+import { boostXp, boostXpId, openChest, rollPrize, type Chest, type Prize } from "./chest";
 import { buy, streakDays, type Purchase } from "./shop";
 
 export type StageResult = { stars: number; best: number; at: string };
@@ -27,9 +28,11 @@ export type Progress = {
   gen?: number;
   /** Shop purchases by id (shop.ts): the balance is xp minus their sum; revivals add streak days. */
   purchases?: Record<string, Purchase>;
+  /** Prize chests by stage key (chest.ts). */
+  chests?: Record<string, Chest>;
 };
 
-export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number; /** A stage passed for the first time. */ newStage: boolean };
+export type LessonOutcome = { score: number; xp: number; stars: number; passed: boolean; streak: number; firstToday: boolean; totalXp: number; /** A stage passed for the first time. */ newStage: boolean; /** Extra XP from a chest's boost (on top of xp, not in the league). */ boost: number; /** A chest was won and waits to be opened. */ chest: boolean };
 
 export const EMPTY: Progress = { strength: {}, attempts: [] };
 const KEY = (slug: string) => `sn-progress:${slug}`;
@@ -64,6 +67,8 @@ export function applyLesson(
   jump?: string[],
   /** A unique id for this lesson's XP entry (the phone makes a random one). */
   lessonId: string = `${at}~${Math.random().toString(36).slice(2, 10)}`,
+  /** The prize a stage passed for the first time wins (none when the course has no chests). */
+  prize?: Prize,
 ): { next: Progress; outcome: LessonOutcome } {
   const base = applyAnswers(p, answers, jump ? "jump" : stage ? "stage" : "daily", at);
   const correct = answers.filter((a) => a.correct).length;
@@ -81,11 +86,15 @@ export function applyLesson(
     if (!old || score > old.best) stagesNow[stage] = { stars: Math.max(st, old?.stars ?? 0), best: score, at };
   }
   if (jump && passed) for (const k of jump) if (!stagesNow[k]) stagesNow[k] = { stars: 0, best: 0, at };
+  const boost = boostXp(p, answers, Date.parse(at));
   const xpLog: XpLog = { ...(withXpLog(p, "local").xpLog ?? {}), [lessonId]: [today, xp] };
+  if (boost > 0) xpLog[boostXpId(lessonId)] = [today, boost];
+  const chest = newStage && !!prize && !p.chests?.[stage!];
   const totals = xpFromLog(xpLog);
   const totalXp = totals.xp;
   const next: Progress = { ...base, stages: stagesNow, days, xpLog, ...totals };
-  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp, newStage } };
+  if (chest) next.chests = { ...(p.chests ?? {}), [stage!]: { ...prize!, won: at } };
+  return { next, outcome: { score, xp, stars: st, passed, streak: streak(streakDays({ ...p, days }), today), firstToday, totalXp, newStage, boost, chest } };
 }
 
 function parse(raw: string | null): Progress {
@@ -123,9 +132,9 @@ export function saveAttempt(slug: string, answers: Answer[], kind: string): bool
   }
 }
 
-export function saveLesson(slug: string, answers: Answer[], stage: string | null, today: string, jump?: string[]): LessonOutcome | null {
+export function saveLesson(slug: string, answers: Answer[], stage: string | null, today: string, jump?: string[], chests = false): LessonOutcome | null {
   try {
-    const { next, outcome } = applyLesson(readProgress(slug), answers, stage, today, new Date().toISOString(), jump);
+    const { next, outcome } = applyLesson(readProgress(slug), answers, stage, today, new Date().toISOString(), jump, undefined, chests ? rollPrize(Math.random()) : undefined);
     localStorage.setItem(KEY(slug), JSON.stringify(next));
     window.dispatchEvent(new Event(EVENT));
     return outcome;
@@ -145,6 +154,11 @@ export function buyItem(slug: string, item: "revive" | "unlock", today: string):
   } catch {
     return "הקנייה נכשלה";
   }
+}
+
+/** Opens a stage's chest on this phone: its boost starts now (or when the running one ends). */
+export function openStageChest(slug: string, stage: string): void {
+  writeProgress(slug, openChest(readProgress(slug), stage, new Date().toISOString()));
 }
 
 /** Replaces this phone's record (after a cloud sync). */

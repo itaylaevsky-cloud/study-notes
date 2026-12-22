@@ -1,6 +1,7 @@
 "use client";
 
-// End of a lesson on the learning path: the streak screen (first task of the day), the unit screen (the
+// End of a lesson on the learning path: the streak screen (first task of the day), the prize chest (a
+// stage passed for the first time), the unit screen (the
 // stage that completes a unit), then stars, XP, the streak and the way to the next stage.
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -16,6 +17,7 @@ import { useCalm } from "@/lib/useCalm";
 import { MdInline } from "./Md";
 import { useProgress } from "./StudentProgress";
 import { NextStage, UnitDoneScreen } from "./UnitDone";
+import { ChestScreen } from "./PrizeChest";
 import { CHEERS, StreakScreen } from "./StreakFlame";
 
 export function LessonDone({
@@ -44,6 +46,7 @@ export function LessonDone({
   const calm = useCalm();
   const progress = useProgress(slug);
   const [party, setParty] = useState(true);
+  const [chestParty, setChestParty] = useState(true);
   const [unitParty, setUnitParty] = useState(true);
   const correct = answers.filter((a) => a.correct).length;
   const passed = outcome ? outcome.passed : correct * 100 >= PASS * answers.length;
@@ -54,6 +57,8 @@ export function LessonDone({
     if (!calm) return <StreakScreen streak={outcome.streak} week={week(streakDays(progress), dayOf(new Date()))} onDone={() => setParty(false)} />;
     return <Celebration streak={outcome.streak} onDone={() => setParty(false)} />;
   }
+  const chest = outcome?.chest && stage ? progress.chests?.[stage] : undefined;
+  if (chest && stage && chestParty) return <ChestScreen slug={slug} stage={stage} chest={chest} onDone={() => setChestParty(false)} />;
   const results = progress.stages ?? {};
   const after = passed && stage && roadmap ? afterStage(roadmap, stage, new Set(Object.keys(results))) : null;
   const unitDone = !!after?.unitDone && !!outcome?.newStage;
@@ -65,7 +70,7 @@ export function LessonDone({
     <div className={`${card} lesson-done pop relative overflow-hidden p-5 text-center`}>
       {passed && <Confetti />}
       {/* The full screens have their own sound. */}
-      {(passed || daily) && !outcome?.firstToday && !unitDone && <Chime />}
+      {(passed || daily) && !outcome?.firstToday && !outcome?.chest && !unitDone && <Chime />}
       <div className="text-[14px] text-muted">
         <MdInline>{title}</MdInline>
       </div>
@@ -83,7 +88,7 @@ export function LessonDone({
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         <Stat label="נכונות" value={`${correct}/${answers.length}`} color="var(--good)" />
-        <Stat label="XP" value={outcome ? `+${outcome.xp}` : "-"} color="var(--c-concept)" />
+        <Stat label="XP" value={outcome ? `+${outcome.xp + outcome.boost}` : "-"} color="var(--c-concept)" />
         {calm ? (
           <Stat label="כוכבים" value={outcome ? `⭐ ${outcome.stars}` : "-"} color="var(--c-important)" />
         ) : (
@@ -91,6 +96,11 @@ export function LessonDone({
         )}
       </div>
 
+      {!!outcome?.boost && (
+        <div className="mt-3 rounded-xl px-3 py-2 text-[14px] font-medium" style={{ background: "color-mix(in srgb, var(--c-concept) 14%, var(--card))" }}>
+          ⚡ {outcome.boost} XP מתוכם מהבוסט. הם נכנסים ליתרה בחנות, ולא נספרים בליגה.
+        </div>
+      )}
       {outcome?.firstToday && !calm && (
         <div className="streak-bump mt-3 rounded-xl px-3 py-2 text-[14px] font-medium" style={{ background: "color-mix(in srgb, var(--c-important) 12%, var(--card))" }}>
           {outcome.streak > 1 ? `רצף של ${outcome.streak} ימים! תחזרו מחר כדי לשמור עליו.` : "התחלתם רצף! תחזרו מחר כדי להאריך אותו."}

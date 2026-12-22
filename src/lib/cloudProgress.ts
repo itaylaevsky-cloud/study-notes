@@ -7,12 +7,14 @@
 // - stages: the best result of each stage (best score, most stars);
 // - practice days: joined;
 // - XP: a log of single lessons, each with its own id, joined (so the same lesson never counts twice);
-//   the total and the XP per day (the league, without open question XP) are worked out from the log;
+//   the total and the XP per day (the league, without open question and boost XP) are worked out from the log;
 // - concept strength: the value written last (each has a time);
 // - recent tests: joined, the last 30 kept;
 // - shop purchases: joined by id (shop.ts), so one purchase is never charged twice;
+// - prize chests: one per stage, opened wins (chest.ts);
 // - a progress reset starts a new generation (its time): the newer generation wins as a whole.
 import type { Progress, StageResult } from "./localProgress";
+import { cleanChests, isBoostXp, mergeChests } from "./chest";
 import { cleanPurchases, isOpenXp, mergePurchases } from "./shop";
 
 /** XP entries: lesson id -> [day "YYYY-MM-DD" ("" when unknown), xp]. */
@@ -26,15 +28,16 @@ const MAX_LOG = 5000;
 const XP_DAYS = 60;
 
 /**
- * The XP total and the XP per day (last 60 days) from the log. XP that staff gave for an open question is
- * in the total (so it can be spent in the shop) but not in the days, which are the weekly league's score.
+ * The XP total and the XP per day (last 60 days) from the log. XP that staff gave for an open question and
+ * the extra XP of a chest's boost are in the total (so they can be spent in the shop) but not in the days,
+ * which are the weekly league's score.
  */
 export function xpFromLog(log: XpLog): { xp: number; xpDays: Record<string, number> } {
   let xp = 0;
   const per: Record<string, number> = {};
   for (const [id, [day, n]] of Object.entries(log)) {
     xp += n;
-    if (day && !isOpenXp(id)) per[day] = (per[day] ?? 0) + n;
+    if (day && !isOpenXp(id) && !isBoostXp(id)) per[day] = (per[day] ?? 0) + n;
   }
   const xpDays = Object.fromEntries(
     Object.entries(per)
@@ -119,6 +122,8 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
   if (Object.keys(strengthAt).length) out.strengthAt = strengthAt;
   const purchases = mergePurchases(a.purchases, b.purchases);
   if (Object.keys(purchases).length) out.purchases = purchases;
+  const chests = mergeChests(a.chests, b.chests);
+  if (Object.keys(chests).length) out.chests = chests;
   if (ga) out.gen = ga;
   return out;
 }
@@ -189,6 +194,8 @@ export function cleanProgress(raw: unknown): Progress | null {
   if (Object.keys(strengthAt).length) out.strengthAt = strengthAt;
   const purchases = cleanPurchases(r.purchases);
   if (Object.keys(purchases).length) out.purchases = purchases;
+  const chests = cleanChests(r.chests);
+  if (Object.keys(chests).length) out.chests = chests;
   const gen = num(r.gen, 0, 1e14);
   if (gen) out.gen = Math.round(gen);
   return out;

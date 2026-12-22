@@ -8,7 +8,7 @@ import { loadCloud, mergeCloud } from "./cloud";
 import { sendMessage } from "./messages";
 import { sendPushTo } from "./push";
 import { EMPTY, type Progress } from "../localProgress";
-import { balance, openPurchase, openXpId, PRICES } from "../shop";
+import { balance, OPEN_MIN_STREAK, openPurchase, openStreakMissing, openXpId, PRICES } from "../shop";
 import { currentQuestion, newQuestionMessage, type Grade, type MyAnswer, type NewOpenQuestion, type OpenAnswer, type OpenQuestion, type UploadedPhoto } from "../openQuestion";
 import { israelDay } from "../streakReminder";
 import { studentCourse } from "../mode";
@@ -117,6 +117,7 @@ export async function submitAnswer(input: {
   const { count } = await db().from("open_answers").select("id", { count: "exact", head: true }).eq("question_id", q.id).eq("email", input.email);
   if (count) return { ok: false, status: 409, error: "כבר שלחתם תשובה לשאלה הזאת" };
   const merged = await mergeCloud(input.email, input.course, input.progress);
+  if (openStreakMissing(merged, israelDay(new Date())) > 0) return { ok: false, status: 403, error: `השאלה הפתוחה נפתחת עם סטריק של ${OPEN_MIN_STREAK} ימים ומעלה` };
   if (balance(merged) < PRICES.open) return { ok: false, status: 402, error: `צריך ${PRICES.open} XP כדי לשלוח, ויש לכם ${balance(merged)}` };
 
   const { data: row, error } = await db()

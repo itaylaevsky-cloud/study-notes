@@ -228,9 +228,12 @@ export function stars(score: number): number {
   return score >= 90 ? 3 : score >= 70 ? 2 : score >= PASS ? 1 : 0;
 }
 
-/** XP: 10 for each right answer, 5 for finishing. */
+/** XP for each right answer, and for finishing a lesson. */
+export const XP_RIGHT = 10;
+export const XP_DONE = 5;
+
 export function xpFor(correct: number): number {
-  return correct * 10 + 5;
+  return correct * XP_RIGHT + XP_DONE;
 }
 
 /** Checks a roadmap read from the database; returns a reason, or null when it is fine. */
