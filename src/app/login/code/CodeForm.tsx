@@ -1,9 +1,9 @@
 "use client";
-// Staff sign-in with a code sent by email: type the address, then the 6-digit code from the mail.
+// Sign-in with a code sent by email: type the address, then the 6-digit code from the mail.
 import { useEffect, useRef, useState } from "react";
 import { btn, field } from "@/components/ui";
 
-export function StaffCodeForm({ next }: { next: string }) {
+export function CodeForm({ next }: { next: string }) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
@@ -34,7 +34,7 @@ export function StaffCodeForm({ next }: { next: string }) {
       setStep("code");
       setCode("");
       setWait(60);
-      setMsg({ text: "אם הכתובת רשומה כצוות בקורס, נשלח אליה עכשיו קוד בן 6 ספרות. כדאי לבדוק גם בספאם." });
+      setMsg({ text: "אם הכתובת ברשימת הקורס, נשלח אליה עכשיו קוד בן 6 ספרות. לא הגיע? כדאי לבדוק בספאם ושהכתובת נכונה." });
       setTimeout(() => codeRef.current?.focus(), 50);
     } finally {
       setBusy(false);
@@ -70,7 +70,7 @@ export function StaffCodeForm({ next }: { next: string }) {
           dir="ltr"
           inputMode="email"
           autoComplete="email"
-          placeholder="name@tauex.tau.ac.il"
+          placeholder="name@mail.tau.ac.il"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoFocus
@@ -86,7 +86,7 @@ export function StaffCodeForm({ next }: { next: string }) {
   return (
     <form onSubmit={verify} className="mt-8 space-y-3">
       <p className="text-center text-[15px]">
-        הקוד נשלח אל <bdi dir="ltr" className="font-semibold">{email}</bdi>
+        הכתובת: <bdi dir="ltr" className="font-semibold">{email}</bdi>
       </p>
       <input
         ref={codeRef}

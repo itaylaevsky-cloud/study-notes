@@ -1,4 +1,4 @@
-// Who signed in to the student app with Google (email, name, first and last sign-in, count),
+// Who signed in to the student app (email, name, first and last sign-in, count),
 // and the course list that decides who may sign in (study.roster, migration 009).
 import "server-only";
 import { db, dbConfigured } from "./db";

@@ -21,7 +21,7 @@ test("box titles do not repeat the box's own name", async () => {
   assert.equal(boxTitle("concept", "מושג - הגדרה"), "הגדרה");
 });
 
-import { cleanCode, cleanEmail, hashCode, makeCode, waitBeforeSend } from "../src/lib/emailCode";
+import { cleanCode, cleanEmail, hashCode, isUniversityEmail, makeCode, waitBeforeSend } from "../src/lib/emailCode";
 
 test("email codes: six digits, clean input, hash tied to email, send limits", async () => {
   for (let i = 0; i < 50; i++) assert.match(makeCode(), /^\d{6}$/);
@@ -29,6 +29,8 @@ test("email codes: six digits, clean input, hash tied to email, send limits", as
   assert.equal(cleanCode("12345"), null);
   assert.equal(cleanEmail(" Yohaim@TAUEX.tau.ac.il "), "yohaim@tauex.tau.ac.il");
   assert.equal(cleanEmail("no-at-sign"), null);
+  for (const e of ["a@mail.tau.ac.il", "a@tauex.tau.ac.il", "a@tau.ac.il"]) assert.ok(isUniversityEmail(e), e);
+  for (const e of ["a@gmail.com", "a@eviltau.ac.il", "a@tau.ac.il.evil.com"]) assert.ok(!isUniversityEmail(e), e);
   const a = await hashCode("a@x.il", "123456", "s");
   assert.equal(a, await hashCode("a@x.il", "123456", "s"));
   assert.notEqual(a, await hashCode("b@x.il", "123456", "s"));

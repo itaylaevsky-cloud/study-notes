@@ -1,4 +1,4 @@
-// Staff email-code sign-in, step 2: check the code and set the same session cookie as Google sign-in.
+// Email-code sign-in, step 2: check the code and set the same session cookie as Google sign-in.
 import { NextResponse } from "next/server";
 import { cleanCode, cleanEmail, emailCodeEnabled } from "@/lib/emailCode";
 import { SESSION_DAYS, USER_COOKIE, safeNext, signSession } from "@/lib/googleAuth";

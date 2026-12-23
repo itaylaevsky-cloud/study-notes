@@ -1,5 +1,6 @@
-// Staff sign-in with a one-time code sent by email (for staff whose university address is not a
-// Google account, e.g. tauex). Pure helpers; the database and mail parts are in server/emailCode.ts.
+// Sign-in with a one-time code sent by email, for anyone on the course list (students whose Google
+// sign-in does not work, staff whose university address is not a Google account, e.g. tauex).
+// Pure helpers; the database and mail parts are in server/emailCode.ts.
 
 export const CODE_MINUTES = 10;
 export const MAX_TRIES = 5;
@@ -16,6 +17,11 @@ export function cleanEmail(v: unknown): string | null {
   if (typeof v !== "string") return null;
   const e = v.trim().toLowerCase();
   return e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) ? e : null;
+}
+
+/** Codes go only to university addresses. The mail script (mail/apps-script.gs) has the same rule. */
+export function isUniversityEmail(email: string): boolean {
+  return /^[^\s@]+@([a-z0-9-]+\.)*tau\.ac\.il$/.test(email);
 }
 
 /** Six random digits, evenly spread (no modulo bias). */

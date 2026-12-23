@@ -1,4 +1,4 @@
-// FourierLingo - sends staff sign-in codes from the owner's Gmail.
+// FourierLingo - sends sign-in codes from the owner's Gmail.
 // Runs as an Apps Script web app (free). The app server POSTs {secret, to, code, minutes, app}.
 // Setup: see mail/README.md. Run setup() once, copy the secret it prints into Vercel.
 
