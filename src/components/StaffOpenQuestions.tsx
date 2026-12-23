@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Md, MdInline } from "./Md";
 import { appendPhotos, PhotoPicker, QuestionPhotos, type Photo } from "./PhotoPicker";
 import { btn, card, field } from "./ui";
-import { suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { OPEN_CLOSE_MIN, OPEN_TOLD_MIN, statusNow, suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { PRICES } from "@/lib/shop";
 import { ZoomImage } from "./ZoomImage";
 
@@ -111,7 +111,7 @@ function AnswerLine({ a, maxXp, onDone }: { a: OpenAnswer; maxXp: number; onDone
         ) : (
           <span className="shrink-0 rounded-full bg-accent-soft px-2 text-[12.5px]">ממתינה</span>
         )}
-        <span className="shrink-0 text-[12px] text-muted">{when(a.created_at)}</span>
+        <span className="shrink-0 text-[12px] text-muted">{when(a.submitted_at ?? a.created_at)}</span>
       </summary>
       <div dir="ltr" className="mt-1 text-end text-[12.5px] text-muted">{a.email}</div>
       {a.body && <p className="mt-2 whitespace-pre-wrap text-[15px]">{a.body}</p>}
@@ -139,8 +139,8 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
   return (
     <section className={`${card} space-y-2 p-4`}>
       <div className="font-bold text-accent">שאלה חדשה</div>
-      <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לשלוח תשובה אחת, ומשלם שוב על כל שאלה חדשה. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה: רק אליכם), אז כדאי לבדוק את הנוסח לפני.</p>
-      <input className={field} placeholder="כותרת, למשל: טור פורייה של |x|" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
+      <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לפתוח את השאלה, ורק אז רואה אותה. נאמר לו שיש {OPEN_TOLD_MIN} דקות להגשה, ובפועל היא נסגרת אחרי {OPEN_CLOSE_MIN} כדי להשאיר זמן להעלאה. מי שלא הגיש מקבל את ה-XP בחזרה. לפני הפתיחה רואים רק את הכותרת, אז אל תגלו בה את השאלה. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה: רק אליכם), אז כדאי לבדוק את הנוסח לפני.</p>
+      <input className={field} placeholder="כותרת, למשל: שאלה על טורי פורייה" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
       <input className={field} placeholder="מקור (לא חובה), למשל: מבחן 2024 מועד א" value={source} maxLength={80} onChange={(e) => setSource(e.target.value)} />
       <textarea className={`${field} min-h-40 text-[14px]`} placeholder="נוסח השאלה (לא חובה אם מצרפים תמונה). נוסחאות בין $$...$$, למשל $$\int_{-\pi}^{\pi} f(x)\,dx$$" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />
       <p className="text-[13px] text-muted">אפשר גם לצרף את השאלה כתמונה, צילום או צילום מסך מהמבחן, במקום להקליד נוסחאות:</p>
@@ -238,7 +238,11 @@ export function StaffOpenQuestions({ courses }: { courses: OpenCourseData[] }) {
       <NewQuestionForm slug={data.slug} onDone={done} />
       {data.questions.length === 0 && <p className="py-4 text-center text-muted">עוד לא פורסמו שאלות</p>}
       {data.questions.map((q) => {
-        const answers = byQuestion.get(q.id) ?? [];
+        const all = byQuestion.get(q.id) ?? [];
+        const answers = all.filter((a) => a.status === "pending" || a.status === "graded");
+        const waiting = all.filter((a) => a.status === "started" || a.status === "expired").map((a) => ({ ...a, status: statusNow(a, new Date()) }));
+        const solving = waiting.filter((a) => a.status === "started");
+        const expired = waiting.filter((a) => a.status === "expired");
         const pending = answers.filter((a) => a.status === "pending").length;
         const live = isOpen(q);
         return (
@@ -261,7 +265,7 @@ export function StaffOpenQuestions({ courses }: { courses: OpenCourseData[] }) {
             </div>
             <div className="mt-2 flex gap-4 text-[13px]">
               {live && (
-                <button type="button" className="underline" onClick={() => act("PUT", q.id, "לסגור את השאלה עכשיו? סטודנטים לא יוכלו לשלוח עוד תשובות.", "השאלה נסגרה")}>
+                <button type="button" className="underline" onClick={() => act("PUT", q.id, "לסגור את השאלה עכשיו? אף אחד לא יוכל לפתוח אותה יותר. מי שכבר פתח יוכל לסיים.", "השאלה נסגרה")}>
                   סגירת השאלה
                 </button>
               )}
@@ -274,6 +278,8 @@ export function StaffOpenQuestions({ courses }: { courses: OpenCourseData[] }) {
                 מחיקה
               </button>
             </div>
+            {solving.length > 0 && <p className="mt-2 text-[13px] text-muted">פותרים עכשיו: {solving.map((a) => a.name || a.email).join(", ")}</p>}
+            {expired.length > 0 && <p className="mt-2 text-[13px] text-muted">פתחו ולא הגישו בזמן (ה-XP הוחזר): {expired.map((a) => a.name || a.email).join(", ")}</p>}
             <div className="mt-3 space-y-2">
               {answers.map((a) => (
                 <AnswerLine key={a.id} a={a} maxXp={q.max_xp} onDone={done} />

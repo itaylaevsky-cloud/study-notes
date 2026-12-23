@@ -359,6 +359,8 @@ html { scroll-behavior: smooth; }
 .shop-icon-alert { animation: shop-wiggle 2.6s ease-in-out infinite; }
 @keyframes shop-wiggle { 0%, 80%, 100% { transform: rotate(0); } 84% { transform: rotate(-10deg); } 88% { transform: rotate(9deg); } 92% { transform: rotate(-6deg); } 96% { transform: rotate(3deg); } }
 .open-q-head { background: linear-gradient(135deg, #1f3a5f, #4a2fa3); }
+.open-q-clock { background: var(--card); border: 1.5px solid var(--accent); color: var(--accent); }
+.open-q-clock.soon { border-color: var(--c-important); color: var(--c-important); }
 .shop-price { background: linear-gradient(135deg, #ffc93c, #f08c00); color: #4a2a00; box-shadow: 0 3px 0 #b86400; }
 .shop-price:disabled { filter: grayscale(1); opacity: 0.55; box-shadow: none; }
 .shop-price.off { filter: grayscale(0.75); opacity: 0.7; }

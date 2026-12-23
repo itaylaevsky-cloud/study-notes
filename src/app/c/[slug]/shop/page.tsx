@@ -5,7 +5,7 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { ShopScreen } from "@/components/ShopScreen";
 import { openCourse } from "@/lib/server/courseAccess";
 import { viewer } from "@/lib/server/staff";
-import { activeQuestion, myAnswers } from "@/lib/server/openQuestions";
+import { shopQuestion } from "@/lib/server/openQuestions";
 import { shopEnabled } from "@/lib/mode";
 
 export const dynamic = "force-dynamic";
@@ -18,8 +18,7 @@ export default async function ShopPage({ params }: { params: Promise<{ slug: str
     const course = await openCourse(slug);
     if (!course) notFound();
     const v = await viewer();
-    const [question, mine] = await Promise.all([activeQuestion(slug), v?.email ? myAnswers(v.email, slug) : []]);
-    data = { question, mine, signedIn: !!v?.email };
+    data = { ...(await shopQuestion(v?.email ?? null, slug)), signedIn: !!v?.email };
   } catch (e) {
     if ((e as { digest?: string })?.digest?.startsWith("NEXT_")) throw e;
     return (
