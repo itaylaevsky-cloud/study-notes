@@ -11,7 +11,7 @@
 // - concept strength: the value written last (each has a time);
 // - recent tests: joined, the last 30 kept;
 // - shop purchases: joined by id (shop.ts), so one purchase is never charged twice;
-// - prize chests: one per stage, opened wins (chest.ts);
+// - prize chests: one per stage, started wins over saved, saved over closed (chest.ts);
 // - a progress reset starts a new generation (its time): the newer generation wins as a whole.
 import type { Progress, StageResult } from "./localProgress";
 import { cleanChests, isBoostXp, mergeChests } from "./chest";

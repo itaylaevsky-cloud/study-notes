@@ -15,7 +15,7 @@ import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotStat
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { OPEN_MIN_STREAK, PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
-import { CHEST_TAPS, PRIZES } from "@/lib/chest";
+import { CHEST_TAPS, PRIZES, SAVE_HOURS } from "@/lib/chest";
 import { MAX_PHOTOS } from "@/lib/openQuestion";
 import { tabsFor, type Tab } from "@/lib/tabs";
 import { staffViewer } from "@/lib/server/staff";
@@ -185,7 +185,10 @@ export default async function GuidePage() {
       {shop && (
         <Section id="shop" icon="🛒" title="תיבות פרס, החנות והשאלה הפתוחה">
           <p>
-            <b>תיבת פרס 🎁:</b> כשעוברים שלב במפה בפעם הראשונה מקבלים תיבה. {CHEST_TAPS} הקשות פותחות אותה, ובפנים בוסט XP אקראי: {PRIZES.map((z) => `פי ${z.x} ל-${z.min} דקות (${Math.round(z.chance * 100)}%)`).join(", ")}. הזמן רץ מרגע הפתיחה, וכל תשובה נכונה בזמן הזה שווה יותר (לא בחזרות על שלבים שכבר עברתם). התוספת נכנסת ל-XP וליתרה בחנות, ולא נספרת בליגה. תיבה שלא פתחתם מחכה במפה.
+            <b>תיבת פרס 🎁:</b> כשעוברים שלב במפה בפעם הראשונה מקבלים תיבה. {CHEST_TAPS} הקשות פותחות אותה, ובפנים בוסט XP אקראי: {PRIZES.map((z) => `פי ${z.x} ל-${z.min} דקות (${Math.round(z.chance * 100)}%)`).join(", ")}. בזמן שהבוסט רץ כל תשובה נכונה שווה יותר (לא בחזרות על שלבים שכבר עברתם). התוספת נכנסת ל-XP וליתרה בחנות, ולא נספרת בליגה. תיבה שלא פתחתם מחכה במפה.
+          </p>
+          <p>
+            <b>מתי להפעיל:</b> אחרי הפתיחה בוחרים אם להפעיל את הבוסט מיד או לשמור אותו. בוסט שמור מחכה {SAVE_HOURS} שעות מרגע הפתיחה, בכפתור במפה ובחנות תחת “מה יש לכם עכשיו”, ואם לא הפעלתם אותו עד אז הוא נעלם. רק בוסט אחד רץ בכל רגע: בוסטים לא מוכפלים זה בזה, וחזק לא מחליף חלש. יש לכם כמה? אתם בוחרים מה קודם, ומה שמפעילים בזמן שבוסט אחר רץ מתחיל מיד אחריו.
           </p>
           <p>
             ב<b>חנות</b> (בסרגל למטה, או מהכרטיס במפה) קונים דברים עם ה-XP שצברתם. קנייה יורדת רק מה<b>יתרה</b> בחנות: ה-XP במפה ובליגה לא יורד.
