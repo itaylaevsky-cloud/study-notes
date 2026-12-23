@@ -1,4 +1,5 @@
-// The only open page. Student app with Google set up: "sign in with the university account", and the
+// The only open page. Student app with Google set up: "sign in with the university account",
+// a code by email when that is set up, and the
 // app password tucked under "כניסת מתרגל" when it is set. Otherwise the password field alone.
 import { passwordEnabled } from "@/lib/auth";
 import { emailCodeEnabled } from "@/lib/emailCode";
@@ -31,23 +32,21 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           <p className="mt-3 text-center text-[14px] text-muted">
             בוחרים את החשבון שמסתיים ב-<span dir="ltr">@mail.tau.ac.il</span> (המייל של הסטודנטים).
           </p>
-          {emailCodeEnabled() ? (
-            <p className="mt-2 text-center text-[13px]">
-              <a href={`/login/staff?next=${encodeURIComponent(next)}`} className="text-muted underline">
-                סגל עם כתובת tauex? כניסה עם קוד למייל
+          {emailCodeEnabled() && (
+            <>
+              <a href={`/login/code?next=${encodeURIComponent(next)}`} className={`${btn.ghost} mt-5 flex w-full`}>
+                כניסה עם קוד למייל
               </a>
-              <span className="text-muted"> · </span>
-              <a href={`/api/auth/google?any=1&next=${encodeURIComponent(next)}`} className="text-muted underline">
-                או עם חשבון Google אחר
-              </a>
-            </p>
-          ) : (
-            <p className="mt-2 text-center text-[13px]">
-              <a href={`/api/auth/google?any=1&next=${encodeURIComponent(next)}`} className="text-muted underline">
-                סגל עם חשבון tauex? כניסה מכאן
-              </a>
-            </p>
+              <p className="mt-2 text-center text-[14px] text-muted">
+                הכניסה עם Google לא עובדת? נשלח קוד למייל של האוניברסיטה.
+              </p>
+            </>
           )}
+          <p className="mt-3 text-center text-[13px]">
+            <a href={`/api/auth/google?any=1&next=${encodeURIComponent(next)}`} className="text-muted underline">
+              סגל עם חשבון Google אחר? כניסה מכאן
+            </a>
+          </p>
           {error && (
             <p className="mt-4 text-center text-[15px]" style={{ color: "var(--c-important)" }}>
               {error}

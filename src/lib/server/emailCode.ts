@@ -1,18 +1,19 @@
-// Database and mail side of the staff email-code sign-in. Codes go only to roster staff and
-// lecturers; the mail is sent by an Apps Script web app in the owner's Gmail (free, see mail/README.md).
+// Database and mail side of the email-code sign-in. Codes go only to addresses on the course list
+// (study.roster), students and staff alike. The code only proves who it is: staff rights still come from
+// the role in the list (server/staff.ts). The mail is sent by an
+// Apps Script web app in the owner's Gmail (free, see mail/README.md).
 import "server-only";
 import { db } from "./db";
 import { CODE_MINUTES, MAX_PER_HOUR, MAX_TRIES, hashCode, makeCode, waitBeforeSend, type SendState } from "../emailCode";
 
 const secret = () => process.env.GOOGLE_CLIENT_SECRET!.trim();
 
-type StaffRow = { email: string; first_name: string; last_name: string; role: string };
+type RosterRow = { email: string; first_name: string; last_name: string };
 
-async function staffRow(email: string): Promise<StaffRow | null> {
-  const { data, error } = await db().from("roster").select("email, first_name, last_name, role").eq("email", email).maybeSingle();
+async function rosterRow(email: string): Promise<RosterRow | null> {
+  const { data, error } = await db().from("roster").select("email, first_name, last_name").eq("email", email).maybeSingle();
   if (error) throw new Error(error.message);
-  const r = data as StaffRow | null;
-  return r && r.role !== "student" ? r : null;
+  return data as RosterRow | null;
 }
 
 async function sendMail(to: string, code: string): Promise<void> {
@@ -27,9 +28,9 @@ async function sendMail(to: string, code: string): Promise<void> {
   if (!res.ok || !body?.ok) throw new Error(`mail script: ${res.status} ${body?.error ?? ""}`);
 }
 
-/** Sends a new code when the email is staff. Not staff: does nothing (same answer, so the list stays private). */
+/** Sends a new code when the email is on the course list. Otherwise does nothing, and the screen says the same. */
 export async function startCode(email: string): Promise<{ wait: number }> {
-  if (!(await staffRow(email))) return { wait: 0 };
+  if (!(await rosterRow(email))) return { wait: 0 };
   const { data } = await db().from("login_codes").select("sent_at, hour_start, sent_in_hour").eq("email", email).maybeSingle();
   const prev = data as SendState;
   const wait = waitBeforeSend(prev);
@@ -63,13 +64,17 @@ export async function verifyCode(email: string, code: string): Promise<VerifyRes
   if (!row || row.code_hash === "") return { ok: false, error: "expired" };
   if (Date.parse(row.expires_at) < Date.now()) return { ok: false, error: "expired" };
   if (row.tries >= MAX_TRIES) return { ok: false, error: "tries" };
+  // Count the try before checking, and only if nobody else counted one meanwhile, so many requests
+  // at once cannot get extra guesses.
+  const counted = await db().from("login_codes").update({ tries: row.tries + 1 }).eq("email", email).eq("code_hash", row.code_hash).eq("tries", row.tries).select("email");
+  if (counted.error) throw new Error(counted.error.message);
+  if (!counted.data?.length) return { ok: false, error: "wrong" };
   if ((await hashCode(email, code, secret())) !== row.code_hash) {
-    await db().from("login_codes").update({ tries: row.tries + 1 }).eq("email", email);
     return { ok: false, error: row.tries + 1 >= MAX_TRIES ? "tries" : "wrong" };
   }
   // Used up: keep the row for the send limits, but no code can match an empty hash.
   await db().from("login_codes").update({ code_hash: "", expires_at: new Date().toISOString() }).eq("email", email);
-  const staff = await staffRow(email);
-  if (!staff) return { ok: false, error: "expired" };
-  return { ok: true, email, name: `${staff.first_name} ${staff.last_name}`.trim() };
+  const person = await rosterRow(email);
+  if (!person) return { ok: false, error: "expired" };
+  return { ok: true, email, name: `${person.first_name} ${person.last_name}`.trim() };
 }

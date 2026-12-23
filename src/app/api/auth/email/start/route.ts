@@ -1,6 +1,6 @@
-// Staff email-code sign-in, step 1: send a code to the address if it belongs to course staff.
-// The answer is the same for any address, so the course list cannot be probed from here.
-import { cleanEmail, emailCodeEnabled } from "@/lib/emailCode";
+// Email-code sign-in, step 1: send a code to the address if it is on the course list.
+// An address that is not on the list gets the same "sent" answer, so nobody is told who is listed.
+import { cleanEmail, emailCodeEnabled, isUniversityEmail } from "@/lib/emailCode";
 import { startCode } from "@/lib/server/emailCode";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +10,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const email = cleanEmail(body?.email);
   if (!email) return Response.json({ error: "כתובת המייל לא תקינה" }, { status: 400 });
+  if (!isUniversityEmail(email)) return Response.json({ error: "צריך את המייל של האוניברסיטה, שמסתיים ב-tau.ac.il" }, { status: 400 });
   try {
     const { wait } = await startCode(email);
     if (wait) return Response.json({ error: wait > 90 ? `נשלחו כבר כמה קודים. אפשר לבקש שוב בעוד ${Math.ceil(wait / 60)} דקות` : `אפשר לבקש קוד חדש בעוד ${wait} שניות`, wait }, { status: 429 });

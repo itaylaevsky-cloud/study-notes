@@ -22,7 +22,7 @@ export default function PrivacyPage() {
   return (
     <main>
       <h1 className="mt-4 text-2xl font-bold text-accent">מדיניות פרטיות</h1>
-      <p className="mt-1 text-[14px] text-muted">{appName()} · עודכן ב-17 בדצמבר 2026</p>
+      <p className="mt-1 text-[14px] text-muted">{appName()} · עודכן ב-23 בדצמבר 2026</p>
 
       <Part title="מי אנחנו">
         <p>
@@ -31,9 +31,12 @@ export default function PrivacyPage() {
         </p>
       </Part>
 
-      <Part title="כניסה עם Google">
+      <Part title="כניסה לאפליקציה">
         <p>
           הכניסה נעשית עם חשבון האוניברסיטה דרך Google. מ-Google מתקבלים רק <b>כתובת המייל והשם</b>, כדי לוודא שאתם רשומים לקורס. אין גישה למיילים, לקבצים או לכל מידע אחר בחשבון.
+        </p>
+        <p>
+          אפשר גם להיכנס עם קוד חד פעמי שנשלח למייל של האוניברסיטה. הקוד נשלח מחשבון ה-Gmail של המתרגל ותקף ל-10 דקות. בשרת נשמרים גיבוב מוצפן של הקוד (לא הקוד עצמו) ומועד השליחה.
         </p>
       </Part>
 
@@ -72,7 +75,7 @@ export default function PrivacyPage() {
         <h2 className="text-[16px] font-bold text-accent">In English</h2>
         <p className="mt-1.5 text-[14px] leading-relaxed">
           A practice app for students of one course, run by the teaching assistant Itay Laevsky (not an official Tel Aviv University service). Google sign-in gives us only your
-          email and name, used to check you are enrolled. The server keeps your email, name, sign-in times, when the app was last open, a progress summary per device (stages passed, stars, XP, practice days, calm mode),
+          email and name, used to check you are enrolled. You can also sign in with a one-time code sent to your university email from the Gmail account of the teaching assistant; the server keeps only a keyed hash of the code and when it was sent. The server keeps your email, name, sign-in times, when the app was last open, a progress summary per device (stages passed, stars, XP, practice days, calm mode),
           feedback you send, staff messages and which you read, and, if you turn on reminders, your push subscription (linked to your account so staff can message you). If you join the leagues, your nickname, league and weekly XP are shown to other students in your league (nickname only). Answers, notes and highlights stay on your phone. Only the teaching assistant sees this data; it
           is not sold or shared. Hosting: Supabase (EU) and Vercel. To delete your data, email {CONTACT}. Data is deleted at the end of the semester.
         </p>
