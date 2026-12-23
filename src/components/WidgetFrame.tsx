@@ -37,7 +37,6 @@ export function WidgetFrame({ title, html, hint, source }: { title: string; html
           title={title}
           srcDoc={doc}
           sandbox="allow-scripts"
-          loading="lazy"
           referrerPolicy="no-referrer"
           className="block w-full border-0 bg-transparent"
           style={{ height, colorScheme: "normal" }}
