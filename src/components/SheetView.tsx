@@ -3,23 +3,25 @@
 // The course cheat sheet: legend, contents, glossary, refresher, then one section per topic.
 // Filter by lecture / recitation (not in the student app), search, open or close sections, and (edit mode) fix any block by hand.
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, startTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Box, Legend } from "./Box";
 import { WidgetFrame } from "./WidgetFrame";
+import { LazyBlock, jumpTo } from "./LazyBlock";
 import { MdInline } from "./Md";
 import { FigureView } from "./FigureView";
 import { Md } from "./Md";
 import { btn, field } from "./ui";
 import { BOX_META, type Sheet, type SheetBlock, type Tag } from "@/lib/types";
 import type { BlockRef } from "@/lib/sheetEdit";
+import { blockHeight } from "@/lib/lazyBlocks";
 import { blockKey, blockLabel, orphanNotes } from "@/lib/notes";
 import { NoteCard, NoteEditor, saveNote, useNotes } from "./Notes";
 
 type Filter = "all" | Tag;
 
-// Sections drawn on the first render, and how many more join every few milliseconds after it.
-const FIRST_SECTIONS = 2;
-const MORE_SECTIONS = 2;
+// Blocks at the top of the page that are drawn at once (also on the server). The rest are drawn by
+// LazyBlock when they get near the screen.
+const FIRST_BLOCKS = 4;
 
 function sessionLabel(s?: string): string | undefined {
   if (!s) return undefined;
@@ -149,33 +151,17 @@ export function SheetView({
     [sheet, q, filter, figureNumbers],
   );
   const filtering = !!q || filter !== "all";
-  const matching = sections.filter((s) => s.blocks.some(({ b }) => b.type !== "prose") || !filtering);
-  // A long sheet is drawn a few sections at a time, so the screen answers at once instead of freezing
-  // while hundreds of formulas render. A search or filter, a link to a section, or the end of the
-  // chunks draws everything.
-  const [drawn, setDrawn] = useState(FIRST_SECTIONS);
-  const all = drawn >= sheet.sections.length;
-  useEffect(() => {
-    if (all) return;
-    if (location.hash.startsWith("#sec-")) {
-      startTransition(() => setDrawn(Infinity));
-      return;
-    }
-    const t = setTimeout(() => startTransition(() => setDrawn((n) => n + MORE_SECTIONS)), 60);
-    return () => clearTimeout(t);
-  }, [drawn, all]);
-  // After the rest is drawn, a link to a section that was not there yet scrolls to it.
-  useEffect(() => {
-    if (!all || !location.hash) return;
-    document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [all]);
-  const shown = filtering ? matching : matching.slice(0, drawn);
+  const shown = sections.filter((s) => s.blocks.some(({ b }) => b.type !== "prose") || !filtering);
+
   const goTo = (id: string) => (e: React.MouseEvent) => {
-    if (all) return;
     e.preventDefault();
     history.replaceState(null, "", `#${id}`);
-    setDrawn(Infinity);
+    jumpTo(id);
   };
+  // Opened by a link to a section.
+  useEffect(() => {
+    if (location.hash.startsWith("#sec-")) jumpTo(location.hash.slice(1));
+  }, []);
 
   async function save(ref: BlockRef, title: string | undefined, md: string) {
     const res = await fetch(`/api/sheet/${slug}/edit`, {
@@ -189,9 +175,23 @@ export function SheetView({
     router.refresh();
   }
 
+  // The first blocks of the page: the refresher, then the first section.
+  const isFirst = (ref: BlockRef) => (ref.section === -1 ? ref.block : ref.section === 0 ? (sheet.refresher?.length ?? 0) + ref.block : Infinity) < FIRST_BLOCKS;
+
   const renderBlock = (b: SheetBlock, ref: BlockRef, num?: string) => {
     const key = `${ref.section}:${ref.block}`;
-    if (editing === key) return <BlockEditor key={key} block={b} onSave={(t, md) => save(ref, t, md)} onCancel={() => setEditing(null)} />;
+    // A widget keeps what the reader did in it, and an open editor keeps its text.
+    const keep = b.type === "widget" || b.type === "figure" || editing === key || (personal && noteEditing === blockKey(b));
+    return (
+      <LazyBlock key={key} estimate={blockHeight(b)} initial={isFirst(ref)} keep={keep}>
+        {() => drawBlock(b, ref, num)}
+      </LazyBlock>
+    );
+  };
+
+  const drawBlock = (b: SheetBlock, ref: BlockRef, num?: string) => {
+    const key = `${ref.section}:${ref.block}`;
+    if (editing === key) return <BlockEditor block={b} onSave={(t, md) => save(ref, t, md)} onCancel={() => setEditing(null)} />;
     const src = (s?: string, edited?: boolean) =>
       s ? { label: `${sessionLabel(s)}${edited ? " · נערך ידנית" : ""}`, href: sessionLinks[s] } : edited ? { label: "נערך ידנית" } : undefined;
     const content =
@@ -220,7 +220,7 @@ export function SheetView({
         return ok;
       };
       return (
-        <div key={key} className={note?.mark ? "marked" : undefined}>
+        <div className={note?.mark ? "marked" : undefined}>
           {note?.mark && <span className="marked-tag">🖍 מודגש אצלי</span>}
           {content}
           {noteEditing === nk ? (
@@ -248,9 +248,9 @@ export function SheetView({
         </div>
       );
     }
-    if (!editMode) return <div key={key}>{content}</div>;
+    if (!editMode) return <>{content}</>;
     return (
-      <div key={key} className="relative">
+      <div className="relative">
         {content}
         <button
           type="button"
@@ -265,7 +265,7 @@ export function SheetView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="sheet-view space-y-4">
       {toolbar}
       {editable && slug && (
         <button type="button" onClick={() => { setEditMode((m) => !m); setEditing(null); }} className={`${editMode ? btn.primary : btn.soft} w-full !py-2.5`}>
@@ -386,13 +386,7 @@ export function SheetView({
           <div className="mt-3 space-y-3">{s.blocks.map(({ b, idx, num }) => renderBlock(b, { section: s.si, block: idx }, num))}</div>
         </details>
       ))}
-      {!filtering && !all && (
-        <div className="sheet-more" role="status" aria-live="polite">
-          <span className="sheet-more-spin" aria-hidden />
-          טוען את שאר הדף ({Math.min(drawn, sheet.sections.length)}/{sheet.sections.length})
-        </div>
-      )}
-      {!filtering && all && orphans.length > 0 && slug && (
+      {!filtering && orphans.length > 0 && slug && (
         <details className="rounded-xl bg-card p-3 ring-1 ring-line">
           <summary className="font-semibold text-accent">הערות שהתוכן שלהן השתנה ({orphans.length})</summary>
           <p className="mt-1 text-[13.5px] text-muted">הקטע שכתבתם עליו עודכן בדף, אז ההערה לא מוצגת לידו. היא לא נמחקה.</p>
@@ -412,6 +406,11 @@ export function SheetView({
       {!filtering && (
         <a
           href="#"
+          onClick={(e) => {
+            // At once: a smooth scroll would draw every block on the way up.
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: "instant" });
+          }}
           aria-label="לראש הדף"
           className="to-top fixed bottom-5 left-5 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-accent text-xl text-background shadow-lg active:scale-95"
         >
