@@ -87,7 +87,7 @@ Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of eac
 
 ## Prize chests and the streak condition (student app)
 
-- Prize chest (`src/lib/chest.ts`, `PrizeChest.tsx`, only where `shopEnabled`): passing a stage for the first time (not a jump, not a repeat) wins a chest, drawn when the lesson is saved: 70% x2 for 5 minutes, 20% x2.5 for 10, 10% x3 for 20. Kept in the progress record (`chests`, by stage key; merge: opened wins). `ChestScreen` (after the streak screen, before the unit screen) opens with 3 taps; the boost runs from the third. A chest left closed waits on the map (`ChestCard`). A chest opened during a boost starts when that boost ends (`boosts`). Each answer carries its time (`Answer.at`), so XP is boosted by the minute it was answered. The extra XP is a log entry of its own (`boost:<lesson id>`): in the total and the shop balance, left out of `xpDays`, so never in the league. `BoostPill` shows the countdown on the map and in lessons.
+- Prize chest (`src/lib/chest.ts`, `PrizeChest.tsx`, only where `shopEnabled`): passing a stage for the first time (not a jump, not a repeat) wins a chest, drawn when the lesson is saved: 70% x2 for 5 minutes, 20% x2.5 for 10, 10% x3 for 20. Kept in the progress record (`chests`, by stage key; merge: opened wins). `ChestScreen` (after the streak screen, before the unit screen) opens with 3 taps; the third saves the boost (`saved`), and the student starts it now or keeps it for up to 24 hours from there (`SAVE_HOURS`, `savedBoosts`, `startBoost`; `opened` = started). Saved boosts show in `SavedBoosts.tsx`: a small button on the map that opens a sheet, and "מה יש לכם עכשיו" in the shop. One boost runs at a time, no stacking and no overriding; one started during another waits for it to end (`boosts`), so a boost about to expire is not lost while another runs. A chest left closed waits on the map (`ChestCard`), with no time limit. Each answer carries its time (`Answer.at`), so XP is boosted by the minute it was answered. The extra XP is a log entry of its own (`boost:<lesson id>`): in the total and the shop balance, left out of `xpDays`, so never in the league. `BoostPill` shows the countdown on the map and in lessons.
 - The weekly open question needs a streak of 3 days (`OPEN_MIN_STREAK`, revived days count, `openStreakMissing`): the shop shows a lock with the days so far instead of the question, and `submitAnswer` checks it again. Whoever already answered keeps seeing it.
 
 ## XP for repeats (student app)
@@ -145,6 +145,7 @@ npm run build
 20. Polish: formula fixes, small sounds, unit finish animation with the way to the next stage (code done).
 21. Softer sounds and a streak sound, shop notices and rising revival price, open question as photos, questions that stand alone (code done).
 22. Prize chests with XP boosts at the end of a stage, open question only from a 3 day streak (done, live since 22 Dec 2026).
+23. Saved boosts: start now or keep for 24 hours (code done).
 
 ## Environment variables
 

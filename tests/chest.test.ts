@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { boostAt, boosts, boostXpId, clock, cleanChests, mergeChests, openChest, PRIZES, rollPrize, waitingChest, type Chest } from "../src/lib/chest";
+import { boostAt, boosts, boostXpId, clock, cleanChests, mergeChests, openChest, PRIZES, rollPrize, savedBoosts, startBoost, timeLeft, waitingChest, type Chest } from "../src/lib/chest";
 import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { cleanProgress, mergeProgress } from "../src/lib/cloudProgress";
 import { weekXp } from "../src/lib/leagues";
@@ -37,8 +37,12 @@ test("the boost counts by the minute of each answer, in the total and not in the
   let p = applyLesson(EMPTY, [right()], "s1", DAY, T("10:00"), undefined, "l1", X2).next;
   assert.equal(p.xp, 15);
   assert.equal(boostAt(p, ms("10:01")), null, "a closed chest does nothing");
-  p = openChest(p, "s1", T("10:01"));
+  p = openChest(p, "s1", T("10:00"));
   assert.equal(openChest(p, "s1", T("10:03")), p, "opens once");
+  assert.equal(waitingChest(p), null);
+  assert.equal(boostAt(p, ms("10:01")), null, "a saved boost does nothing yet");
+  p = startBoost(p, "s1", T("10:01"));
+  assert.equal(startBoost(p, "s1", T("10:03")), p, "starts once");
   // Two answers inside the 5 minutes, one after them, finished after them.
   const { next, outcome } = applyLesson(p, [right(ms("10:02")), right(ms("10:05")), right(ms("10:06"))], null, DAY, T("10:07"), undefined, "l2");
   assert.equal(outcome.xp, 35);
@@ -81,6 +85,47 @@ test("two phones: one chest per stage, opened stays opened, in any order", () =>
   }
   const m = mergeProgress({ ...EMPTY, chests: { s: closed } }, { ...EMPTY, chests: { t: open } });
   assert.deepEqual(m.chests, { s: closed, t: open });
+});
+
+test("a saved boost can be started for 24 hours, and is gone after that", () => {
+  const p: Progress = { ...EMPTY, chests: { s: { ...X2, won: T("09:00"), saved: T("10:00") }, closed: { ...X2, won: T("09:30") } } };
+  const end = ms("10:00") + 24 * 3_600_000;
+  assert.deepEqual(savedBoosts(p, ms("10:00")), [{ key: "s", ...X2, expires: end }]);
+  assert.equal(startBoost(p, "closed", T("10:00")), p, "a closed chest has to be opened first");
+  assert.equal(startBoost(p, "s", new Date(end).toISOString()), p, "too late");
+  assert.deepEqual(savedBoosts(p, end), []);
+  const last = startBoost(p, "s", new Date(end - 1000).toISOString());
+  assert.equal(boostAt(last, end + 60_000)?.x, 2, "started in time: runs to its end");
+  assert.deepEqual(savedBoosts(last, end - 500), []);
+});
+
+test("the student picks the order; one that runs out during another boost can still take its place in line", () => {
+  let p: Progress = {
+    ...EMPTY,
+    chests: { big: { x: 3, min: 20, won: T("09:00"), saved: T("10:00") }, small: { ...X2, won: T("08:00"), saved: T("09:00") } },
+  };
+  assert.deepEqual(savedBoosts(p, ms("11:00")).map((b) => b.key), ["small", "big"], "the first to expire on top");
+  p = startBoost(p, "big", T("11:00"));
+  p = startBoost(p, "small", T("11:05"));
+  assert.deepEqual(boosts(p).map((b) => [b.key, b.from, b.until]), [["big", ms("11:00"), ms("11:20")], ["small", ms("11:20"), ms("11:25")]]);
+  assert.equal(boostAt(p, ms("11:10"))?.x, 3, "no multiplying");
+});
+
+test("two phones: started beats saved, saved beats closed, and saved survives the cloud check", () => {
+  const closed: Chest = { ...X2, won: T("10:00") };
+  const saved: Chest = { ...closed, saved: T("10:01") };
+  const later: Chest = { ...closed, saved: T("10:09") };
+  const started: Chest = { ...later, opened: T("10:10") };
+  for (const [a, b, want] of [[closed, saved, saved], [saved, later, saved], [saved, started, started], [closed, started, started]] as const) {
+    assert.deepEqual(mergeChests({ s: a }, { s: b }), { s: want });
+    assert.deepEqual(mergeChests({ s: b }, { s: a }), { s: want });
+  }
+  assert.deepEqual(cleanChests({ s: saved, t: started }), { s: saved, t: started });
+});
+
+test("time left in words", () => {
+  const h = 3_600_000;
+  assert.deepEqual([24 * h - 1000, 2.5 * h, 1.5 * h, h - 1000, 90_000, 5].map(timeLeft), ["23 שעות", "שעתיים", "שעה", "59 דקות", "דקה", "דקה"]);
 });
 
 test("made-up prizes are dropped", () => {

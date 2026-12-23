@@ -1,6 +1,6 @@
 "use client";
 
-// Student app, the shop: the XP balance, a streak revival, opening every stage, and
+// Student app, the shop: the XP balance, what the student has now (boosts, open stages), a streak revival, opening every stage, and
 // the weekly open question (paid again for each question, graded by staff). Revival and unlock are bought
 // on the phone (shop.ts) and reach the account at the next cloud sync; the open question is paid on the
 // server, needs a streak of 3 days or more, and checks the balance on the account's whole record.
@@ -18,6 +18,7 @@ import { cleanProgress, mergeProgress } from "@/lib/cloudProgress";
 import { balance, hasUnlockAll, OPEN_MIN_STREAK, openStreakMissing, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
 import { dayOf, streak } from "@/lib/roadmap";
 import { MAX_ANSWER, MAX_PHOTOS, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { MyThings } from "./SavedBoosts";
 import { ZoomImage } from "./ZoomImage";
 
 function useToday(): string | null {
@@ -156,6 +157,8 @@ export function ShopScreen({ slug, question, mine, signedIn }: { slug: string; q
           {error}
         </p>
       )}
+
+      <MyThings slug={slug} unlockedAll={unlockedAll} />
 
       <Item
         icon="❤️‍🔥"

@@ -19,6 +19,7 @@ import { ReminderOffer, StreakAlarm } from "./StreakAlarm";
 import { Fourier } from "./Fourier";
 import { balance, hasUnlockAll, reviveOffer, streakDays } from "@/lib/shop";
 import { BoostPill, ChestCard, ChestScreen } from "./PrizeChest";
+import { SavedBoostsButton } from "./SavedBoosts";
 import { waitingChest, type Chest } from "@/lib/chest";
 import { FlameSvg } from "./StreakFlame";
 
@@ -156,6 +157,7 @@ export function RoadmapView({
       <MessagesBanner />
       <MapHero igniteKey={slug} title={title} subtitle={subtitle} run={run} xp={p.xp ?? 0} doneToday={doneToday} face={face} weekDays={today ? week(days, today) : null} today={today} calm={calm} />
       <BoostPill slug={slug} />
+      {shop && <SavedBoostsButton slug={slug} />}
       {waiting && <ChestCard onOpen={() => setChest(waiting)} />}
       {chest && <ChestScreen slug={slug} stage={chest.key} chest={chest.chest} onDone={() => setChest(null)} />}
 

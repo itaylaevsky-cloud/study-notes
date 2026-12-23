@@ -2,18 +2,19 @@
 
 // The prize chest at the end of a stage (chest.ts): three taps open it. The first makes it jump, the
 // second breaks the lock and lets the light out (its colour hints at the prize), the third throws the lid
-// open and the prize rises. The boost starts at the third tap. Animations live in globals.css (.chest-*),
+// open and the prize rises. The boost is saved at the third tap (so closing the app loses nothing), and two
+// buttons ask whether to start it now or keep it. Animations live in globals.css (.chest-*),
 // driven by data-step; with animations off each step simply shows its final state.
-// BoostPill: the running boost with its countdown, on the map and in lessons.
+// BoostPill: the running boost with its countdown, on the map and in lessons. Saved boosts: SavedBoosts.tsx.
 import { useEffect, useRef, useState } from "react";
-import { boostAt, boosts, CHEST_TAPS, clock, prizeTier, type Chest } from "@/lib/chest";
-import { openStageChest } from "@/lib/localProgress";
+import { boostAt, boosts, CHEST_TAPS, clock, prizeTier, SAVE_HOURS, type Chest } from "@/lib/chest";
+import { openStageChest, startSavedBoost } from "@/lib/localProgress";
 import { syncCloud } from "@/lib/cloudSync";
 import { playChestOpen, playChestTap } from "@/lib/sound";
 import { useProgress } from "./StudentProgress";
 
 /** The time now, once a second while `on`; null before the page is live. */
-function useNow(on = true): number | null {
+export function useNow(on = true): number | null {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     if (!on) return;
@@ -104,8 +105,13 @@ export function ChestScreen({ slug, stage, chest, onDone }: { slug: string; stag
   const open = step >= CHEST_TAPS;
   const tier = prizeTier(chest);
   const now = useNow(open);
-  const boost = boosts(p).find((b) => b.key === stage);
-  const waits = !!boost && now !== null && boost.from > now;
+  const running = now === null ? null : boostAt(p, now);
+
+  function start() {
+    startSavedBoost(slug, stage);
+    void syncCloud(slug);
+    onDone();
+  }
 
   function tap() {
     // Two touches in the same moment count once, so every step is seen.
@@ -133,9 +139,9 @@ export function ChestScreen({ slug, stage, chest, onDone }: { slug: string; stag
           <div className="chest-prize pb-[66px]" role="status">
             <div className="text-[16px] font-semibold opacity-90">קיבלתם בוסט XP</div>
             <div className="chest-x">פי {chest.x}</div>
-            <div className="mt-1 text-[19px] font-bold">ל-{chest.min} הדקות הבאות</div>
+            <div className="mt-1 text-[19px] font-bold">ל-{chest.min} דקות</div>
             <div className="mx-auto mt-2 w-fit rounded-full bg-white/20 px-4 py-1.5 text-[16px] font-semibold tabular-nums">
-              {waits ? "יתחיל כשהבוסט הנוכחי ייגמר" : <>⏱ {clock(boost && now !== null ? boost.until - now : chest.min * 60_000)}</>}
+              {running && now !== null ? <>עכשיו רץ פי {running.x}, עוד {clock(running.until - now)}</> : "מתי להפעיל אותו?"}
             </div>
           </div>
         ) : (
@@ -171,12 +177,19 @@ export function ChestScreen({ slug, stage, chest, onDone }: { slug: string; stag
         )}
       </button>
 
-      <div className="relative z-10 mt-5 flex h-[112px] w-full max-w-xs flex-col items-center">
+      <div className="relative z-10 mt-5 flex h-[132px] w-full max-w-sm flex-col items-center">
         {open ? (
           <div className="chest-end w-full">
-            <button type="button" className="w-full rounded-2xl bg-white py-3.5 text-[17px] font-bold text-[#3b2486] shadow-lg" onClick={onDone}>
-              המשך
-            </button>
+            <div className="flex gap-2.5">
+              <button type="button" className="flex-1 rounded-2xl bg-white px-2 py-2.5 text-[#3b2486] shadow-lg" onClick={start}>
+                <span className="block text-[17px] font-bold">{running ? "להוסיף לתור" : "להפעיל עכשיו"}</span>
+                <span className="block text-[12.5px]">{running ? "יתחיל כשהנוכחי ייגמר" : `${chest.min} הדקות מתחילות מיד`}</span>
+              </button>
+              <button type="button" className="flex-1 rounded-2xl bg-white/20 px-2 py-2.5 ring-1 ring-white/50" onClick={onDone}>
+                <span className="block text-[17px] font-bold">לשמור</span>
+                <span className="block text-[12.5px]">תקף ל-{SAVE_HOURS} שעות</span>
+              </button>
+            </div>
             <p className="mt-2.5 text-[13.5px] opacity-90">הבוסט נכנס ל-XP ולחנות, לא לליגה. הוא חל על שלבים חדשים ועל התרגול היומי הראשון של היום, לא על חזרות.</p>
           </div>
         ) : (
@@ -215,7 +228,7 @@ export function ChestCard({ onOpen }: { onOpen: () => void }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[17px] font-bold">תיבת פרס מחכה לכם</span>
-        <span className="block text-[13.5px]">בפנים יש בוסט XP. הוא מתחיל לרוץ כשפותחים, אז פתחו כשיש לכם זמן לתרגל.</span>
+        <span className="block text-[13.5px]">בפנים יש בוסט XP. אפשר להפעיל אותו מיד או לשמור ל-{SAVE_HOURS} שעות.</span>
       </span>
       <span aria-hidden>‹</span>
     </button>

@@ -5,7 +5,7 @@ import type { Answer } from "./quiz";
 import { dailyXpId, PASS, stars as starsFor, streak, XP_NEW_STAR, XP_REPEAT, xpFor } from "./roadmap";
 import { withXpLog, xpFromLog, type XpLog } from "./cloudProgress";
 import { deviceId } from "./device";
-import { boostXp, boostXpId, openChest, rollPrize, type Chest, type Prize } from "./chest";
+import { boostXp, boostXpId, openChest, rollPrize, startBoost, type Chest, type Prize } from "./chest";
 import { buy, streakDays, type Purchase } from "./shop";
 
 export type StageResult = { stars: number; best: number; at: string };
@@ -169,9 +169,14 @@ export function buyItem(slug: string, item: "revive" | "unlock", today: string):
   }
 }
 
-/** Opens a stage's chest on this phone: its boost starts now (or when the running one ends). */
+/** Opens a stage's chest on this phone and saves its boost. */
 export function openStageChest(slug: string, stage: string): void {
   writeProgress(slug, openChest(readProgress(slug), stage, new Date().toISOString()));
+}
+
+/** Starts a saved boost on this phone: now, or when the running one ends. */
+export function startSavedBoost(slug: string, stage: string): void {
+  writeProgress(slug, startBoost(readProgress(slug), stage, new Date().toISOString()));
 }
 
 /** Replaces this phone's record (after a cloud sync). */
