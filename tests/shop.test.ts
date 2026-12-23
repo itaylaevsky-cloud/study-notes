@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { weekXp } from "../src/lib/leagues";
-import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openXpId, PRICES, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "../src/lib/shop";
+import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openPurchase, openPurchaseId, openXpId, PRICES, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "../src/lib/shop";
 import { cleanProgress, mergeProgress, xpFromLog } from "../src/lib/cloudProgress";
 import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { streak } from "../src/lib/roadmap";
-import { cleanGrade, cleanOpenQuestion, currentQuestion, newQuestionMessage, readPhotos, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
+import { cleanGrade, cleanOpenQuestion, closesAt, currentQuestion, hideQuestion, newQuestionMessage, OPEN_CLOSE_MIN, OPEN_GRACE_SEC, OPEN_TOLD_MIN, statusNow, readPhotos, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
 
 const AT = "2026-12-21T10:00:00.000Z";
 const rich = (days: string[], xp = 6000): Progress => ({ ...EMPTY, days, xpLog: { a: ["2026-12-01", xp] }, xp });
@@ -108,11 +108,12 @@ test("open question XP can be spent but does not count in the league", () => {
   assert.equal(weekXp(merged.xpDays, "2026-12-21"), 60);
 });
 
-test("new question message says each question is paid separately and fits the limits", () => {
+test("new question message says how long there is, that each question is paid separately and fits the limits", () => {
   const m = newQuestionMessage({ title: "א".repeat(80), max_xp: 20000 });
   assert.ok(m.title.length <= 60 && m.body.length <= 300, `${m.title.length} ${m.body.length}`);
   assert.match(m.body, new RegExp(`${PRICES.open} XP`));
   assert.match(m.body, /לכל שאלה בנפרד/);
+  assert.match(m.body, new RegExp(`${OPEN_TOLD_MIN} דקות`));
   assert.ok(!newQuestionMessage({ title: "טור של $$|x|$$", max_xp: 400 }).body.includes("$$"));
 });
 
@@ -146,4 +147,38 @@ test("photos of a posted form are checked", async () => {
   assert.ok(Array.isArray(ok) && ok.length === 2 && ok[1].mime === "image/png");
   form.set("photo1", new Blob(["<svg/>"], { type: "image/svg+xml" }), "c.svg");
   assert.ok("error" in (await readPhotos(form)));
+});
+
+test("the open question's clock: runs from the purchase, a short grace, then expired", () => {
+  const row = { status: "started" as const, created_at: AT };
+  const close = closesAt(AT).getTime();
+  assert.equal(close - Date.parse(AT), OPEN_CLOSE_MIN * 60_000);
+  assert.ok(OPEN_TOLD_MIN < OPEN_CLOSE_MIN);
+  assert.equal(statusNow(row, new Date(close)), "started");
+  assert.equal(statusNow(row, new Date(close + OPEN_GRACE_SEC * 1000 + 1)), "expired");
+  assert.equal(statusNow({ ...row, status: "pending" }, new Date(close * 2)), "pending", "a sent answer never expires");
+});
+
+test("a question that was not bought hides its text, photos and source", () => {
+  const h = hideQuestion({ ...Q(1, AT), body: "secret", photos: 2, source: "exam" });
+  assert.deepEqual([h.body, h.photos, h.source, h.title], ["", 0, "", "t"]);
+});
+
+test("a refund returns the XP once, and no phone can undo or double it", () => {
+  const xpLog: Progress["xpLog"] = { a: ["2026-12-21", 500] };
+  const bought: Progress = { ...EMPTY, xpLog, ...xpFromLog(xpLog!), purchases: openPurchase(7, AT) };
+  assert.equal(balance(bought), 500 - PRICES.open);
+  const id = openPurchaseId(7);
+  const back: Progress = { ...bought, purchases: { [id]: { ...bought.purchases![id], refunded: true } } };
+  assert.equal(balance(back), 500);
+  // The other phone still has the purchase as paid, maybe with another time.
+  for (const old of [bought, { ...bought, purchases: openPurchase(7, "2026-12-20T10:00:00.000Z") }, { ...bought, purchases: openPurchase(7, "2026-12-22T10:00:00.000Z") }]) {
+    const m = mergeProgress(old, back);
+    assert.deepEqual(m, mergeProgress(back, old));
+    assert.deepEqual(mergeProgress(m, back), m);
+    assert.equal(balance(m), 500);
+    assert.equal(m.xp, 500, "earned XP does not grow");
+  }
+  assert.deepEqual(cleanProgress(JSON.parse(JSON.stringify(back)))!.purchases, back.purchases);
+  assert.ok(!("refunded" in cleanPurchases({ unlock: { item: "unlock", xp: 1000, at: AT, refunded: true } }).unlock));
 });

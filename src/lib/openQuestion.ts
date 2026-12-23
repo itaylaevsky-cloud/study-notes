@@ -18,6 +18,9 @@ export type OpenQuestion = {
   created_at: string;
 };
 
+/** started = bought, the clock is running; pending = sent, waits for a grade; expired = nothing sent in time, XP returned. */
+export type AnswerStatus = "started" | "pending" | "graded" | "expired";
+
 export type OpenAnswer = {
   id: number;
   question_id: number;
@@ -26,17 +29,43 @@ export type OpenAnswer = {
   body: string;
   photos: number;
   cost: number;
-  status: "pending" | "graded";
+  status: AnswerStatus;
   score: number | null;
   xp: number | null;
   feedback: string;
   graded_by: string | null;
   graded_at: string | null;
+  /** When the question was bought (its clock starts here). */
   created_at: string;
+  /** When the answer was sent (null for answers from before the clock). */
+  submitted_at: string | null;
 };
 
 /** What the student sees of their own answer. */
 export type MyAnswer = Pick<OpenAnswer, "id" | "question_id" | "body" | "photos" | "status" | "score" | "xp" | "feedback" | "created_at" | "graded_at"> & { title: string };
+
+/** Minutes to answer, as the student is told, counted from the purchase. */
+export const OPEN_TOLD_MIN = 30;
+/** Minutes until sending really closes: the extra ones are for photographing and uploading. */
+export const OPEN_CLOSE_MIN = 40;
+/** Seconds after closing in which an answer that was on its way is still taken. */
+export const OPEN_GRACE_SEC = 20;
+
+/** When sending closes for a question bought at `boughtAt`. */
+export function closesAt(boughtAt: string): Date {
+  return new Date(Date.parse(boughtAt) + OPEN_CLOSE_MIN * 60_000);
+}
+
+/** The student's row as it really is now: a started one whose time passed counts as expired, even before the refund is written. */
+export function statusNow(a: { status: AnswerStatus; created_at: string }, now: Date): AnswerStatus {
+  if (a.status !== "started") return a.status;
+  return now.getTime() > closesAt(a.created_at).getTime() + OPEN_GRACE_SEC * 1000 ? "expired" : "started";
+}
+
+/** What a student who has not opened the question may know: no text, photos or source (an exam's name is enough to find it). */
+export function hideQuestion(q: OpenQuestion): OpenQuestion {
+  return { ...q, body: "", photos: 0, source: "" };
+}
 
 export const MAX_ANSWER = 6000;
 export const MAX_PHOTOS = 3;
@@ -105,7 +134,7 @@ export function newQuestionMessage(q: Pick<NewOpenQuestion, "title" | "max_xp">)
   const name = q.title.includes("$$") ? "" : `"${q.title}". `;
   return {
     title: "שאלה פתוחה חדשה מחכה בחנות",
-    body: `${name}היא פתוחה למי שיש סטריק של ${OPEN_MIN_STREAK} ימים ומעלה. שליחת תשובה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. שימו לב: הגישה נקנית לכל שאלה בנפרד, גם אם כבר שילמתם על שאלה קודמת.`,
+    body: `${name}היא פתוחה למי שיש סטריק של ${OPEN_MIN_STREAK} ימים ומעלה. פתיחה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. מרגע הפתיחה יש ${OPEN_TOLD_MIN} דקות להגשה. הגישה נקנית לכל שאלה בנפרד.`,
   };
 }
 

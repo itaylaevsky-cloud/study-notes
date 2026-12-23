@@ -1,5 +1,5 @@
 // The shop (student app): XP the student earned can be spent on a streak revival, on opening every stage
-// of the map, or on sending an answer to the weekly open question (graded by staff, src/lib/openQuestion.ts).
+// of the map, or on opening the weekly open question (graded by staff, src/lib/openQuestion.ts).
 // Pure functions, tested in tests/shop.test.ts.
 //
 // XP stays "earned" everywhere it was before (map, leagues, staff screen); spending is a separate list of
@@ -15,6 +15,8 @@ export type Purchase = {
   at: string;
   /** A streak revival: the missed days it fills (they count for the streak, not as practice days). */
   days?: string[];
+  /** An open question whose time ran out with no answer: it costs nothing. Once set it stays set. */
+  refunded?: true;
 };
 
 /** Prices in XP. "revive" is the first revival's price (see revivePrice). "open" is paid again for every new weekly question. */
@@ -33,7 +35,7 @@ export const REVIVE_MAX_GAP = 3;
 export const UNLOCK_ID = "unlock";
 
 export function spentXp(p: Progress): number {
-  return Object.values(p.purchases ?? {}).reduce((a, x) => a + x.xp, 0);
+  return Object.values(p.purchases ?? {}).reduce((a, x) => a + (x.refunded ? 0 : x.xp), 0);
 }
 
 /** XP left to spend. */
@@ -133,9 +135,14 @@ export function buy(p: Progress, item: "revive" | "unlock", today: string, at: s
   return { next: { ...p, purchases: { ...(p.purchases ?? {}), [id]: purchase } } };
 }
 
-/** The purchase of an open question answer (made on the server when the answer is saved). */
+/** The purchase id of an open question; answerId is the student's row, made when they buy the question. */
+export function openPurchaseId(answerId: number): string {
+  return `open:${answerId}`;
+}
+
+/** The purchase of an open question (made on the server). */
 export function openPurchase(answerId: number, at: string): Record<string, Purchase> {
-  return { [`open:${answerId}`]: { item: "open", xp: PRICES.open, at } };
+  return { [openPurchaseId(answerId)]: { item: "open", xp: PRICES.open, at } };
 }
 
 /** The XP entry of a graded open question answer (cloudProgress.ts XpLog id). */
@@ -169,17 +176,19 @@ export function cleanPurchases(raw: unknown): Record<string, Purchase> {
       if (!days.length) continue;
       purchase.days = days;
     }
+    if (item === "open" && o.refunded === true) purchase.refunded = true;
     out[id] = purchase;
   }
   return out;
 }
 
-/** Joins the purchases of two copies; the same id on both is one purchase (the larger price wins, so merging is symmetric). */
+/** Joins the purchases of two copies; the same id on both is one purchase (the larger price wins, so merging is symmetric), and a refund on either side holds. */
 export function mergePurchases(a: Record<string, Purchase> | undefined, b: Record<string, Purchase> | undefined): Record<string, Purchase> {
   const out: Record<string, Purchase> = { ...(a ?? {}) };
   for (const [id, x] of Object.entries(b ?? {})) {
     const old = out[id];
     if (!old || x.xp > old.xp || (x.xp === old.xp && (x.at < old.at || (x.at === old.at && JSON.stringify(x) < JSON.stringify(old))))) out[id] = x;
+    if (old?.refunded || x.refunded) out[id] = { ...out[id], refunded: true };
   }
   return out;
 }
