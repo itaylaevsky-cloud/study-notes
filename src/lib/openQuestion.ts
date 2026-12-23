@@ -44,9 +44,9 @@ export type OpenAnswer = {
 /** What the student sees of their own answer. */
 export type MyAnswer = Pick<OpenAnswer, "id" | "question_id" | "body" | "photos" | "status" | "score" | "xp" | "feedback" | "created_at" | "graded_at"> & { title: string };
 
-/** Minutes to answer, as the student is told, counted from the purchase. */
-export const OPEN_TOLD_MIN = 30;
-/** Minutes until sending really closes: the extra ones are for photographing and uploading. */
+/** Minutes the question is built for: what the student is advised to solve it in. */
+export const OPEN_SOLVE_MIN = 30;
+/** Minutes from the purchase until sending closes: the ones after OPEN_SOLVE_MIN are for tidy photos. */
 export const OPEN_CLOSE_MIN = 40;
 /** Seconds after closing in which an answer that was on its way is still taken. */
 export const OPEN_GRACE_SEC = 20;
@@ -134,7 +134,7 @@ export function newQuestionMessage(q: Pick<NewOpenQuestion, "title" | "max_xp">)
   const name = q.title.includes("$$") ? "" : `"${q.title}". `;
   return {
     title: "שאלה פתוחה חדשה מחכה בחנות",
-    body: `${name}היא פתוחה למי שיש סטריק של ${OPEN_MIN_STREAK} ימים ומעלה. פתיחה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. מרגע הפתיחה יש ${OPEN_TOLD_MIN} דקות להגשה. הגישה נקנית לכל שאלה בנפרד.`,
+    body: `${name}היא פתוחה למי שיש סטריק של ${OPEN_MIN_STREAK} ימים ומעלה. פתיחה עולה ${PRICES.open} XP, ותשובה מלאה שווה עד ${q.max_xp} XP. מרגע הפתיחה יש ${OPEN_CLOSE_MIN} דקות להגשה, מומלץ לפתור ב-${OPEN_SOLVE_MIN}. הגישה נקנית לכל שאלה בנפרד.`,
   };
 }
 

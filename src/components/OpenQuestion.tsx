@@ -15,7 +15,7 @@ import { cloudOwner, syncCloud } from "@/lib/cloudSync";
 import { cleanProgress, mergeProgress } from "@/lib/cloudProgress";
 import { clock } from "@/lib/chest";
 import { OPEN_MIN_STREAK, PRICES } from "@/lib/shop";
-import { closesAt, MAX_ANSWER, MAX_PHOTOS, OPEN_CLOSE_MIN, OPEN_GRACE_SEC, OPEN_TOLD_MIN, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { closesAt, MAX_ANSWER, MAX_PHOTOS, OPEN_CLOSE_MIN, OPEN_GRACE_SEC, OPEN_SOLVE_MIN, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
 
 const NOT_SYNCED = "ההתקדמות עוד לא סונכרנה עם החשבון. בדקו שאתם מחוברים לאינטרנט ונסו שוב.";
 
@@ -135,7 +135,7 @@ function Buy({ slug, questionId, poor }: { slug: string; questionId: number; poo
   return (
     <div className="space-y-3">
       <p className="text-[14.5px]">
-        🔒 את השאלה רואים רק אחרי שפותחים אותה. מרגע הפתיחה יש לכם <b>{OPEN_TOLD_MIN} דקות להגיש</b> תשובה, כתובה או בצילום של הדף (עד {MAX_PHOTOS} תמונות).
+        🔒 את השאלה רואים רק אחרי שפותחים אותה. מרגע הפתיחה יש לכם <b>{OPEN_CLOSE_MIN} דקות להגיש</b> תשובה, כתובה או בצילום של הדף (עד {MAX_PHOTOS} תמונות). מומלץ לפתור ב-{OPEN_SOLVE_MIN} דקות ולהשאיר {OPEN_CLOSE_MIN - OPEN_SOLVE_MIN} לצילום מסודר.
       </p>
       <button type="button" className={`shop-price ${poor ? "off" : ""} w-full rounded-2xl px-4 py-3 text-[16px] font-bold transition active:translate-y-[2px]`} onClick={poor ?? (() => setAsking(true))}>
         פתיחת השאלה ב-{PRICES.open} XP
@@ -149,9 +149,12 @@ function Buy({ slug, questionId, poor }: { slug: string; questionId: number; poo
               <div className="text-center text-5xl" aria-hidden>
                 ⏱️
               </div>
-              <div className="mt-2 text-center text-[19px] font-bold text-accent">יש לכם {OPEN_TOLD_MIN} דקות מרגע הפתיחה</div>
+              <div className="mt-2 text-center text-[19px] font-bold text-accent">יש לכם {OPEN_CLOSE_MIN} דקות מרגע הפתיחה</div>
               <ul className="mt-3 list-disc space-y-1.5 ps-5 text-[15px]">
-                <li>השעון מתחיל מיד וממשיך לרוץ גם אם סוגרים את האפליקציה.</li>
+                <li>
+                <b>מומלץ לפתור ב-{OPEN_SOLVE_MIN} דקות.</b> זה הזמן שהשאלה בנויה עליו, ועוד {OPEN_CLOSE_MIN - OPEN_SOLVE_MIN} דקות נשארות לצילום מסודר.
+              </li>
+              <li>השעון מתחיל מיד וממשיך לרוץ גם אם סוגרים את האפליקציה.</li>
                 <li>מגישים פעם אחת. הכינו דף ועט לפני שפותחים.</li>
                 <li>
                   לא הגשתם בזמן? {PRICES.open} ה-XP חוזרים ליתרה, אבל <b>אי אפשר לפתוח את השאלה הזאת שוב</b>.
@@ -238,14 +241,17 @@ function Solving({ slug, question, answer, now }: { slug: string; question: Open
   if (left === null) return <div className="h-40" />;
   if (over && !busy) return <p className="rounded-xl bg-accent-soft px-3 py-2 text-[14.5px]">⌛ הזמן נגמר והשאלה נסגרת. עוד רגע {PRICES.open} ה-XP חוזרים ליתרה שלכם.</p>;
 
-  // The time the student was told, and after it the spare minutes for uploading.
-  const told = left - (OPEN_CLOSE_MIN - OPEN_TOLD_MIN) * 60_000;
-  const late = told <= 0;
+  // Up to here it is advised to solve; the rest is for photographing and sending.
+  const solve = left - (OPEN_CLOSE_MIN - OPEN_SOLVE_MIN) * 60_000;
+  const late = solve <= 0;
   return (
     <>
-      <div className={`open-q-clock sticky top-16 z-10 mb-3 flex items-center gap-3 rounded-2xl px-4 py-2 shadow-md ${late || told < 5 * 60_000 ? "soon" : ""}`} role="timer">
-        <span className="min-w-0 flex-1 text-[13.5px] font-semibold">{late ? `${OPEN_TOLD_MIN} הדקות עברו. צלמו ושלחו עכשיו, ההגשה נסגרת בעוד` : "⏱️ נשאר לכם להגשה"}</span>
-        <span className="shrink-0 text-2xl font-bold tabular-nums">{clock(late ? left : told)}</span>
+      <div className={`open-q-clock sticky top-16 z-10 mb-3 flex items-center gap-3 rounded-2xl px-4 py-2 shadow-md ${late ? "soon" : ""}`} role="timer">
+        <span className="min-w-0 flex-1 text-[13.5px]">
+          <b className="block">⏱️ נשאר לכם להגשה</b>
+          {late ? "הזמן המומלץ לפתרון עבר. צלמו בצורה מסודרת ושלחו." : <span className="tabular-nums">מומלץ לסיים לפתור בעוד {clock(solve)}, ואז לצלם</span>}
+        </span>
+        <span className="shrink-0 text-2xl font-bold tabular-nums">{clock(left)}</span>
       </div>
       <QuestionText question={question} />
       <AnswerForm slug={slug} questionId={question.id} answerId={answer.id} busy={busy} setBusy={setBusy} />

@@ -16,7 +16,7 @@ import { reminderFor } from "@/lib/streakReminder";
 import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { OPEN_MIN_STREAK, PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
 import { CHEST_TAPS, PRIZES, SAVE_HOURS } from "@/lib/chest";
-import { MAX_PHOTOS, OPEN_TOLD_MIN } from "@/lib/openQuestion";
+import { MAX_PHOTOS, OPEN_CLOSE_MIN, OPEN_SOLVE_MIN } from "@/lib/openQuestion";
 import { tabsFor, type Tab } from "@/lib/tabs";
 import { staffViewer } from "@/lib/server/staff";
 
@@ -196,7 +196,7 @@ export default async function GuidePage() {
           <ul className="list-disc space-y-1 ps-5">
             <li><b>החייאת סטריק (מ-{PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד יומיים אחרי שנשבר. כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</li>
             <li><b>פתיחת כל השלבים ({PRICES.unlock} XP):</b> כל המפה נפתחת, בלי לעבור שלב אחרי שלב. קונים פעם אחת.</li>
-            <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. רואים אותה רק אחרי שפותחים אותה, ומרגע הפתיחה יש <b>{OPEN_TOLD_MIN} דקות</b> לשלוח תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות). המתרגל בודק ונותן ציון, הערה ו-XP. לא הגשתם בזמן? ה-XP חוזר ליתרה, אבל את אותה שאלה אי אפשר לפתוח שוב. היא פתוחה רק למי שיש <b>סטריק של {OPEN_MIN_STREAK} ימים ומעלה</b>.</li>
+            <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. רואים אותה רק אחרי שפותחים אותה, ומרגע הפתיחה יש <b>{OPEN_CLOSE_MIN} דקות</b> לשלוח תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות). מומלץ לפתור ב-{OPEN_SOLVE_MIN} דקות, הזמן שהשאלה בנויה עליו, ולהשאיר {OPEN_CLOSE_MIN - OPEN_SOLVE_MIN} לצילום מסודר. המתרגל בודק ונותן ציון, הערה ו-XP. לא הגשתם בזמן? ה-XP חוזר ליתרה, אבל את אותה שאלה אי אפשר לפתוח שוב. היא פתוחה רק למי שיש <b>סטריק של {OPEN_MIN_STREAK} ימים ומעלה</b>.</li>
           </ul>
           <p>
             <b>שימו לב:</b> הגישה לשאלה הפתוחה נקנית לכל שאלה בנפרד. גם אם שילמתם על השאלה הקודמת, על שאלה חדשה משלמים שוב.

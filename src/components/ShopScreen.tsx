@@ -16,7 +16,7 @@ import { buyItem } from "@/lib/localProgress";
 import { syncCloud } from "@/lib/cloudSync";
 import { balance, hasUnlockAll, OPEN_MIN_STREAK, openStreakMissing, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
 import { dayOf, streak } from "@/lib/roadmap";
-import { MAX_PHOTOS, OPEN_TOLD_MIN, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { MAX_PHOTOS, OPEN_CLOSE_MIN, OPEN_SOLVE_MIN, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { MyThings } from "./SavedBoosts";
 import { ZoomImage } from "./ZoomImage";
 
@@ -304,7 +304,7 @@ function NoQuestion({ onNotice }: { onNotice: (n: NoticeText) => void }) {
         />
       }
     >
-      כל שבוע עולה כאן שאלה פתוחה ממבחן. מרגע שפותחים אותה יש {OPEN_TOLD_MIN} דקות לשלוח תשובה (כתובה או עד {MAX_PHOTOS} צילומים של הדף), והמתרגל בודק ונותן ציון ו-XP לפי התשובה. היא נפתחת עם סטריק של {OPEN_MIN_STREAK} ימים ומעלה. התשלום הוא לכל שאלה בנפרד.
+      כל שבוע עולה כאן שאלה פתוחה ממבחן. מרגע שפותחים אותה יש {OPEN_CLOSE_MIN} דקות לשלוח תשובה (כתובה או עד {MAX_PHOTOS} צילומים של הדף): {OPEN_SOLVE_MIN} לפתרון ועוד {OPEN_CLOSE_MIN - OPEN_SOLVE_MIN} לצילום מסודר. המתרגל בודק ונותן ציון ו-XP לפי התשובה. היא נפתחת עם סטריק של {OPEN_MIN_STREAK} ימים ומעלה. התשלום הוא לכל שאלה בנפרד.
     </Item>
   );
 }
