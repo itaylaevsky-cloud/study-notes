@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { Md, MdInline } from "./Md";
 import { appendPhotos, PhotoPicker, QuestionPhotos, type Photo } from "./PhotoPicker";
 import { btn, card, field } from "./ui";
-import { OPEN_CLOSE_MIN, OPEN_TOLD_MIN, statusNow, suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
+import { OPEN_CLOSE_MIN, OPEN_SOLVE_MIN, statusNow, suggestedXp, type OpenAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { PRICES } from "@/lib/shop";
 import { ZoomImage } from "./ZoomImage";
 
@@ -139,7 +139,7 @@ function NewQuestionForm({ slug, onDone }: { slug: string; onDone: (msg: string)
   return (
     <section className={`${card} space-y-2 p-4`}>
       <div className="font-bold text-accent">שאלה חדשה</div>
-      <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לפתוח את השאלה, ורק אז רואה אותה. נאמר לו שיש {OPEN_TOLD_MIN} דקות להגשה, ובפועל היא נסגרת אחרי {OPEN_CLOSE_MIN} כדי להשאיר זמן להעלאה. מי שלא הגיש מקבל את ה-XP בחזרה. לפני הפתיחה רואים רק את הכותרת, אז אל תגלו בה את השאלה. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה: רק אליכם), אז כדאי לבדוק את הנוסח לפני.</p>
+      <p className="text-[13px] text-muted">שאלה חדשה מחליפה את השאלה הפתוחה הנוכחית (הישנה נשארת כאן עם התשובות שלה). סטודנט משלם {PRICES.open} XP כדי לפתוח את השאלה, ורק אז רואה אותה. מאותו רגע יש לו {OPEN_CLOSE_MIN} דקות להגשה, ומומלץ לו לפתור ב-{OPEN_SOLVE_MIN} ולהשאיר את השאר לצילום מסודר. כדאי לבנות את השאלה ל-{OPEN_SOLVE_MIN} דקות. מי שלא הגיש מקבל את ה-XP בחזרה. לפני הפתיחה רואים רק את הכותרת, אז אל תגלו בה את השאלה. בפרסום נשלחת הודעה לכל הסטודנטים (בתצוגה המקדימה: רק אליכם), אז כדאי לבדוק את הנוסח לפני.</p>
       <input className={field} placeholder="כותרת, למשל: שאלה על טורי פורייה" value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} />
       <input className={field} placeholder="מקור (לא חובה), למשל: מבחן 2024 מועד א" value={source} maxLength={80} onChange={(e) => setSource(e.target.value)} />
       <textarea className={`${field} min-h-40 text-[14px]`} placeholder="נוסח השאלה (לא חובה אם מצרפים תמונה). נוסחאות בין $$...$$, למשל $$\int_{-\pi}^{\pi} f(x)\,dx$$" value={body} maxLength={4000} onChange={(e) => setBody(e.target.value)} />

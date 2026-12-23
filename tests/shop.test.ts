@@ -5,7 +5,7 @@ import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openPurchas
 import { cleanProgress, mergeProgress, xpFromLog } from "../src/lib/cloudProgress";
 import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { streak } from "../src/lib/roadmap";
-import { cleanGrade, cleanOpenQuestion, closesAt, currentQuestion, hideQuestion, newQuestionMessage, OPEN_CLOSE_MIN, OPEN_GRACE_SEC, OPEN_TOLD_MIN, statusNow, readPhotos, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
+import { cleanGrade, cleanOpenQuestion, closesAt, currentQuestion, hideQuestion, newQuestionMessage, OPEN_CLOSE_MIN, OPEN_GRACE_SEC, OPEN_SOLVE_MIN, statusNow, readPhotos, suggestedXp, type OpenQuestion } from "../src/lib/openQuestion";
 
 const AT = "2026-12-21T10:00:00.000Z";
 const rich = (days: string[], xp = 6000): Progress => ({ ...EMPTY, days, xpLog: { a: ["2026-12-01", xp] }, xp });
@@ -113,7 +113,7 @@ test("new question message says how long there is, that each question is paid se
   assert.ok(m.title.length <= 60 && m.body.length <= 300, `${m.title.length} ${m.body.length}`);
   assert.match(m.body, new RegExp(`${PRICES.open} XP`));
   assert.match(m.body, /לכל שאלה בנפרד/);
-  assert.match(m.body, new RegExp(`${OPEN_TOLD_MIN} דקות`));
+  assert.match(m.body, new RegExp(`${OPEN_CLOSE_MIN} דקות`));
   assert.ok(!newQuestionMessage({ title: "טור של $$|x|$$", max_xp: 400 }).body.includes("$$"));
 });
 
@@ -153,7 +153,7 @@ test("the open question's clock: runs from the purchase, a short grace, then exp
   const row = { status: "started" as const, created_at: AT };
   const close = closesAt(AT).getTime();
   assert.equal(close - Date.parse(AT), OPEN_CLOSE_MIN * 60_000);
-  assert.ok(OPEN_TOLD_MIN < OPEN_CLOSE_MIN);
+  assert.ok(OPEN_SOLVE_MIN < OPEN_CLOSE_MIN);
   assert.equal(statusNow(row, new Date(close)), "started");
   assert.equal(statusNow(row, new Date(close + OPEN_GRACE_SEC * 1000 + 1)), "expired");
   assert.equal(statusNow({ ...row, status: "pending" }, new Date(close * 2)), "pending", "a sent answer never expires");
