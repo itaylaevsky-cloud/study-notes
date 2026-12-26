@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanNickname, daysLeft, leaguesOpen, nicknameKey, settleWeek, weekStart, weekWinners, weekXp, winnersText, zones, type Member } from "../src/lib/leagues";
+import { cleanNickname, daysLeft, dueSettles, guardWeek, keptStreak, moveNotice, phase, settleStreak, leaguesOpen, nicknameKey, settleWeek, weekStart, weekWinners, weekXp, winnersText, zones, type Member } from "../src/lib/leagues";
 import { applyLesson, EMPTY } from "../src/lib/localProgress";
 
 test("weeks start on Sunday; weekly XP counts only this week", () => {
@@ -76,6 +76,46 @@ test("nobody is marked up or down until someone in the league has XP", () => {
     for (const size of [5, 12]) assert.ok(zones(rows.slice(0, size), league, "2026-12-27").every((r) => r.zone === "stay"));
   const started = rows.slice(0, 5).map((r, i) => ({ ...r, xp: i === 4 ? 15 : 0 }));
   assert.deepEqual(zones(started, 2, "2026-12-27").map((r) => r.zone), ["up", "down", "down", "down", "down"]);
+});
+
+test("split weeks: XP counts Sunday to Wednesday, from 3.1.2027", () => {
+  assert.equal(phase("2027-01-02"), "xp"); // the last old week runs to Saturday
+  assert.deepEqual(["2027-01-03", "2027-01-06", "2027-01-07", "2027-01-09", "2027-01-10"].map(phase), ["xp", "xp", "streak", "streak", "xp"]);
+  assert.deepEqual(["2027-01-02", "2027-01-03", "2027-01-06", "2027-01-07"].map(daysLeft), [1, 4, 1, 0]);
+  const days = { "2027-01-03": 10, "2027-01-06": 20, "2027-01-07": 400 };
+  assert.equal(weekXp(days, "2027-01-08"), 30);
+  assert.equal(weekXp({ "2026-12-31": 40, "2027-01-02": 5 }, "2027-01-02"), 45);
+});
+
+test("what is due: the ranking on Thursday, the streak check on Monday", () => {
+  const due = (d: string) => dueSettles(d).map((s) => `${s.key} ${s.kind} ${s.week}`);
+  assert.deepEqual(due("2026-12-26"), []);
+  assert.deepEqual(due("2026-12-27"), ["2026-12-27 xp 2026-12-20"]);
+  assert.deepEqual(due("2027-01-06"), ["2026-12-27 xp 2026-12-20", "2027-01-03 xp 2026-12-27"]);
+  assert.deepEqual(due("2027-01-07").slice(2), ["2027-01-07 xp 2027-01-03"]);
+  assert.deepEqual(due("2027-01-10").slice(2), ["2027-01-07 xp 2027-01-03"]); // Sunday: still time to revive
+  assert.deepEqual(due("2027-01-11").slice(2), ["2027-01-07 xp 2027-01-03", "2027-01-11 streak 2027-01-03"]);
+  assert.deepEqual(["2027-01-02", "2027-01-03", "2027-01-06", "2027-01-07", "2027-01-10", "2027-01-11"].map(guardWeek), [null, null, null, "2027-01-03", "2027-01-03", null]);
+});
+
+test("streak check: Thursday and Friday, Saturday is free, nobody drops twice", () => {
+  const W = "2027-01-03";
+  const both = ["2027-01-07", "2027-01-08"];
+  assert.equal(keptStreak(both, W), true);
+  assert.equal(keptStreak(["2027-01-07", "2027-01-09", "2027-01-10"], W), false);
+  const m = (email: string, league: 1 | 2 | 3, last_move = 0, last_move_week: string | null = null) => ({ email, league, last_move, last_move_week });
+  const members = [m("kept", 3), m("missed", 3), m("none", 2), m("riemann", 1), m("ranked", 2, -1, "2027-01-07"), m("oldDrop", 2, -1, "2027-01-04"), m("climbed", 2, 1, "2027-01-07")];
+  const moves = settleStreak(members, new Map([["kept", both], ["missed", ["2027-01-07"]], ["climbed", ["2027-01-08"]]]), W);
+  assert.deepEqual([...moves], [["missed", 2], ["none", 1], ["oldDrop", 1], ["climbed", 1]]);
+});
+
+test("the move is told for a few days, with its reason", () => {
+  assert.equal(moveNotice(1, "2026-12-27", "2027-01-02"), "up");
+  assert.equal(moveNotice(1, "2026-12-27", "2027-01-03"), null);
+  assert.equal(moveNotice(-1, "2027-01-07", "2027-01-10"), "down");
+  assert.equal(moveNotice(-1, "2027-01-11", "2027-01-13"), "streak");
+  assert.equal(moveNotice(-1, "2027-01-11", "2027-01-15"), null);
+  assert.equal(moveNotice(0, null, "2027-01-15"), null);
 });
 
 test("rude nicknames are refused, innocent ones pass", async () => {

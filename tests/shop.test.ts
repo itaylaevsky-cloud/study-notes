@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { weekXp } from "../src/lib/leagues";
-import { balance, buy, cleanPurchases, hasUnlockAll, mergePurchases, openPurchase, openPurchaseId, openXpId, PRICES, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "../src/lib/shop";
+import { balance, buy, canRevive, cleanPurchases, hasUnlockAll, mergePurchases, openPurchase, openPurchaseId, openXpId, PRICES, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "../src/lib/shop";
 import { cleanProgress, mergeProgress, xpFromLog } from "../src/lib/cloudProgress";
 import { applyLesson, EMPTY, type Progress } from "../src/lib/localProgress";
 import { streak } from "../src/lib/roadmap";
@@ -43,6 +43,19 @@ test("revive: after practising again today, joins the runs", () => {
   const o = reviveOffer(p, "2026-12-21");
   assert.deepEqual(o?.missing, ["2026-12-18", "2026-12-19"]);
   assert.equal(o?.after, 7);
+});
+
+test("revive: a missed Thursday can be revived until Sunday, not on Monday", () => {
+  const days = ["2027-01-05", "2027-01-06", "2027-01-08", "2027-01-09"];
+  assert.deepEqual(reviveOffer(rich(days), "2027-01-10")?.missing, ["2027-01-07"]);
+  assert.equal(reviveOffer(rich([...days, "2027-01-10"]), "2027-01-11"), null);
+  // Kept Friday but not Shabbat: Saturday first, then Thursday.
+  const one = buy({ ...rich(["2027-01-06", "2027-01-08"]), xp: 5000 }, "revive", "2027-01-10", AT);
+  assert.ok("next" in one);
+  assert.deepEqual(reviveOffer(one.next, "2027-01-10")?.missing, ["2027-01-07"]);
+  assert.equal(canRevive(rich(["2027-01-06", "2027-01-08"]), ["2027-01-07"], "2027-01-10"), true);
+  assert.equal(canRevive(rich(["2027-01-06", "2027-01-08"]), ["2027-01-07"], "2027-01-11"), false);
+  assert.equal(canRevive(rich(["2027-01-04"]), ["2027-01-07", "2027-01-08"], "2027-01-10"), false);
 });
 
 test("revive: not when alive, too long ago or too big a gap", () => {

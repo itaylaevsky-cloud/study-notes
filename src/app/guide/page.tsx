@@ -10,11 +10,11 @@ import { StreakAlarm } from "@/components/StreakAlarm";
 import { Fourier } from "@/components/Fourier";
 import { NotesHowTo } from "@/components/Notes";
 import { LeagueMedal } from "@/components/LeagueMedal";
-import { LEAGUES } from "@/lib/leagues";
+import { LEAGUES, SPLIT_WEEKS } from "@/lib/leagues";
 import { GOLD_STREAK, JUMP_SIZE, PASS, STAGE_QUIZ, DAILY_SIZE, dayOf, mascotState, streak, week, XP_NEW_STAR, XP_REPEAT } from "@/lib/roadmap";
 import { reminderFor } from "@/lib/streakReminder";
 import { appName, previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
-import { OPEN_MIN_STREAK, PRICES, REVIVE_MAX_GAP, REVIVE_STEP } from "@/lib/shop";
+import { OPEN_MIN_STREAK, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, REVIVE_WITHIN } from "@/lib/shop";
 import { CHEST_TAPS, PRIZES, SAVE_HOURS } from "@/lib/chest";
 import { MAX_PHOTOS, OPEN_CLOSE_MIN, OPEN_SOLVE_MIN } from "@/lib/openQuestion";
 import { tabsFor, type Tab } from "@/lib/tabs";
@@ -168,7 +168,7 @@ export default async function GuidePage() {
 
       <Section id="leagues" icon="🏆" title="ליגות: רימן, לבג ופורייה">
         <p>
-          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. כל שבוע (מיום ראשון עד מוצאי שבת) מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. בסוף השבוע 5 הראשונים עולים ליגה ו-5 האחרונים יורדים. המקום הראשון בכל ליגה הוא המנצח של השבוע: ביום ראשון מתפרסמת הודעה עם פורייה הזהוב, והמנצח מקבל מדליה בצבע הליגה ליד הכינוי (כל ניצחון מוסיף מדליה).
+          בלשונית <b>ליגות</b> בוחרים כינוי ומצטרפים. <b>מראשון עד רביעי</b> מתחרים על ה-XP שצברתם באותו שבוע מול שאר הליגה. ברביעי בחצות 5 הראשונים עולים ליגה ו-5 האחרונים יורדים. <b>בחמישי ובשישי</b> צריך לתרגל כדי לשמור על הליגה: מי שפספס יום ולא החיה את הסטריק עד סוף יום ראשון יורד ליגה אחת. שבת שפספסתם לא מורידה ליגה. המקום הראשון בכל ליגה הוא המנצח של השבוע: ביום חמישי מתפרסמת הודעה עם פורייה הזהוב, והמנצח מקבל מדליה בצבע הליגה ליד הכינוי (כל ניצחון מוסיף מדליה).
         </p>
         <div className="mt-2 flex items-end justify-around text-center text-[12.5px]">
           {([1, 2, 3] as const).map((l) => (
@@ -179,7 +179,7 @@ export default async function GuidePage() {
             </div>
           ))}
         </div>
-        <p className="text-[13.5px] text-muted">בטבלה רואים רק כינויים. מי שבלמידה רגועה לא משתתף בליגות. גם אנשי הצוות יכולים להצטרף ולהתחרות.</p>
+        <p className="text-[13.5px] text-muted">בטבלה רואים רק כינויים. מי שבלמידה רגועה לא משתתף בליגות. גם אנשי הצוות יכולים להצטרף ולהתחרות.{today < SPLIT_WEEKS && " הכללים האלה מתחילים ביום ראשון 3.1. עד אז התחרות נמשכת עד מוצאי שבת, בלי תנאי הסטריק."}</p>
       </Section>
 
       {shop && (
@@ -194,7 +194,7 @@ export default async function GuidePage() {
             ב<b>חנות</b> (בסרגל למטה, או מהכרטיס במפה) קונים דברים עם ה-XP שצברתם. קנייה יורדת רק מה<b>יתרה</b> בחנות: ה-XP במפה ובליגה לא יורד.
           </p>
           <ul className="list-disc space-y-1 ps-5">
-            <li><b>החייאת סטריק (מ-{PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד יומיים אחרי שנשבר. כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</li>
+            <li><b>החייאת סטריק (מ-{PRICES.revive} XP):</b> אם פספסתם עד {REVIVE_MAX_GAP} ימים, אפשר להחזיר את הרצף עד {REVIVE_WITHIN} ימים אחרי שנשבר. כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</li>
             <li><b>פתיחת כל השלבים ({PRICES.unlock} XP):</b> כל המפה נפתחת, בלי לעבור שלב אחרי שלב. קונים פעם אחת.</li>
             <li><b>שאלה פתוחה של השבוע ({PRICES.open} XP לכל שאלה):</b> שאלה ממבחן. רואים אותה רק אחרי שפותחים אותה, ומרגע הפתיחה יש <b>{OPEN_CLOSE_MIN} דקות</b> לשלוח תשובה אחת, כתובה או בצילום (עד {MAX_PHOTOS} תמונות). מומלץ לפתור ב-{OPEN_SOLVE_MIN} דקות, הזמן שהשאלה בנויה עליו, ולהשאיר {OPEN_CLOSE_MIN - OPEN_SOLVE_MIN} לצילום מסודר. המתרגל בודק ונותן ציון, הערה ו-XP. לא הגשתם בזמן? ה-XP חוזר ליתרה, אבל את אותה שאלה אי אפשר לפתוח שוב. היא פתוחה רק למי שיש <b>סטריק של {OPEN_MIN_STREAK} ימים ומעלה</b>.</li>
           </ul>

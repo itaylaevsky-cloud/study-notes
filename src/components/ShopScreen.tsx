@@ -14,7 +14,7 @@ import { OpenQuestionCard } from "./OpenQuestion";
 import { btn, card } from "./ui";
 import { buyItem } from "@/lib/localProgress";
 import { syncCloud } from "@/lib/cloudSync";
-import { balance, hasUnlockAll, OPEN_MIN_STREAK, openStreakMissing, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
+import { balance, hasUnlockAll, OPEN_MIN_STREAK, openStreakMissing, PRICES, REVIVE_MAX_GAP, REVIVE_STEP, REVIVE_WITHIN, reviveOffer, revivePrice, spentXp, streakDays, whyNoRevive } from "@/lib/shop";
 import { dayOf, streak } from "@/lib/roadmap";
 import { MAX_PHOTOS, OPEN_CLOSE_MIN, OPEN_SOLVE_MIN, type MyAnswer, type OpenQuestion } from "@/lib/openQuestion";
 import { MyThings } from "./SavedBoosts";
@@ -206,7 +206,7 @@ export function ShopScreen({ slug, question, mine, now, signedIn }: { slug: stri
             <b>{offer.after}</b> ימים.
           </>
         ) : (
-          `אם הסטריק נשבר (עד ${REVIVE_MAX_GAP} ימים שפוספסו), אפשר להחיות אותו כאן עד יומיים אחרי.`
+          `אם הסטריק נשבר (עד ${REVIVE_MAX_GAP} ימים שפוספסו), אפשר להחיות אותו כאן עד ${REVIVE_WITHIN} ימים אחרי.`
         )}
         <span className="block">כל החייאה מייקרת את הבאה ב-{REVIVE_STEP} XP.</span>
       </Item>
