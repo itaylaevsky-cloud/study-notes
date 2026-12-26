@@ -206,6 +206,7 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
 
       <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
         בסוף כל שבוע (מוצאי שבת) {MOVE} הראשונים עולים ליגה ו-{MOVE} האחרונים יורדים, והמקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
+        {view.places_up > MOVE && <b className="block">השבוע, באופן חד פעמי, {view.places_up} הראשונים עולים ליגה.</b>}
       </p>
       <details className={`${card} mt-3 p-4`}>
         <summary className="cursor-pointer text-[15px] font-semibold text-accent">איך עובדות הליגות?</summary>
