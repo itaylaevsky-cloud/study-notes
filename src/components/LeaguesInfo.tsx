@@ -2,7 +2,7 @@
 // leagues are locked, and folded under the board afterwards. No hooks, so the guide can use it too.
 import { Fourier } from "./Fourier";
 import { LeagueMedal } from "./LeagueMedal";
-import { LEAGUES, MOVE, type LeagueId } from "@/lib/leagues";
+import { LEAGUES, MOVE, SPLIT_WEEKS, type LeagueId } from "@/lib/leagues";
 
 export function WinMedals({ wins, size = 17 }: { wins: LeagueId[]; size?: number }) {
   if (!wins.length) return null;
@@ -31,9 +31,22 @@ function Step({ icon, title, children }: { icon: string; title: string; children
   );
 }
 
-export function LeaguesInfo({ shop = false }: { shop?: boolean }) {
+/** Shown until the weeks with the two parts begin. */
+export function NewRulesNote({ today }: { today: string }) {
+  if (today >= SPLIT_WEEKS) return null;
+  return (
+    <div className="rounded-xl bg-accent-soft p-3 text-[14px] leading-relaxed">
+      <b className="text-accent">✨ כללים חדשים מיום ראשון 3.1</b>
+      <br />
+      ה-XP ייספר מראשון עד רביעי, ובחמישי ובשישי מתרגלים כדי לא לרדת ליגה. השבוע הזה עוד לפי הכללים הישנים: התחרות עד מוצאי שבת, בלי תנאי הסטריק.
+    </div>
+  );
+}
+
+export function LeaguesInfo({ shop = false, today }: { shop?: boolean; today: string }) {
   return (
     <div className="space-y-4">
+      <NewRulesNote today={today} />
       <Step icon="🏆" title="שלוש ליגות">
         <div className="my-2 flex items-end justify-center gap-3">
           {([1, 2, 3] as LeagueId[]).map((l) => (
@@ -46,10 +59,13 @@ export function LeaguesInfo({ shop = false }: { shop?: boolean }) {
         <b>ליגת רימן</b> (ארד), <b>ליגת לבג</b> (כסף) ו<b>ליגת פורייה</b> (זהב). כולם מתחילים ברימן, ובכל ליגה מתחרים רק מול מי שנמצא באותה ליגה.
       </Step>
       <Step icon="⚡" title="צוברים XP">
-        כל שבוע, מיום ראשון ועד מוצאי שבת, נספר ה-XP שצברתם באותו שבוע. מקבלים XP על כל תשובה נכונה בשלבים חדשים, בתרגול היומי הראשון של היום ובקפיצות שהצליחו. חזרה על שלב שכבר עברתם שווה רק מעט.{shop ? " XP שקיבלתם על השאלה הפתוחה של השבוע ותוספת XP מתיבות פרס לא נספרים בליגה, וקניות בחנות לא מורידות ממנה." : ""} בתחילת כל שבוע כולם מתחילים מאפס.
+        מיום ראשון ועד סוף יום רביעי נספר ה-XP שצברתם באותו שבוע. מקבלים XP על כל תשובה נכונה בשלבים חדשים, בתרגול היומי הראשון של היום ובקפיצות שהצליחו. חזרה על שלב שכבר עברתם שווה רק מעט.{shop ? " XP שקיבלתם על השאלה הפתוחה של השבוע ותוספת XP מתיבות פרס לא נספרים בליגה, וקניות בחנות לא מורידות ממנה." : ""} בתחילת כל שבוע כולם מתחילים מאפס.
       </Step>
       <Step icon="⬆️" title="עולים ויורדים ליגה">
-        במוצאי שבת {MOVE} הראשונים בכל ליגה (מי שצבר XP) עולים ליגה, ו-{MOVE} האחרונים יורדים. בליגה של 10 משתתפים או פחות יורדים רק מי שלא צברו XP בכלל. מפורייה אין לאן לעלות, ומרימן לא יורדים.
+        ברביעי בחצות {MOVE} הראשונים בכל ליגה (מי שצבר XP) עולים ליגה, ו-{MOVE} האחרונים יורדים. בליגה של 10 משתתפים או פחות יורדים רק מי שלא צברו XP בכלל. מפורייה אין לאן לעלות, ומרימן לא יורדים.
+      </Step>
+      <Step icon="🔥" title="חמישי ושישי: שומרים על הליגה">
+        אחרי שהתחרות נסגרת צריך לתרגל <b>גם בחמישי וגם בשישי</b>. מי שפספס יום יורד ליגה אחת, ומי שבדיוק עלה חוזר לליגה הקודמת.{shop ? " פספסתם? אפשר להחיות את הסטריק בחנות עד סוף יום ראשון, והליגה נשמרת." : ""} שבת שפספסתם לא מורידה ליגה. מי שכבר ירד השבוע בגלל הטבלה לא יורד פעם נוספת, ומרימן לא יורדים.
       </Step>
       <Step icon="🥇" title="המנצחים של השבוע">
         <div className="my-2 flex items-center gap-3 rounded-xl p-2.5 text-white" style={{ background: "linear-gradient(135deg, #d99a00, #8f5a00)" }}>
@@ -60,7 +76,7 @@ export function LeaguesInfo({ shop = false }: { shop?: boolean }) {
             🥇 ליגת פורייה: פרסבל
           </div>
         </div>
-        המקום הראשון בכל ליגה הוא המנצח של השבוע. ביום ראשון בבוקר מתפרסמת הודעה עם פורייה הזהוב והשמות של המנצחים, והמנצחים מקבלים מדליה בצבע הליגה שלהם ליד הכינוי בטבלה. כל ניצחון נוסף מוסיף עוד מדליה:
+        המקום הראשון בכל ליגה הוא המנצח של השבוע. ביום חמישי בבוקר מתפרסמת הודעה עם פורייה הזהוב והשמות של המנצחים, והמנצחים מקבלים מדליה בצבע הליגה שלהם ליד הכינוי בטבלה. כל ניצחון נוסף מוסיף עוד מדליה:
         <div dir="rtl" className="mt-2 flex items-center rounded-xl bg-black/5 px-3 py-2 text-[15px] font-semibold">
           גאוס הגדול
           <WinMedals wins={[1, 2, 2]} size={19} />

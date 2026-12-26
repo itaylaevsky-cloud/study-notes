@@ -1,6 +1,8 @@
 // Student app leagues: Riemann (bronze) -> Lebesgue (silver) -> Fourier (gold). Weekly XP, weeks
 // start on Sunday (Israel time). At the end of each week the top 5 of a league move up and the
-// bottom 5 move down. Pure functions (tests in tests/leagues.test.ts).
+// bottom 5 move down. From SPLIT_WEEKS on, a week has two parts: XP counts Sunday to Wednesday, and then
+// the streak must be kept (practice on Thursday and Friday) or the member drops one league.
+// Pure functions (tests in tests/leagues.test.ts).
 
 export type LeagueId = 1 | 2 | 3;
 export const LEAGUES: Record<LeagueId, { name: string; metal: string; short: string }> = {
@@ -35,16 +37,74 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Days left in the week, counting today (Sunday = 7, Saturday = 1). */
+const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+/** The first week with the two parts (a Sunday): XP Sunday to Wednesday, then keeping the streak. */
+export const SPLIT_WEEKS = "2027-01-03";
+/** The last day of the week whose XP counts: Wednesday, or Saturday in the weeks before SPLIT_WEEKS. */
+export const lastXpDay = (week: string) => addDays(week, week >= SPLIT_WEEKS ? 3 : 6);
+/** "xp": this week's XP is being counted. "streak": the ranking is closed, now the streak must be kept. */
+export const phase = (today: string): "xp" | "streak" => (today <= lastXpDay(weekStart(today)) ? "xp" : "streak");
+
+/** Days left to earn XP this week, counting today (0 once the ranking is closed). */
 export function daysLeft(today: string): number {
-  return 7 - new Date(`${today}T12:00:00Z`).getUTCDay();
+  return Math.max(0, weekday(lastXpDay(weekStart(today))) - weekday(today) + 1);
 }
 
-/** XP earned this week from the phone's XP per day. */
+/** The days a member must practise (or revive) to stay in the league: Thursday and Friday. A missed
+ *  Saturday never costs a league, so nobody has to practise on Shabbat. */
+export const guardDays = (week: string) => [addDays(week, 4), addDays(week, 5)];
+/** Whether the streak was kept; `days` = practice days and revived days together (shop.ts streakDays). */
+export const keptStreak = (days: string[], week: string) => guardDays(week).every((d) => days.includes(d));
+
+/** The week whose guard days still matter today: this week from Thursday, last week on Sunday (the last
+ *  day for a revival). Null on the other days and before SPLIT_WEEKS. */
+export function guardWeek(today: string): string | null {
+  const week = weekStart(today);
+  const w = weekday(today) === 0 ? addDays(week, -7) : phase(today) === "streak" ? week : null;
+  return w && w >= SPLIT_WEEKS ? w : null;
+}
+
+/** Something to settle once: `key` is the day it falls due, and its row in study.league_settled. */
+export type Settle = { key: string; kind: "xp" | "streak"; week: string };
+
+/** Everything due by `today` for the last few weeks, oldest first. The ranking closes the day after
+ *  lastXpDay; the streak check runs on the Monday after, so a streak can be revived all Sunday. */
+export function dueSettles(today: string): Settle[] {
+  const out: Settle[] = [];
+  for (let i = 3; i >= 0; i--) {
+    const week = addDays(weekStart(today), -7 * i);
+    if (week < LEAGUES_OPEN) continue;
+    out.push({ key: addDays(lastXpDay(week), 1), kind: "xp", week });
+    if (week >= SPLIT_WEEKS) out.push({ key: addDays(week, 8), kind: "streak", week });
+  }
+  return out.filter((s) => s.key <= today).sort((a, b) => a.key.localeCompare(b.key));
+}
+
+/** Members who drop one league because they did not keep the streak. Not from Riemann, and not whoever
+ *  already moved down in this week's ranking. A member who moved up simply goes back. */
+export function settleStreak(members: (Member & { last_move: number; last_move_week: string | null })[], days: Map<string, string[]>, week: string): Map<string, LeagueId> {
+  const ranked = addDays(lastXpDay(week), 1);
+  const out = new Map<string, LeagueId>();
+  for (const m of members) {
+    if (m.league === 1 || (m.last_move < 0 && m.last_move_week === ranked)) continue;
+    if (!keptStreak(days.get(m.email) ?? [], week)) out.set(m.email, (m.league - 1) as LeagueId);
+  }
+  return out;
+}
+
+/** Which "you moved" line to show today: the move is told for a few days after the day it happened. */
+export function moveNotice(move: number, movedOn: string | null, today: string): "up" | "down" | "streak" | null {
+  if (!move || !movedOn || today < movedOn || today > addDays(movedOn, movedOn < SPLIT_WEEKS ? 6 : 3)) return null;
+  return move > 0 ? "up" : weekday(movedOn) === 1 ? "streak" : "down";
+}
+
+/** XP earned this week from the phone's XP per day (only the days that count). */
 export function weekXp(xpDays: Record<string, number> | undefined, today: string): number {
   const start = weekStart(today);
+  const end = lastXpDay(start);
   let sum = 0;
-  for (const [d, v] of Object.entries(xpDays ?? {})) if (DAY.test(d) && d >= start && d <= today) sum += Math.max(0, v | 0);
+  for (const [d, v] of Object.entries(xpDays ?? {})) if (DAY.test(d) && d >= start && d <= today && d <= end) sum += Math.max(0, v | 0);
   return sum;
 }
 

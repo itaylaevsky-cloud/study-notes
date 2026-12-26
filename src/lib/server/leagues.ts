@@ -1,13 +1,18 @@
 // Student app leagues on the server: weekly XP per device, members and nicknames, the board of a
-// league, and settling a finished week (once, guarded by study.league_settled).
+// league, and settling a finished week: the ranking,
+// and then who kept the streak (each once, guarded by study.league_settled).
 import "server-only";
 import { db, must } from "./db";
 import { israelDay } from "../streakReminder";
-import { addDays, daysLeft, LEAGUES_OPEN, leaguesOpen, nicknameKey, placesUp, settleWeek, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
+import { addDays, daysLeft, dueSettles, LEAGUES_OPEN, leaguesOpen, moveNotice, nicknameKey, phase, placesUp, settleStreak, settleWeek, SPLIT_WEEKS, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
 import { sendMessage } from "./messages";
+import { studentCourse } from "../mode";
+import { cleanPurchases, streakDays } from "../shop";
+import type { Progress } from "../localProgress";
 
 export async function saveWeekXp(email: string, device: string, week: string, xp: number): Promise<void> {
   if (week < LEAGUES_OPEN) return; // locked: practice before the opening day does not count
+  if (phase(israelDay(new Date())) !== "xp") return; // the ranking is closed until Sunday
   must(await db().from("week_xp").upsert({ email, device, week_start: week, xp, updated_at: new Date().toISOString() }, { onConflict: "email,device,week_start" }));
 }
 
@@ -29,31 +34,58 @@ async function calmEmails(): Promise<Set<string>> {
   return new Set([...latest].filter(([, v]) => v.calm).map(([e]) => e));
 }
 
-/** Settles last week once, the first time anyone looks at the leagues in a new week. */
+type FullMember = Member & { nickname: string; last_move: number; last_move_week: string | null };
+
+/** Practice days and revived days of these members, from the cloud record and every device's report. */
+async function streakDaysOf(emails: string[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  for (let i = 0; i < emails.length; i += 100) {
+    const some = emails.slice(i, i + 100);
+    const [cloud, reports] = await Promise.all([
+      db().from("cloud_progress").select("email, days:data->days, purchases:data->purchases").eq("course", studentCourse() ?? "").in("email", some),
+      db().from("student_progress").select("email, days").in("email", some),
+    ]);
+    const rows = [...(must(cloud) as unknown as { email: string; days: unknown; purchases?: unknown }[]), ...(must(reports) as { email: string; days: unknown; purchases?: unknown }[])];
+    for (const r of rows) {
+      const days = streakDays({ days: Array.isArray(r.days) ? r.days : [], purchases: cleanPurchases(r.purchases) } as unknown as Progress);
+      out.set(r.email, [...(out.get(r.email) ?? []), ...days]);
+    }
+  }
+  return out;
+}
+
+/** Settles whatever is due and not settled yet, the first time anyone looks after it fell due. */
 export async function ensureSettled(today = israelDay(new Date())): Promise<void> {
   if (!leaguesOpen(today)) return;
-  const week = weekStart(today);
-  const { data: done } = await db().from("league_settled").select("week_start").eq("week_start", week).maybeSingle();
-  if (done) return;
-  const { data: before } = await db().from("league_settled").select("week_start").lt("week_start", week).order("week_start", { ascending: false }).limit(1).maybeSingle();
-  // The lock: only the request whose insert lands settles the week.
-  const claimed = must(await db().from("league_settled").upsert({ week_start: week }, { onConflict: "week_start", ignoreDuplicates: true }).select("week_start")) as unknown[];
-  if (!claimed.length || !before) return;
-  const prev = addDays(week, -7);
-  if (prev < LEAGUES_OPEN) return; // the week before the opening is not a league week
-  const calm = await calmEmails();
-  const all = must(await db().from("league_members").select("email, nickname, league").limit(10000)) as (Member & { nickname: string })[];
-  const members = all.filter((m) => !calm.has(m.email));
-  const xp = await xpOfWeek(prev);
-  await announceWinners(prev, members, xp);
-  const moves = settleWeek(members, xp, prev);
+  const due = dueSettles(today);
+  if (!due.length) return;
+  const rows = must(await db().from("league_settled").select("week_start").in("week_start", due.map((s) => s.key))) as { week_start: string }[];
+  const done = new Set(rows.map((r) => r.week_start));
+  for (const s of due) {
+    if (done.has(s.key)) continue;
+    // Read everything first, so a failed read leaves the week for the next request.
+    const calm = await calmEmails();
+    const all = must(await db().from("league_members").select("email, nickname, league, last_move, last_move_week").limit(10000)) as FullMember[];
+    const members = all.filter((m) => !calm.has(m.email));
+    const xp = s.kind === "xp" ? await xpOfWeek(s.week) : null;
+    const days = s.kind === "streak" ? await streakDaysOf(members.filter((m) => m.league > 1).map((m) => m.email)) : null;
+    // The lock: only the request whose insert lands settles it.
+    const claimed = must(await db().from("league_settled").upsert({ week_start: s.key }, { onConflict: "week_start", ignoreDuplicates: true }).select("week_start")) as unknown[];
+    if (!claimed.length) return;
+    if (xp) await announceWinners(s.week, members, xp);
+    await applyMoves(members, xp ? settleWeek(members, xp, s.week) : settleStreak(members, days!, s.week), s.key);
+  }
+}
+
+/** Writes the new leagues, with the day of the move (moveNotice tells the member about it). */
+async function applyMoves(members: Member[], moves: Map<string, LeagueId>, day: string): Promise<void> {
   const byLeague = new Map<number, string[]>();
   for (const [email, league] of moves) byLeague.set(league, [...(byLeague.get(league) ?? []), email]);
   const current = new Map(members.map((m) => [m.email, m.league]));
   for (const [league, emails] of byLeague) {
     for (const dir of [1, -1]) {
       const list = emails.filter((e) => Math.sign(league - (current.get(e) ?? league)) === dir);
-      if (list.length) must(await db().from("league_members").update({ league, last_move: dir, last_move_week: week, updated_at: new Date().toISOString() }).in("email", list));
+      if (list.length) must(await db().from("league_members").update({ league, last_move: dir, last_move_week: day, updated_at: new Date().toISOString() }).in("email", list));
     }
   }
 }
@@ -63,9 +95,15 @@ async function announceWinners(week: string, members: (Member & { nickname: stri
   const nick = new Map(members.map((m) => [m.email, m.nickname]));
   const rows = [...weekWinners(members, xp)].map(([league, w]) => ({ week_start: week, league, email: w.email, nickname: nick.get(w.email) ?? "", xp: w.xp }));
   if (!rows.length) return;
+  const next =
+    week >= SPLIT_WEEKS
+      ? "עכשיו שומרים על הליגה: מתרגלים בחמישי ובשישי. ביום ראשון מתחילה תחרות חדשה 💪"
+      : addDays(week, 7) >= SPLIT_WEEKS
+        ? "מהיום כללים חדשים: ה-XP נספר מראשון עד רביעי, ובחמישי ובשישי מתרגלים כדי לא לרדת ליגה 💪"
+        : "שבוע חדש התחיל, בהצלחה לכולם 💪";
   must(await db().from("league_wins").upsert(rows, { onConflict: "week_start,league", ignoreDuplicates: true }));
   await sendMessage(
-    { to: null, title: "🏆 הזוכים של השבוע בליגות", body: `${winnersText(rows)}\nכל הכבוד! המדליה כבר מחכה ליד הכינוי שלכם. שבוע חדש התחיל, בהצלחה לכולם 💪`, link: "leagues", push: false, url: "/leagues", kind: "winners" },
+    { to: null, title: "🏆 הזוכים של השבוע בליגות", body: `${winnersText(rows)}\nכל הכבוד! המדליה כבר מחכה ליד הכינוי שלכם. ${next}`, link: "leagues", push: false, url: "/leagues", kind: "winners" },
     { email: "system", name: process.env.NEXT_PUBLIC_APP_NAME || "FourierLingo" },
   );
 }
@@ -83,8 +121,10 @@ export type LockedLeagues = { locked: true; opens: string; days_to_open: number 
 
 export type LeagueView = {
   locked?: false;
-  member: { nickname: string; league: LeagueId; last_move: number; moved_this_week: boolean } | null;
+  member: { nickname: string; league: LeagueId; notice: ReturnType<typeof moveNotice> } | null;
   league: LeagueId;
+  /** "streak": the ranking is closed (Thursday to Saturday). */
+  phase: "xp" | "streak";
   days_left: number;
   my_xp: number;
   places_up: number;
@@ -111,17 +151,20 @@ export async function leagueView(email: string, staffLeague?: LeagueId): Promise
   const me = members.find((m) => m.email === email) ?? null;
   const league = (staffLeague ?? me?.league ?? 1) as LeagueId;
   const inLeague = members.filter((m) => m.league === league);
+  const closed = phase(today) === "streak";
   const wins = await winsByEmail(inLeague.map((m) => m.email));
   const rows: BoardRow[] = inLeague.map((m) => ({ nickname: m.nickname, xp: xp.get(m.email) ?? 0, me: m.email === email, wins: wins.get(m.email) ?? [] }));
   const counts = { 1: 0, 2: 0, 3: 0 } as Record<LeagueId, number>;
   for (const m of members) counts[m.league]++;
   return {
-    member: me ? { nickname: me.nickname, league: me.league, last_move: me.last_move, moved_this_week: me.last_move_week === week && me.last_move !== 0 } : null,
+    member: me ? { nickname: me.nickname, league: me.league, notice: moveNotice(me.last_move, me.last_move_week, today) } : null,
     league,
+    phase: phase(today),
     days_left: daysLeft(today),
     my_xp: xp.get(email) ?? 0,
     places_up: placesUp(league, week),
-    board: zones(rows, league, week),
+    // Once the ranking is closed the moves are already made: nobody is marked up or down.
+    board: zones(rows, league, week).map((r) => (closed ? { ...r, zone: "stay" as const } : r)),
     counts,
   };
 }

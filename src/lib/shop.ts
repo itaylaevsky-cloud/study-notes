@@ -30,6 +30,9 @@ export const OPEN_MIN_STREAK = 3;
 
 /** A streak can be revived when it broke at most this many days in a row ago (missed days). */
 export const REVIVE_MAX_GAP = 3;
+/** ... and for this many days after the last missed day, so a missed Thursday can still be revived on
+ *  Sunday, the last day that saves the league (leagues.ts guardDays). */
+export const REVIVE_WITHIN = 3;
 
 /** Purchase id of "open every stage" (one per course). */
 export const UNLOCK_ID = "unlock";
@@ -59,7 +62,7 @@ export function whyNoRevive(p: Progress, today: string): string {
   const run = streak(days, today);
   if (run > 0) return `הסטריק שלכם חי ובועט: ${run === 1 ? "יום אחד" : `${run} ימים`} ברצף. אין מה להחיות, שמרו את ה-XP.`;
   if (!days.length) return "עוד לא התחלתם סטריק. תרגול אחד היום, ויש לכם רצף.";
-  return `הסטריק נשבר לפני יותר מדי זמן. אפשר להחיות רק אם פספסתם עד ${REVIVE_MAX_GAP} ימים, ועד יומיים אחרי. תרגול אחד היום מתחיל רצף חדש.`;
+  return `הסטריק נשבר לפני יותר מדי זמן. אפשר להחיות רק אם פספסתם עד ${REVIVE_MAX_GAP} ימים, ועד ${REVIVE_WITHIN} ימים אחרי. תרגול אחד היום מתחיל רצף חדש.`;
 }
 
 /** Practice days and revived days together: what the streak, the week row and Fourier count. */
@@ -90,7 +93,7 @@ export type ReviveOffer = {
 };
 
 /**
- * A streak revival on sale: the streak broke (1 to 3 missed days) no more than 2 days ago, so the
+ * A streak revival on sale: the streak broke (1 to 3 missed days) no more than 3 days ago, so the
  * student either did not practise since, or started a new run of a day or two that the revival joins
  * to the old one. Null when there is nothing to revive.
  */
@@ -108,10 +111,24 @@ export function reviveOffer(p: Progress, today: string): ReviveOffer | null {
   const missing: string[] = [];
   for (let d = shift(before, 1); d < start; d = shift(d, 1)) missing.push(d);
   if (!missing.length || missing.length > REVIVE_MAX_GAP) return null;
-  if (daysBetween(missing[missing.length - 1], today) > 2) return null;
+  if (daysBetween(missing[missing.length - 1], today) > REVIVE_WITHIN) return null;
   const lost = streak(all, before);
   const joined = [...all, ...missing];
   return { missing, lost, after: streak(joined, today), id: `revive:${missing[0]}` };
+}
+
+/** Whether revivals on sale today can still fill all of these days. It can take two: a missed Thursday
+ *  and a missed Saturday with practice on Friday are two separate gaps, revived one after the other. */
+export function canRevive(p: Progress, wanted: string[], today: string): boolean {
+  let q = p;
+  for (let i = 0; i < 4; i++) {
+    const days = streakDays(q);
+    if (wanted.every((d) => days.includes(d))) return true;
+    const offer = reviveOffer(q, today);
+    if (!offer) return false;
+    q = { ...q, purchases: { ...(q.purchases ?? {}), [offer.id]: { item: "revive", xp: 0, at: "", days: offer.missing } } };
+  }
+  return false;
 }
 
 export type BuyResult = { next: Progress } | { error: string };

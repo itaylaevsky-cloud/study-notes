@@ -5,7 +5,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { LeagueMedal } from "./LeagueMedal";
-import { LeaguesInfo, WinMedals } from "./LeaguesInfo";
+import { LeaguesInfo, NewRulesNote, WinMedals } from "./LeaguesInfo";
+import { guardDays, guardWeek, keptStreak, SPLIT_WEEKS, weekStart } from "@/lib/leagues";
+import { canRevive, streakDays } from "@/lib/shop";
+import type { Progress } from "@/lib/localProgress";
 import { btn, card, field } from "./ui";
 import { useProgress } from "./StudentProgress";
 import { useCalm } from "@/lib/useCalm";
@@ -24,8 +27,50 @@ function useToday(): string | null {
   );
 }
 
+/** Thursday to Sunday: did you practise on Thursday and Friday, and what to do if not. */
+function StreakGuard({ slug, p, today, league, dropped, shop }: { slug: string; p: Progress; today: string; league: LeagueId; dropped: boolean; shop: boolean }) {
+  const week = guardWeek(today);
+  if (!week || dropped || league === 1) return null;
+  const days = streakDays(p);
+  const list = guardDays(week).map((d, i) => ({ d, name: ["חמישי", "שישי"][i], done: days.includes(d), missed: !days.includes(d) && d < today }));
+  const kept = keptStreak(days, week);
+  const missed = list.some((x) => x.missed);
+  const canSave = missed && shop && canRevive(p, list.filter((x) => x.missed).map((x) => x.d), today);
+  return (
+    <section className={`${card} rise mt-3 p-4 text-center`}>
+      <h3 className="text-[16.5px] font-bold text-accent">{kept ? "🔥 הליגה שלכם שמורה!" : missed ? "⚠️ הליגה שלכם בסכנה" : "🔥 שומרים על הליגה"}</h3>
+      <div className="mt-2 flex justify-center gap-2">
+        {list.map((x) => (
+          <span key={x.d} className="rounded-full bg-accent-soft px-3 py-1 text-[14px] font-semibold">
+            {x.done ? "✅" : x.missed ? "❌" : "⏳"} {x.name}
+          </span>
+        ))}
+      </div>
+      <p className="mt-2 text-[14px] leading-relaxed">
+        {kept
+          ? "תרגלתם בחמישי ובשישי, אז לא תרדו ליגה. שבת לא חובה."
+          : missed
+            ? canSave
+              ? `פספסתם יום. אם תחיו את הסטריק עד סוף יום ראשון, תישארו ב${LEAGUES[league].name}.`
+              : `פספסתם יום, ולכן ביום שני תרדו ל${LEAGUES[(league - 1) as LeagueId].name}. התחרות של השבוע הבא היא הזדמנות לחזור.`
+            : `תרגול אחד בחמישי ואחד בשישי, ונשארים ב${LEAGUES[league].name}. שבת לא חובה.`}
+      </p>
+      {canSave && (
+        <Link href={`/c/${slug}/shop`} className={`${btn.primary} mt-3 w-full`}>
+          להחייאת הסטריק בחנות
+        </Link>
+      )}
+      {!kept && !missed && list.some((x) => x.d === today && !x.done) && (
+        <Link href={`/c/${slug}`} className={`${btn.primary} mt-3 w-full`}>
+          לתרגול של היום
+        </Link>
+      )}
+    </section>
+  );
+}
+
 /** Before the opening day: a countdown and the explanation, no joining yet. */
-function Locked({ view, shop }: { view: LockedLeagues; shop: boolean }) {
+function Locked({ view, shop, today }: { view: LockedLeagues; shop: boolean; today: string }) {
   const [, m, d] = view.opens.split("-");
   const n = view.days_to_open;
   return (
@@ -41,7 +86,7 @@ function Locked({ view, shop }: { view: LockedLeagues; shop: boolean }) {
         <p className="mt-2 text-[14px] leading-relaxed opacity-90">כולם מתחילים יחד באותו יום, כדי שלאף אחד לא יהיה פחות זמן. עד אז, הנה איך זה עובד:</p>
       </section>
       <section className={`${card} rise mt-3 p-5`}>
-        <LeaguesInfo shop={shop} />
+        <LeaguesInfo shop={shop} today={today} />
       </section>
     </>
   );
@@ -74,7 +119,7 @@ function Join({ onDone, staff, onPeek }: { onDone: () => void; staff: boolean; o
       </div>
       <h2 className="mt-3 text-xl font-bold text-accent">מצטרפים לליגות?</h2>
       <p className="mt-1 text-[15px] leading-relaxed">
-        כל שבוע מתחרים על ה-XP בליגה שלכם. {MOVE} הראשונים עולים ליגה, {MOVE} האחרונים יורדים. מתחילים ב<b>ליגת רימן</b>, ממשיכים ל<b>לבג</b>, ומי שמגיע הכי רחוק מגיע ל<b>ליגת פורייה</b>. המקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
+        כל שבוע, מראשון עד רביעי, מתחרים על ה-XP בליגה שלכם. {MOVE} הראשונים עולים ליגה, {MOVE} האחרונים יורדים. מתחילים ב<b>ליגת רימן</b>, ממשיכים ל<b>לבג</b>, ומי שמגיע הכי רחוק מגיע ל<b>ליגת פורייה</b>. המקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
       </p>
       <p className="mt-2 text-[13.5px] text-muted">בטבלה יופיע רק הכינוי שתבחרו, לא השם שלכם.</p>
       <input
@@ -143,19 +188,22 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
       </section>
     );
   if (err) return <p className="mt-8 text-center text-muted">{err}</p>;
-  if (!view) return <div className="mt-10 text-center text-muted">טוען את הליגה...</div>;
-  if (view.locked) return <Locked view={view} shop={shop} />;
+  if (!view || !today) return <div className="mt-10 text-center text-muted">טוען את הליגה...</div>;
+  if (view.locked) return <Locked view={view} shop={shop} today={today} />;
   if (!view.member && !(view.staff && peek)) return <Join onDone={() => void load()} staff={view.staff} onPeek={() => setPeek(1)} />;
 
   const league = view.league;
   const info = LEAGUES[league];
+  const guarding = view.phase === "streak";
+  const split = weekStart(today) >= SPLIT_WEEKS;
+  const notice = view.member?.notice;
   return (
     <>
       <section className={`league-hero league-${league} rise mt-2 rounded-2xl p-5 text-center`}>
         <LeagueMedal league={league} size={110} className="league-medal mx-auto" />
         <h2 className="mt-1 text-2xl font-bold">{info.name}</h2>
         <p className="text-[14px] opacity-90">
-          {info.metal} · {view.counts[league]} משתתפים · עוד {view.days_left} {view.days_left === 1 ? "יום" : "ימים"} לסוף השבוע
+          {info.metal} · {view.counts[league]} משתתפים · {guarding ? "התחרות הבאה מתחילה בראשון" : `${view.days_left === 1 ? "היום האחרון" : `עוד ${view.days_left} ימים`} ${view.days_left === 1 ? "של" : "לסוף"} התחרות`}
         </p>
         {view.member && (
           <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-white/25 px-4 py-1.5 text-[15px] font-semibold">
@@ -164,9 +212,17 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
         )}
       </section>
 
-      {view.member?.moved_this_week && (
+      {notice && view.member && (
         <div className={`${card} rise mt-3 p-3 text-center text-[15px] font-semibold`}>
-          {view.member.last_move > 0 ? `🎉 עליתם ל${LEAGUES[view.member.league].name}!` : `ירדתם ל${LEAGUES[view.member.league].name}. השבוע הזה הוא הזדמנות לחזור למעלה 💪`}
+          {notice === "up"
+            ? `🎉 עליתם ל${LEAGUES[view.member.league].name}!`
+            : `${notice === "streak" ? "הסטריק נשבר בסוף השבוע, ולכן ירדתם" : "ירדתם"} ל${LEAGUES[view.member.league].name}. ${guarding ? "ביום ראשון מתחילה תחרות חדשה, הזדמנות" : "השבוע הזה הוא הזדמנות"} לחזור למעלה 💪`}
+        </div>
+      )}
+      {view.member && <StreakGuard slug={slug} p={p} today={today} league={view.member.league} dropped={notice === "down"} shop={shop} />}
+      {!split && (
+        <div className="mt-3">
+          <NewRulesNote today={today} />
         </div>
       )}
 
@@ -186,11 +242,12 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
         {view.board.length === 0 && <p className="py-6 text-center text-muted">עוד אין משתתפים בליגה הזאת</p>}
         {view.board.map((r, i) => (
           <div key={r.nickname}>
+            {guarding && i === 0 && <div className="league-line">התחרות נסגרה · ה-XP מראשון עד רביעי</div>}
             {r.zone === "up" && i === 0 && <div className="league-line up">⬆ עולים ליגה</div>}
             {r.zone === "stay" && view.board[i - 1]?.zone === "up" && <div className="league-line">ממשיכים באותה ליגה</div>}
             {r.zone === "down" && view.board[i - 1]?.zone !== "down" && <div className="league-line down">⬇ יורדים ליגה</div>}
             <div className={`league-row ${r.zone} ${r.me ? "me" : ""} flex items-center gap-3 rounded-xl px-3 py-2.5`}>
-              <span className="w-7 text-center text-[15px] font-bold tabular-nums">{r.rank <= 3 && r.xp > 0 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>
+              <span className="w-7 text-center text-[15px] font-bold tabular-nums">{guarding ? "•" : r.rank <= 3 && r.xp > 0 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>
               <span className="min-w-0 flex-1 truncate text-[15.5px] font-semibold">
                 {r.nickname}
                 <WinMedals wins={r.wins ?? []} />
@@ -205,13 +262,13 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
       </section>
 
       <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
-        בסוף כל שבוע (מוצאי שבת) {MOVE} הראשונים עולים ליגה ו-{MOVE} האחרונים יורדים, והמקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
+        {split ? "ברביעי בחצות" : "במוצאי שבת בחצות"} {MOVE} הראשונים עולים ליגה ו-{MOVE} האחרונים יורדים, והמקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.{split && " בחמישי ובשישי מתרגלים כדי לא לרדת ליגה."}
         {view.places_up > MOVE && <b className="block">השבוע, באופן חד פעמי, {view.places_up} הראשונים עולים ליגה.</b>}
       </p>
       <details className={`${card} mt-3 p-4`}>
         <summary className="cursor-pointer text-[15px] font-semibold text-accent">איך עובדות הליגות?</summary>
         <div className="mt-3">
-          <LeaguesInfo shop={shop} />
+          <LeaguesInfo shop={shop} today={today} />
         </div>
       </details>
     </>
