@@ -82,14 +82,16 @@ export function settleWeek(members: Member[], xp: Map<string, number>): Map<stri
 /** One row of a league board; `wins` = the league of each week this member came first, oldest first. */
 export type BoardRow = { nickname: string; xp: number; me: boolean; wins?: LeagueId[] };
 
-/** Sorted board with ranks and the zone of each place (up / down / stay) for this league. */
+/** Sorted board with ranks and the zone of each place (up / down / stay) for this league.
+ *  While nobody in the league has XP yet (the start of a week) nobody is marked up or down. */
 export function zones(rows: BoardRow[], league: LeagueId): (BoardRow & { rank: number; zone: "up" | "down" | "stay" })[] {
   const sorted = [...rows].sort((a, b) => b.xp - a.xp || a.nickname.localeCompare(b.nickname, "he"));
   const n = sorted.length;
+  const started = sorted.some((r) => r.xp > 0);
   return sorted.map((r, i) => {
     let zone: "up" | "down" | "stay" = "stay";
     if (league < 3 && i < MOVE && r.xp > 0) zone = "up";
-    else if (league > 1 && (n > 2 * MOVE ? i >= n - MOVE : r.xp === 0)) zone = "down";
+    else if (started && league > 1 && (n > 2 * MOVE ? i >= n - MOVE : r.xp === 0)) zone = "down";
     return { ...r, rank: i + 1, zone };
   });
 }

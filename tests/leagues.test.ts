@@ -58,6 +58,14 @@ test("board zones", () => {
   assert.deepEqual(zones(rows, 3).map((r) => r.zone), ["stay", "stay", "down"]);
 });
 
+test("nobody is marked up or down until someone in the league has XP", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ nickname: `n${i}`, xp: 0, me: i === 0 }));
+  for (const league of [1, 2, 3] as const)
+    for (const size of [5, 12]) assert.ok(zones(rows.slice(0, size), league).every((r) => r.zone === "stay"));
+  const started = rows.slice(0, 5).map((r, i) => ({ ...r, xp: i === 4 ? 15 : 0 }));
+  assert.deepEqual(zones(started, 2).map((r) => r.zone), ["up", "down", "down", "down", "down"]);
+});
+
 test("rude nicknames are refused, innocent ones pass", async () => {
   const { isRudeNickname } = await import("../src/lib/nicknameFilter");
   for (const bad of ["shit", "Sh1t happens", "f u c k", "fuuuck", "בן זונה", "זונהההה", "כוס", "יא חרא", "sh!t", "מזדיין", "a s s", "Hitler99"]) assert.equal(isRudeNickname(bad), true, bad);
