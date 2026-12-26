@@ -10,6 +10,11 @@ export const LEAGUES: Record<LeagueId, { name: string; metal: string; short: str
 };
 export const MOVE = 5;
 
+/** One-off (Itay's decision): in the first league week 8 more places move up from Riemann to Lebesgue. */
+const EXTRA_UP: Record<string, Partial<Record<LeagueId, number>>> = { "2026-12-20": { 1: 8 } };
+/** How many places move up from this league at the end of the week that starts on `week`. */
+export const placesUp = (league: LeagueId, week: string) => (league < 3 ? MOVE + (EXTRA_UP[week]?.[league] ?? 0) : 0);
+
 /** The first league week (a Sunday, Israel time). Before it the leagues are locked: no joining,
  *  no weekly XP saved, and no week is settled, so everyone starts the same day. */
 export const LEAGUES_OPEN = "2026-12-20";
@@ -58,16 +63,16 @@ export const nicknameKey = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 export type Member = { email: string; league: LeagueId };
 
 /** End of a week: new league for every member that moves (email -> new league), from that week's XP.
- *  In each league, the top 5 with any XP move up (not from Fourier). Of the rest, the bottom 5 move
+ *  In each league, the top 5 (`placesUp`) with any XP move up (not from Fourier). Of the rest, the bottom 5 move
  *  down (not from Riemann); in a league of 10 or fewer only those with no XP at all move down. */
-export function settleWeek(members: Member[], xp: Map<string, number>): Map<string, LeagueId> {
+export function settleWeek(members: Member[], xp: Map<string, number>, week: string): Map<string, LeagueId> {
   const moves = new Map<string, LeagueId>();
   for (const league of [1, 2, 3] as LeagueId[]) {
     const ranked = members
       .filter((m) => m.league === league)
       .map((m) => ({ ...m, xp: xp.get(m.email) ?? 0 }))
       .sort((a, b) => b.xp - a.xp || a.email.localeCompare(b.email));
-    const up = league < 3 ? ranked.filter((m) => m.xp > 0).slice(0, MOVE) : [];
+    const up = ranked.filter((m) => m.xp > 0).slice(0, placesUp(league, week));
     const upSet = new Set(up.map((m) => m.email));
     for (const m of up) moves.set(m.email, (league + 1) as LeagueId);
     if (league > 1) {
@@ -82,14 +87,16 @@ export function settleWeek(members: Member[], xp: Map<string, number>): Map<stri
 /** One row of a league board; `wins` = the league of each week this member came first, oldest first. */
 export type BoardRow = { nickname: string; xp: number; me: boolean; wins?: LeagueId[] };
 
-/** Sorted board with ranks and the zone of each place (up / down / stay) for this league. */
-export function zones(rows: BoardRow[], league: LeagueId): (BoardRow & { rank: number; zone: "up" | "down" | "stay" })[] {
+/** Sorted board with ranks and the zone of each place (up / down / stay) for this league.
+ *  While nobody in the league has XP yet (the start of a week) nobody is marked up or down. */
+export function zones(rows: BoardRow[], league: LeagueId, week: string): (BoardRow & { rank: number; zone: "up" | "down" | "stay" })[] {
   const sorted = [...rows].sort((a, b) => b.xp - a.xp || a.nickname.localeCompare(b.nickname, "he"));
   const n = sorted.length;
+  const started = sorted.some((r) => r.xp > 0);
   return sorted.map((r, i) => {
     let zone: "up" | "down" | "stay" = "stay";
-    if (league < 3 && i < MOVE && r.xp > 0) zone = "up";
-    else if (league > 1 && (n > 2 * MOVE ? i >= n - MOVE : r.xp === 0)) zone = "down";
+    if (i < placesUp(league, week) && r.xp > 0) zone = "up";
+    else if (started && league > 1 && (n > 2 * MOVE ? i >= n - MOVE : r.xp === 0)) zone = "down";
     return { ...r, rank: i + 1, zone };
   });
 }

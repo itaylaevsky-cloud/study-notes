@@ -29,7 +29,7 @@ test("nicknames", () => {
 test("end of week: top 5 up, bottom 5 down, small leagues only drop the idle", () => {
   const big: Member[] = Array.from({ length: 14 }, (_, i) => ({ email: `b${i}`, league: 2 }));
   const xp = new Map(big.map((m, i) => [m.email, i * 10])); // b13 best, b0 worst (0 XP)
-  const moves = settleWeek(big, xp);
+  const moves = settleWeek(big, xp, "2026-12-27");
   assert.deepEqual([...moves].filter(([, l]) => l === 3).map(([e]) => e).sort(), ["b10", "b11", "b12", "b13", "b9"]);
   assert.deepEqual([...moves].filter(([, l]) => l === 1).map(([e]) => e).sort(), ["b0", "b1", "b2", "b3", "b4"]);
 
@@ -40,11 +40,23 @@ test("end of week: top 5 up, bottom 5 down, small leagues only drop the idle", (
     { email: "r1", league: 1 },
     { email: "r2", league: 1 },
   ];
-  const m2 = settleWeek(small, new Map([["s1", 50], ["s2", 0], ["s3", 20], ["r1", 30], ["r2", 0]]));
+  const m2 = settleWeek(small, new Map([["s1", 50], ["s2", 0], ["s3", 20], ["r1", 30], ["r2", 0]]), "2026-12-27");
   assert.equal(m2.get("s2"), 2); // idle in Fourier drops
   assert.equal(m2.has("s1"), false); // Fourier is the top
   assert.equal(m2.get("r1"), 2); // active in Riemann moves up
   assert.equal(m2.has("r2"), false); // nothing below Riemann
+});
+
+test("first league week only: 8 more places move up from Riemann", () => {
+  const members: Member[] = Array.from({ length: 17 }, (_, i) => ({ email: `m${String(i).padStart(2, "0")}`, league: 1 }));
+  const xp = new Map(members.map((m, i) => [m.email, i < 15 ? 200 - i * 10 : 0]));
+  const up = (week: string) => [...settleWeek(members, xp, week)].filter(([, l]) => l === 2).map(([e]) => e).sort();
+  assert.deepEqual(up("2026-12-20"), members.slice(0, 13).map((m) => m.email));
+  assert.deepEqual(up("2026-12-27"), members.slice(0, 5).map((m) => m.email));
+  const rows = members.map((m) => ({ nickname: m.email, xp: xp.get(m.email)!, me: false }));
+  assert.equal(zones(rows, 1, "2026-12-20").filter((r) => r.zone === "up").length, 13);
+  assert.equal(settleWeek(members.slice(14), xp, "2026-12-20").size, 1); // still only those with XP
+  assert.equal(settleWeek([{ email: "m00", league: 3 }], xp, "2026-12-20").size, 0);
 });
 
 test("board zones", () => {
@@ -53,9 +65,17 @@ test("board zones", () => {
     { nickname: "b", xp: 0, me: true },
     { nickname: "c", xp: 10, me: false },
   ];
-  const z = zones(rows, 2);
+  const z = zones(rows, 2, "2026-12-27");
   assert.deepEqual(z.map((r) => [r.nickname, r.rank, r.zone]), [["a", 1, "up"], ["c", 2, "up"], ["b", 3, "down"]]);
-  assert.deepEqual(zones(rows, 3).map((r) => r.zone), ["stay", "stay", "down"]);
+  assert.deepEqual(zones(rows, 3, "2026-12-27").map((r) => r.zone), ["stay", "stay", "down"]);
+});
+
+test("nobody is marked up or down until someone in the league has XP", () => {
+  const rows = Array.from({ length: 12 }, (_, i) => ({ nickname: `n${i}`, xp: 0, me: i === 0 }));
+  for (const league of [1, 2, 3] as const)
+    for (const size of [5, 12]) assert.ok(zones(rows.slice(0, size), league, "2026-12-27").every((r) => r.zone === "stay"));
+  const started = rows.slice(0, 5).map((r, i) => ({ ...r, xp: i === 4 ? 15 : 0 }));
+  assert.deepEqual(zones(started, 2, "2026-12-27").map((r) => r.zone), ["up", "down", "down", "down", "down"]);
 });
 
 test("rude nicknames are refused, innocent ones pass", async () => {

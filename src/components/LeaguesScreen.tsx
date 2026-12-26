@@ -187,10 +187,10 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
         {view.board.map((r, i) => (
           <div key={r.nickname}>
             {r.zone === "up" && i === 0 && <div className="league-line up">⬆ עולים ליגה</div>}
-            {r.zone !== "up" && view.board[i - 1]?.zone === "up" && <div className="league-line">ממשיכים באותה ליגה</div>}
+            {r.zone === "stay" && view.board[i - 1]?.zone === "up" && <div className="league-line">ממשיכים באותה ליגה</div>}
             {r.zone === "down" && view.board[i - 1]?.zone !== "down" && <div className="league-line down">⬇ יורדים ליגה</div>}
             <div className={`league-row ${r.zone} ${r.me ? "me" : ""} flex items-center gap-3 rounded-xl px-3 py-2.5`}>
-              <span className="w-7 text-center text-[15px] font-bold tabular-nums">{r.rank <= 3 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>
+              <span className="w-7 text-center text-[15px] font-bold tabular-nums">{r.rank <= 3 && r.xp > 0 ? ["🥇", "🥈", "🥉"][r.rank - 1] : r.rank}</span>
               <span className="min-w-0 flex-1 truncate text-[15.5px] font-semibold">
                 {r.nickname}
                 <WinMedals wins={r.wins ?? []} />
@@ -206,6 +206,7 @@ export function LeaguesScreen({ slug, shop }: { slug: string; shop: boolean }) {
 
       <p className="mt-4 text-center text-[13px] leading-relaxed text-muted">
         בסוף כל שבוע (מוצאי שבת) {MOVE} הראשונים עולים ליגה ו-{MOVE} האחרונים יורדים, והמקום הראשון בכל ליגה מקבל מדליה ליד הכינוי.
+        {view.places_up > MOVE && <b className="block">השבוע, באופן חד פעמי, {view.places_up} הראשונים עולים ליגה.</b>}
       </p>
       <details className={`${card} mt-3 p-4`}>
         <summary className="cursor-pointer text-[15px] font-semibold text-accent">איך עובדות הליגות?</summary>

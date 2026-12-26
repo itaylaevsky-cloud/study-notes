@@ -3,7 +3,7 @@
 import "server-only";
 import { db, must } from "./db";
 import { israelDay } from "../streakReminder";
-import { addDays, daysLeft, LEAGUES_OPEN, leaguesOpen, nicknameKey, settleWeek, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
+import { addDays, daysLeft, LEAGUES_OPEN, leaguesOpen, nicknameKey, placesUp, settleWeek, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
 import { sendMessage } from "./messages";
 
 export async function saveWeekXp(email: string, device: string, week: string, xp: number): Promise<void> {
@@ -46,7 +46,7 @@ export async function ensureSettled(today = israelDay(new Date())): Promise<void
   const members = all.filter((m) => !calm.has(m.email));
   const xp = await xpOfWeek(prev);
   await announceWinners(prev, members, xp);
-  const moves = settleWeek(members, xp);
+  const moves = settleWeek(members, xp, prev);
   const byLeague = new Map<number, string[]>();
   for (const [email, league] of moves) byLeague.set(league, [...(byLeague.get(league) ?? []), email]);
   const current = new Map(members.map((m) => [m.email, m.league]));
@@ -87,6 +87,7 @@ export type LeagueView = {
   league: LeagueId;
   days_left: number;
   my_xp: number;
+  places_up: number;
   board: ReturnType<typeof zones>;
   counts: Record<LeagueId, number>;
 };
@@ -119,7 +120,8 @@ export async function leagueView(email: string, staffLeague?: LeagueId): Promise
     league,
     days_left: daysLeft(today),
     my_xp: xp.get(email) ?? 0,
-    board: zones(rows, league),
+    places_up: placesUp(league, week),
+    board: zones(rows, league, week),
     counts,
   };
 }
