@@ -123,6 +123,7 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
     if (q.difficulty === 4 && q.kind !== "mcq" && q.kind !== "match") errors.push(`שאלה ${n}: רמה 4 (רק לקפיצה) רק לשאלה אמריקאית או התאמה`);
     if (q.calc !== undefined && typeof q.calc !== "boolean") errors.push(`שאלה ${n}: calc חייב להיות true או false`);
     if (q.hint_md !== undefined && q.hint_md !== null && typeof q.hint_md !== "string") errors.push(`שאלה ${n}: hint_md חייב להיות טקסט`);
+    if (q.visual !== undefined && q.visual !== null && !(isObj(q.visual) && (str(q.visual.figure_id) !== str(q.visual.widget)))) errors.push(`שאלה ${n}: visual חייב להיות {"figure_id": "..."} או {"widget": "כותרת הרכיב"}`);
     if (q.calc === true && q.kind === "open") errors.push(`שאלה ${n}: calc (שאלת חישוב) רק לשאלה שהאפליקציה בודקת, לא לשאלה פתוחה`);
     if (q.kind === "mcq") {
       mcq++;
