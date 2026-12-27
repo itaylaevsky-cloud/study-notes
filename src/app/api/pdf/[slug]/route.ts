@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { getPdfStatus, latestSheet, setPdfStatus } from "@/lib/server/study";
 import { openCourse } from "@/lib/server/courseAccess";
 import { studentCourse } from "@/lib/mode";
+import { currentGuest } from "@/lib/server/guests";
 
 export const dynamic = "force-dynamic";
 
@@ -37,8 +38,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ sl
     }
 
     const current = await getPdfStatus(course.id);
-    // Students can start a build only when the PDF is missing or older than the sheet.
-    if (studentCourse() && current?.status === "done" && current.sheet_version === sheet.version) return NextResponse.json({ ok: true, already: true });
+    // Students and guests can start a build only when the PDF is missing or older than the sheet.
+    if ((studentCourse() || (await currentGuest())) && current?.status === "done" && current.sheet_version === sheet.version) return NextResponse.json({ ok: true, already: true });
     const busy = current && (current.status === "queued" || current.status === "running") && Date.now() - new Date(current.requested_at).getTime() < 15 * 60_000;
     if (busy) return NextResponse.json({ ok: true, already: true });
 

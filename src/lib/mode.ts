@@ -34,6 +34,8 @@ export function shopEnabled(slug: string): boolean {
 export function blockedForStudents(path: string): boolean {
   return (
     path === "/import" ||
+    path === "/guests" ||
+    path.startsWith("/api/guests") ||
     path.startsWith("/api/import") ||
     path.startsWith("/api/rules") ||
     path.startsWith("/api/context/") ||

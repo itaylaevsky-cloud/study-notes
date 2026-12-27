@@ -5,6 +5,7 @@ import { Chip, Ring, TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { CopyButton } from "@/components/CopyButton";
 import { conceptTitles, courseMastery, getRoadmap, latestSheet, listSessions, questionCounts, recentAttempts, weakConcepts } from "@/lib/server/study";
+import { currentGuest } from "@/lib/server/guests";
 import { isPreview, openCourse } from "@/lib/server/courseAccess";
 import { kindLabel, type Session } from "@/lib/types";
 import { scoreTone } from "@/lib/quiz";
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 export default async function CoursePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const student = !!studentCourse();
+  const guest = await currentGuest();
   let data;
   try {
     const course = await openCourse(slug);
@@ -188,11 +190,13 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         ) : null,
       )}
 
-      <section className={student ? "hidden" : "mt-8"}>
-        <h2 className="mb-1 text-[15px] font-semibold text-muted">הוספת מפגש עם Gemini</h2>
-        <p className="mb-3 text-[14px] text-muted">מעתיק את דף הסיכום הנוכחי ואת הנושאים החלשים, להדבקה ב-Gem לפני הסיכומים החדשים.</p>
-        <CopyButton label="העתק הקשר ל-AI" url={`/api/context/${course.slug}`} className={`${btn.soft} w-full`} />
-      </section>
+      {!student && !guest && (
+        <section className="mt-8">
+          <h2 className="mb-1 text-[15px] font-semibold text-muted">הוספת מפגש עם Gemini</h2>
+          <p className="mb-3 text-[14px] text-muted">מעתיק את דף הסיכום הנוכחי ואת הנושאים החלשים, להדבקה ב-Gem לפני הסיכומים החדשים.</p>
+          <CopyButton label="העתק הקשר ל-AI" url={`/api/context/${course.slug}`} className={`${btn.soft} w-full`} />
+        </section>
+      )}
     </main>
   );
 }

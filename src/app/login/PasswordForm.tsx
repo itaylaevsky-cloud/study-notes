@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { btn, field } from "@/components/ui";
 
-export function PasswordForm({ autoFocus = true }: { autoFocus?: boolean }) {
+export function PasswordForm({ autoFocus = true, placeholder = "סיסמה" }: { autoFocus?: boolean; placeholder?: string }) {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +35,7 @@ export function PasswordForm({ autoFocus = true }: { autoFocus?: boolean }) {
           className={field}
           type="password"
           autoComplete="current-password"
-          placeholder="סיסמה"
+          placeholder={placeholder}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoFocus={autoFocus}

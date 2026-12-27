@@ -63,9 +63,9 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </>
       ) : (
         <>
-          <p className="mt-2 text-center text-muted">כניסה עם הסיסמה של האפליקציה</p>
+          <p className="mt-2 text-center text-muted">{studentCourse() ? "כניסה עם הסיסמה של האפליקציה" : "כניסה עם סיסמה, או עם הקוד שקיבלתם"}</p>
           <div className="mt-8">
-            <PasswordForm />
+            <PasswordForm placeholder={studentCourse() ? undefined : "סיסמה או קוד"} />
           </div>
         </>
       )}
