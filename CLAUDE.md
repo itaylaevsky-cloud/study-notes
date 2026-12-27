@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Itay Laevsky's study app (forked from Yarden Raz's). He uploads the notes of each university lecture or recitation to Claude (or Gemini). The AI writes a transcript, a cheat sheet in the style of Itay Laevsky's latex-study-summary skill, and practice questions, and pushes them into the database. **The app has no AI of its own: it only holds, shows and runs what the AI pushed.**
 
 - Repo: itaylaevsky-cloud/study-notes (fork of yardenraz1-debug/study-notes). Live at https://study-notes-tau.vercel.app
-- Two live branches: `study-notes` is production for the owner's app (Vercel project study-notes), `main` is production for the student app FourierLingo (Vercel project harmonic-analysis). Branch from, and open pull requests to, the branch of the app you are changing. Never merge one into the other unless Itay asks. The PDF Action always runs from `main`, for both apps.
+- Two live branches: `study-notes` is production for the owner's app (Vercel project study-notes), `main` is production for the student app FourierLingo (Vercel project harmonic-analysis). Branch from, and open pull requests to, the branch of the app you are changing. Never merge one into the other unless Itay asks. The PDF Action always runs from `main`, for both apps. On this branch `scripts/ignore-build.sh` (vercel.json `ignoreCommand`) skips the preview builds of the student project.
 - The rules every AI follows: `STUDY_RULES.md`, stored in the database (table `study.rules`). The copy in this repo is for reading; the database copy is the one that counts.
 
 ## Rules
