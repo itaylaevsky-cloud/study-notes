@@ -42,7 +42,7 @@ export function blockedForStudents(path: string): boolean {
     path.startsWith("/api/backup/") ||
     path === "/api/fig/upload" ||
     /^\/api\/sheet\/[^/]+\/restore$/.test(path) ||
-    /^\/c\/[^/]+\/versions$/.test(path)
+    /^\/c\/[^/]+\/(versions|topics)$/.test(path)
   );
 }
 

@@ -122,6 +122,7 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
       errors.push(`שאלה ${n}: difficulty חייב להיות 1 עד 4`);
     if (q.difficulty === 4 && q.kind !== "mcq" && q.kind !== "match") errors.push(`שאלה ${n}: רמה 4 (רק לקפיצה) רק לשאלה אמריקאית או התאמה`);
     if (q.calc !== undefined && typeof q.calc !== "boolean") errors.push(`שאלה ${n}: calc חייב להיות true או false`);
+    if (q.hint_md !== undefined && q.hint_md !== null && typeof q.hint_md !== "string") errors.push(`שאלה ${n}: hint_md חייב להיות טקסט`);
     if (q.calc === true && q.kind === "open") errors.push(`שאלה ${n}: calc (שאלת חישוב) רק לשאלה שהאפליקציה בודקת, לא לשאלה פתוחה`);
     if (q.kind === "mcq") {
       mcq++;

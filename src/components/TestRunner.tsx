@@ -70,6 +70,7 @@ export function TestRunner({
   const skippedCount = slots.length - answers.length;
   const [chosen, setChosen] = useState<number | null>(null); // original option index
   const [revealed, setRevealed] = useState(false);
+  const [hint, setHint] = useState(false);
   const [saved, setSaved] = useState<"no" | "saving" | "yes" | "error">("no");
   const [outcome, setOutcome] = useState<LessonOutcome | null>(null);
 
@@ -97,6 +98,7 @@ export function TestRunner({
     setI((n) => n + 1);
     setChosen(null);
     setRevealed(false);
+    setHint(false);
   }
 
   async function save(all: Answer[]) {
@@ -213,7 +215,7 @@ export function TestRunner({
 
         <div className={lesson ? "hidden" : "flex gap-2"}>
           <a href={againHref} className={`${btn.primary} flex-1`}>
-            {kind === "review" ? "מבחן חזרה נוסף" : "שוב"}
+            {kind === "review" ? (againHref.includes("?t=") ? "עוד שאלות" : "מבחן חזרה נוסף") : "שוב"}
           </a>
           <Link href={`/c/${slug}`} className={`${btn.ghost} flex-1`}>
             לקורס
@@ -269,6 +271,17 @@ export function TestRunner({
       <div key={`q${i}`} className={`${card} rise p-4`}>
         <Md>{q.question_md}</Md>
       </div>
+
+      {q.hint_md &&
+        (hint ? (
+          <div key={`h${i}`} className="rise rounded-2xl p-4 text-[15px]" style={{ background: "color-mix(in srgb, var(--c-concept) 10%, var(--card))", borderInlineStart: "4px solid var(--c-concept)" }}>
+            <Md>{q.hint_md}</Md>
+          </div>
+        ) : !answered ? (
+          <button type="button" className="min-h-11 rounded-full bg-accent-soft px-4 text-[14.5px] font-medium text-accent transition active:scale-[0.98]" onClick={() => setHint(true)}>
+            <span aria-hidden>💡 </span>תזכורת וטיפ
+          </button>
+        ) : null)}
 
       {q.kind === "match" && q.pairs ? (
         <div className="space-y-2">
