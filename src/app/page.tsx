@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Chip, Ring, TopBar, btn, card, formatDate } from "@/components/ui";
 import { SetupNeeded } from "@/components/SetupNeeded";
+import { currentGuest } from "@/lib/server/guests";
 import { listCourses, reviewDue, type CourseCard } from "@/lib/server/study";
 import { scoreTone } from "@/lib/quiz";
 import { kindLabel } from "@/lib/types";
@@ -13,11 +14,12 @@ function greeting(): string {
 }
 
 export default async function Home() {
+  const guest = await currentGuest();
   let courses: CourseCard[] = [];
   let due = false;
   let error: unknown = null;
   try {
-    [courses, due] = await Promise.all([listCourses(), reviewDue()]);
+    [courses, due] = await Promise.all([listCourses(), reviewDue(guest)]);
   } catch (e) {
     error = e;
   }
@@ -34,7 +36,7 @@ export default async function Home() {
 
       {!error && (
         <div className="mt-1 mb-4">
-          <div className="text-2xl font-bold">{greeting()}, איתי</div>
+          <div className="text-2xl font-bold">{greeting()}, {guest ? guest.name : "איתי"}</div>
           <div className="text-[14px] text-muted">{today}</div>
         </div>
       )}
@@ -42,7 +44,7 @@ export default async function Home() {
       {error ? (
         <SetupNeeded error={error} />
       ) : courses.length === 0 ? (
-        <p className="py-10 text-center text-muted">עדיין אין קורסים. העלה סיכום הרצאה ל-Claude או ל-Gemini כדי להתחיל.</p>
+        <p className="py-10 text-center text-muted">{guest ? "עוד לא נפתחו כאן קורסים. אפשר לבקש מאיתי לפתוח." : "עדיין אין קורסים. העלה סיכום הרצאה ל-Claude או ל-Gemini כדי להתחיל."}</p>
       ) : (
         <>
           {due && target && (
@@ -53,7 +55,7 @@ export default async function Home() {
             >
               <span className="text-2xl">✎</span>
               <span className="flex-1">
-                <span className="block font-bold">עוד לא נבחנת היום</span>
+                <span className="block font-bold">{guest ? "עוד לא היה מבחן היום" : "עוד לא נבחנת היום"}</span>
                 <span className="block text-[14px] opacity-90">{`מבחן חזרה ב${target.name_he}: 10 שאלות, בערך 5 דקות`}</span>
               </span>
               <span className="text-xl">←</span>
@@ -96,11 +98,13 @@ export default async function Home() {
           </ul>
         </>
       )}
-      <div className="mt-6">
-        <Link href="/import" className={`${btn.ghost} w-full`}>
-          ייבוא סיכום מ-Gemini
-        </Link>
-      </div>
+      {!guest && (
+        <div className="mt-6">
+          <Link href="/import" className={`${btn.ghost} w-full`}>
+            ייבוא סיכום מ-Gemini
+          </Link>
+        </div>
+      )}
     </main>
   );
 }

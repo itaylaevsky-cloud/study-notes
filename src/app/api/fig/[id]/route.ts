@@ -1,6 +1,7 @@
 // One drawing from study.figures. Ids never change and a figure is never rewritten (a new drawing gets
 // a new id), so the phone may cache it for good. SVGs get a CSP that blocks any script inside them.
 import { getFigure } from "@/lib/server/study";
+import { mayOpen } from "@/lib/server/guests";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!UUID.test(id)) return new Response("not found", { status: 404 });
   try {
     const fig = await getFigure(id);
-    if (!fig) return new Response("not found", { status: 404 });
+    if (!fig || !(await mayOpen(fig.course))) return new Response("not found", { status: 404 });
     return new Response(new Uint8Array(fig.bytes), {
       headers: {
         "Content-Type": fig.mime,

@@ -3,6 +3,7 @@ import { findVisuals, topicColor, type Topic, type VisualBlock } from "@/lib/top
 import "server-only";
 import { checkRoadmap, type Roadmap } from "@/lib/roadmap";
 import { db, must } from "./db";
+import { currentGuest, type Guest } from "./guests";
 import type { Concept, Course, Session, Sheet } from "../types";
 import { studentCourse } from "../mode";
 import { isClosed, mastery, pickReview, pickTopics, WEAK, type Answer, type Question } from "../quiz";
@@ -16,21 +17,30 @@ export type CourseCard = Course & {
   lastScore: number | null;
 };
 
+// Test results: the owner's own tables, or the guest's rows (migration 024). Every read of strengths or
+// attempts goes through these two, so a guest never sees or changes the owner's progress.
+const scoresOf = (guest: Guest | null, cols: string) =>
+  guest ? db().from("guest_scores").select(cols).eq("guest_id", guest.id) : db().from("concept_scores").select(cols);
+const attemptsOf = (guest: Guest | null, cols: string) =>
+  guest ? db().from("guest_attempts").select(cols).eq("guest_id", guest.id) : db().from("attempts").select(cols);
+
 export async function listCourses(): Promise<CourseCard[]> {
-  const courses = must(await db().from("courses").select("id, slug, name_he, name_en, lecturer, ta").order("created_at")) as Course[];
+  const guest = await currentGuest();
+  const all = must(await db().from("courses").select("id, slug, name_he, name_en, lecturer, ta").order("created_at")) as Course[];
+  const courses = guest ? all.filter((c) => guest.courses.includes(c.slug)) : all;
   const sessions = must(
     await db().from("sessions").select("id, course_id, kind, number, title, session_date, created_at").order("created_at", { ascending: false }),
   ) as Session[];
   const [questions, concepts, scores, attempts] = await Promise.all([
     db().from("questions").select("course_id"),
     db().from("concepts").select("course_id"),
-    db().from("concept_scores").select("course_id, strength"),
-    db().from("attempts").select("course_id, score").order("taken_at", { ascending: false }).limit(200),
+    scoresOf(guest, "course_id, strength"),
+    attemptsOf(guest, "course_id, score").order("taken_at", { ascending: false }).limit(200),
   ]);
   const qs = must(questions) as { course_id: string }[];
   const cs = must(concepts) as { course_id: string }[];
-  const ss = must(scores) as { course_id: string; strength: number }[];
-  const as = must(attempts) as { course_id: string; score: number }[];
+  const ss = must(scores) as unknown as { course_id: string; strength: number }[];
+  const as = must(attempts) as unknown as { course_id: string; score: number }[];
   return courses.map((c) => {
     const mine = sessions.filter((s) => s.course_id === c.id);
     const last = mine[0];
@@ -50,11 +60,12 @@ export async function listCourses(): Promise<CourseCard[]> {
 
 /** Strength of every tested concept of one course, for the course page ring. */
 export async function courseMastery(courseId: string) {
+  const guest = await currentGuest();
   const [scores, concepts] = await Promise.all([
-    db().from("concept_scores").select("strength").eq("course_id", courseId),
+    scoresOf(guest, "strength").eq("course_id", courseId),
     db().from("concepts").select("id", { count: "exact", head: true }).eq("course_id", courseId),
   ]);
-  return mastery((must(scores) as { strength: number }[]).map((x) => Number(x.strength)), concepts.count ?? 0);
+  return mastery((must(scores) as unknown as { strength: number }[]).map((x) => Number(x.strength)), concepts.count ?? 0);
 }
 
 export async function getCourse(slug: string): Promise<Course | null> {
@@ -200,8 +211,7 @@ export async function sessionQuestions(sessionId: string): Promise<Question[]> {
 
 /** A review test: 10 questions, mostly from the 2 newest sessions, more of the weak concepts. */
 export async function reviewQuestions(courseId: string, n = 10): Promise<Question[]> {
-  const [pool, scores] = await Promise.all([reviewPool(courseId), db().from("concept_scores").select("concept_key, strength").eq("course_id", courseId)]);
-  const strength = Object.fromEntries((must(scores) as { concept_key: string; strength: number }[]).map((s) => [s.concept_key, Number(s.strength)]));
+  const [pool, strength] = await Promise.all([reviewPool(courseId), strengths(courseId)]);
   return pickReview(pool.questions, strength, pool.newest, n);
 }
 
@@ -271,7 +281,7 @@ export async function topicQuestions(courseId: string, sessionIds: string[], kin
 }
 
 async function strengths(courseId: string): Promise<Record<string, number>> {
-  const rows = must(await db().from("concept_scores").select("concept_key, strength").eq("course_id", courseId)) as { concept_key: string; strength: number }[];
+  const rows = must(await scoresOf(await currentGuest(), "concept_key, strength").eq("course_id", courseId)) as unknown as { concept_key: string; strength: number }[];
   return Object.fromEntries(rows.map((s) => [s.concept_key, Number(s.strength)]));
 }
 
@@ -290,11 +300,12 @@ export async function conceptTitles(courseId: string): Promise<Record<string, { 
 export type WeakConcept = { key: string; title: string; strength: number; seen: number };
 
 export async function weakConcepts(courseId: string): Promise<WeakConcept[]> {
+  const guest = await currentGuest();
   const [scores, titles] = await Promise.all([
-    db().from("concept_scores").select("concept_key, strength, seen").eq("course_id", courseId).lt("strength", WEAK).order("strength"),
+    scoresOf(guest, "concept_key, strength, seen").eq("course_id", courseId).lt("strength", WEAK).order("strength"),
     conceptTitles(courseId),
   ]);
-  return (must(scores) as { concept_key: string; strength: number; seen: number }[]).map((s) => ({
+  return (must(scores) as unknown as { concept_key: string; strength: number; seen: number }[]).map((s) => ({
     key: s.concept_key,
     title: titles[s.concept_key]?.title ?? s.concept_key,
     strength: Number(s.strength),
@@ -304,20 +315,22 @@ export async function weakConcepts(courseId: string): Promise<WeakConcept[]> {
 
 export async function recentAttempts(courseId: string, n = 5): Promise<{ test_kind: string; score: number; taken_at: string }[]> {
   return must(
-    await db().from("attempts").select("test_kind, score, taken_at").eq("course_id", courseId).order("taken_at", { ascending: false }).limit(n),
-  ) as { test_kind: string; score: number; taken_at: string }[];
+    await attemptsOf(await currentGuest(), "test_kind, score, taken_at").eq("course_id", courseId).order("taken_at", { ascending: false }).limit(n),
+  ) as unknown as { test_kind: string; score: number; taken_at: string }[];
 }
 
 export async function recordAttempt(courseId: string, kind: "session" | "review" | "exam", answers: Answer[]): Promise<{ correct: number; total: number }> {
+  const guest = await currentGuest();
+  if (guest) return must(await db().rpc("record_guest_attempt", { p_guest: guest.id, p_course: courseId, p_kind: kind, p_answers: answers })) as { correct: number; total: number };
   return must(await db().rpc("record_attempt", { p_course: courseId, p_kind: kind, p_answers: answers })) as { correct: number; total: number };
 }
 
 /** True when there is something to review and no test was taken today (Israel time). */
-export async function reviewDue(): Promise<boolean> {
+export async function reviewDue(guest: Guest | null = null): Promise<boolean> {
   const q = await db().from("questions").select("id", { count: "exact", head: true });
   if (!q.count) return false;
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date());
-  const last = must(await db().from("attempts").select("taken_at").order("taken_at", { ascending: false }).limit(1)) as { taken_at: string }[];
+  const last = must(await attemptsOf(guest, "taken_at").order("taken_at", { ascending: false }).limit(1)) as unknown as { taken_at: string }[];
   if (!last[0]) return true;
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jerusalem" }).format(new Date(last[0].taken_at)) !== today;
 }
@@ -330,9 +343,9 @@ export function byteaToBuffer(v: unknown): Buffer {
   return s.startsWith("\\x") ? Buffer.from(s.slice(2), "hex") : Buffer.from(s, "base64");
 }
 
-export async function getFigure(id: string): Promise<{ mime: string; bytes: Buffer } | null> {
-  const row = must(await db().from("figures").select("mime, data").eq("id", id).maybeSingle()) as { mime: string; data: unknown } | null;
-  return row ? { mime: row.mime, bytes: byteaToBuffer(row.data) } : null;
+export async function getFigure(id: string): Promise<{ mime: string; bytes: Buffer; course: string } | null> {
+  const row = must(await db().from("figures").select("mime, data, course_slug").eq("id", id).maybeSingle()) as { mime: string; data: unknown; course_slug: string } | null;
+  return row ? { mime: row.mime, bytes: byteaToBuffer(row.data), course: row.course_slug } : null;
 }
 
 // ---------- PDF of the cheat sheet (built by the GitHub Action, see scripts/build-pdf.ts) ----------

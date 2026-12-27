@@ -3,6 +3,7 @@
 // In student mode (STUDENT_COURSE set) owner tools are gone and every page points at the one course.
 import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE, authEnabled, authToken, isPublicPath, passwordEnabled, sameToken } from "@/lib/auth";
+import { GUEST_COOKIE, guestMayUse, readGuestCookie } from "@/lib/guest";
 import { USER_COOKIE, sessionFrom } from "@/lib/googleAuth";
 import { blockedForStudents, otherCourse, previewCourse, studentCourse } from "@/lib/mode";
 
@@ -18,6 +19,12 @@ export async function proxy(request: NextRequest) {
   if (passwordEnabled()) {
     const expected = await authToken(process.env.APP_PASSWORD!);
     if (sameToken(request.cookies.get(AUTH_COOKIE)?.value, expected)) return NextResponse.next();
+    // A guest of the owner's app: a short list of paths, and the pages check the courses themselves.
+    if (!student && (await readGuestCookie(request.cookies.get(GUEST_COOKIE)?.value, process.env.APP_PASSWORD!))) {
+      if (guestMayUse(request.method, path)) return NextResponse.next();
+      if (path.startsWith("/api/")) return NextResponse.json({ error: "לא זמין לאורחים" }, { status: 403 });
+      return NextResponse.redirect(new URL("/", request.url));
+    }
   }
   if (await sessionFrom(request.cookies.get(USER_COOKIE)?.value)) return NextResponse.next();
 

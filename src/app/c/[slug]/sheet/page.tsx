@@ -5,6 +5,7 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { SheetView } from "@/components/SheetView";
 import { RestoreButton } from "@/components/RestoreButton";
 import { studentCourse } from "@/lib/mode";
+import { currentGuest } from "@/lib/server/guests";
 import { staffViewer } from "@/lib/server/staff";
 import { getSheetVersion, latestSheet, listSessions } from "@/lib/server/study";
 import { openCourse } from "@/lib/server/courseAccess";
@@ -16,7 +17,8 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
   const { v: vParam, q } = await searchParams;
   const student = !!studentCourse();
   const staff = student && !!(await staffViewer().catch(() => null));
-  const v = student ? undefined : vParam; // students always see the current version
+  const guest = await currentGuest();
+  const v = student || guest ? undefined : vParam; // students and guests always see the current version
   let data;
   try {
     const course = await openCourse(slug);
@@ -57,12 +59,12 @@ export default async function SheetPage({ params, searchParams }: { params: Prom
           sessionLinks={links}
           slug={course.slug}
           version={shown.version}
-          editable={!old && (!student || staff)}
+          editable={!old && !guest && (!student || staff)}
           personal={student}
           initialQuery={q}
           toolbar={
             <div className="flex gap-2 text-[14px]">
-              {!student && (
+              {!student && !guest && (
                 <Link href={`/c/${course.slug}/versions`} className={`${btn.ghost} flex-1 !py-2.5`}>
                   גרסאות ({latest?.version})
                 </Link>

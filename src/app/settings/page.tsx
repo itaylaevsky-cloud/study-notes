@@ -4,6 +4,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { ReminderToggle } from "@/components/ReminderToggle";
 import { SetupNeeded } from "@/components/SetupNeeded";
 import { DisplaySettings } from "@/components/DisplaySettings";
+import { currentGuest } from "@/lib/server/guests";
 import { getCourse, getRules } from "@/lib/server/study";
 import { previewCourse, shopEnabled, studentCourse } from "@/lib/mode";
 import { CloudStatus, ResetProgress } from "@/components/StudentProgress";
@@ -128,6 +129,25 @@ export default async function SettingsPage() {
       </main>
     );
   }
+  const guest = await currentGuest();
+  if (guest) {
+    return (
+      <main>
+        <TopBar back="/" title="הגדרות" />
+        <section className={`${card} p-4`}>
+          <div className="mb-3 text-lg font-bold text-accent">תצוגה</div>
+          <DisplaySettings />
+        </section>
+        <section className={`${card} mt-4 p-4`}>
+          <div className="text-lg font-bold text-accent">{guest.name}</div>
+          <p className="mt-1 mb-3 text-[15px]">כניסת אורח. תוצאות המבחנים נשמרות בנפרד לכל אורח. איתי רואה רק מתי נכנסת לאחרונה וכמה מבחנים עשית.</p>
+          <form action="/api/auth/logout" method="post">
+            <button type="submit" className={btn.ghost}>התנתקות</button>
+          </form>
+        </section>
+      </main>
+    );
+  }
   let rules;
   try {
     rules = await getRules();
@@ -146,6 +166,15 @@ export default async function SettingsPage() {
         <div className="mb-3 text-lg font-bold text-accent">תצוגה</div>
         <DisplaySettings />
       </section>
+
+      <Link href="/guests" className={`${card} lift mt-4 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+        <span className="text-2xl" aria-hidden>👥</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold text-accent">אורחים</span>
+          <span className="block text-[14px] text-muted">מי עוד יכול להיכנס, ואילו קורסים כל אחד רואה</span>
+        </span>
+        <span className="text-muted">‹</span>
+      </Link>
 
       <section className={`${card} mt-4 p-4`}>
         <div className="text-lg font-bold text-accent">כללי הסיכום (STUDY_RULES.md)</div>
