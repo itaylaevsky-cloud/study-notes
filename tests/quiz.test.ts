@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canSkip, optionOrder, percent, pickReview, type Question } from "../src/lib/quiz";
+import { canSkip, optionOrder, percent, pickReview, pickTopics, type Question } from "../src/lib/quiz";
 
 // A repeatable "random" so the tests always pick the same way.
 function seeded(seed = 1) {
@@ -119,4 +119,19 @@ test("only a calculation question may be skipped, and never the last one left to
   assert.equal(canSkip({ calc: true }, 7, 5), true);
   assert.equal(canSkip({ calc: true }, 7, 6), false);
   assert.equal(canSkip({ calc: true }, 1, 0), false);
+});
+
+test("questions by topic are shared evenly between the topics, without repeats or jump questions", () => {
+  const topics = [...bank, ...Array.from({ length: 2 }, (_, i) => q(`tiny${i}`, "s3", "tiny")), { ...q("jump", "s3", "tiny"), difficulty: 4 }];
+  const picked = pickTopics(topics, {}, 12, seeded(3));
+  assert.equal(picked.length, 12);
+  assert.equal(new Set(picked.map((p) => p.id)).size, 12);
+  assert.equal(picked.filter((p) => p.session_id === "s3").length, 2);
+  assert.equal(picked.filter((p) => p.session_id === "s4").length, 5);
+  assert.equal(picked.filter((p) => p.session_id === "s5").length, 5);
+  assert.ok(!picked.some((p) => p.id === "jump"));
+});
+
+test("asking for more questions than there are gives each question once", () => {
+  assert.equal(pickTopics(bank, {}, 100, seeded(3)).length, bank.length);
 });

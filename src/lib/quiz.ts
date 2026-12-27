@@ -18,6 +18,8 @@ export type Question = {
   pairs?: MatchPair[] | null;
   /** Needs pen and paper: the app says so, and stage quizzes and daily practice let the student skip it. */
   calc?: boolean;
+  /** A short reminder and a tip, shown only when asked for, before answering (owner's app, migration 022). */
+  hint_md?: string | null;
 };
 
 export type MatchPair = { item: string; target: string };
@@ -84,6 +86,26 @@ export function pickReview(
   }
   const picked = [...weightedSample(recent, wantRecent, strength, rand), ...weightedSample(older, wantOld, strength, rand)];
   return shuffle(picked, rand);
+}
+
+/**
+ * A test by topic (a topic is one session): the questions are shared evenly between the chosen topics,
+ * and inside each topic weak concepts are more likely.
+ */
+export function pickTopics(questions: Question[], strength: Record<string, number>, n: number, rand: () => number = Math.random): Question[] {
+  const groups = new Map<string, Question[]>();
+  for (const q of questions) {
+    if (isJumpOnly(q)) continue;
+    const k = q.session_id ?? "";
+    groups.set(k, [...(groups.get(k) ?? []), q]);
+  }
+  // Each topic in the order it would be asked; then one from each topic in turn.
+  const queues = shuffle([...groups.values()], rand).map((g) => weightedSample(g, g.length, strength, rand));
+  const out: Question[] = [];
+  for (let round = 0; out.length < n && queues.some((g) => g.length > round); round++) {
+    for (const g of queues) if (out.length < n && g.length > round) out.push(g[round]);
+  }
+  return shuffle(out, rand);
 }
 
 /** Pick k without repeats; weight 1 + 2 x (1 - strength), so a weak concept is up to 3 times as likely. */

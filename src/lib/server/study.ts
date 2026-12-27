@@ -3,7 +3,8 @@ import "server-only";
 import { checkRoadmap, type Roadmap } from "@/lib/roadmap";
 import { db, must } from "./db";
 import type { Concept, Course, Session, Sheet } from "../types";
-import { mastery, pickReview, WEAK, type Answer, type Question } from "../quiz";
+import { studentCourse } from "../mode";
+import { isClosed, mastery, pickReview, pickTopics, WEAK, type Answer, type Question } from "../quiz";
 
 export type CourseCard = Course & {
   sessions: number;
@@ -187,11 +188,13 @@ export async function saveSheetVersion(courseId: string, baseVersion: number, co
 
 
 const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md, pairs, calc";
+// The hint column exists only in the owner's database (migration 022), so the student app must not ask for it.
+const questionCols = () => (studentCourse() ? QUESTION_COLS : `${QUESTION_COLS}, hint_md`);
 
 export async function sessionQuestions(sessionId: string): Promise<Question[]> {
   return must(
-    await db().from("questions").select(QUESTION_COLS).eq("session_id", sessionId).eq("in_session_test", true).order("created_at"),
-  ) as Question[];
+    await db().from("questions").select(questionCols()).eq("session_id", sessionId).eq("in_session_test", true).order("created_at"),
+  ) as unknown as Question[];
 }
 
 /** A review test: 10 questions, mostly from the 2 newest sessions, more of the weak concepts. */
@@ -204,14 +207,58 @@ export async function reviewQuestions(courseId: string, n = 10): Promise<Questio
 /** Every question of the course and the ids of its 2 newest sessions (student mode picks on the phone). */
 export async function reviewPool(courseId: string): Promise<{ questions: Question[]; newest: string[] }> {
   const [questions, sessions] = await Promise.all([
-    db().from("questions").select(QUESTION_COLS).eq("course_id", courseId),
+    db().from("questions").select(questionCols()).eq("course_id", courseId),
     db().from("sessions").select("id, session_date, created_at").eq("course_id", courseId),
   ]);
   const newest = (must(sessions) as { id: string; session_date: string | null; created_at: string }[])
     .sort((a, b) => (b.session_date ?? b.created_at).localeCompare(a.session_date ?? a.created_at) || b.created_at.localeCompare(a.created_at))
     .slice(0, 2)
     .map((s) => s.id);
-  return { questions: must(questions) as Question[], newest };
+  return { questions: must(questions) as unknown as Question[], newest };
+}
+
+export type TopicCard = { id: string; title: string; number: number; mcq: number; match: number; total: number; strength: number | null };
+
+/** The topics of a course (its sessions) for the "questions by topic" screen. */
+export async function topicCards(courseId: string): Promise<TopicCard[]> {
+  const [sessions, questions, scores] = await Promise.all([
+    db().from("sessions").select("id, kind, number, title").eq("course_id", courseId).order("kind").order("number"),
+    db().from("questions").select("session_id, concept_key, kind").eq("course_id", courseId),
+    strengths(courseId),
+  ]);
+  const qs = must(questions) as Pick<Question, "session_id" | "concept_key" | "kind">[];
+  return (must(sessions) as { id: string; number: number; title: string }[])
+    .map((s) => {
+      const mine = qs.filter((q) => q.session_id === s.id && isClosed(q));
+      const tested = [...new Set(mine.map((q) => q.concept_key))].filter((k): k is string => !!k && k in scores);
+      return {
+        id: s.id,
+        title: s.title,
+        number: s.number,
+        mcq: mine.filter((q) => q.kind !== "match").length,
+        match: mine.filter((q) => q.kind === "match").length,
+        total: mine.length,
+        strength: tested.length ? tested.reduce((a, k) => a + scores[k], 0) / tested.length : null,
+      };
+    })
+    .filter((t) => t.total > 0);
+}
+
+/** A test on chosen topics (session ids; empty = all of them), optionally of one kind of question. */
+export async function topicQuestions(courseId: string, sessionIds: string[], kind: "all" | "mcq" | "match", n: number): Promise<Question[]> {
+  const [pool, scores] = await Promise.all([reviewPool(courseId), strengths(courseId)]);
+  const chosen = pool.questions.filter(
+    (q) =>
+      isClosed(q) &&
+      (!sessionIds.length || (q.session_id !== null && sessionIds.includes(q.session_id))) &&
+      (kind === "all" || (kind === "match") === (q.kind === "match")),
+  );
+  return pickTopics(chosen, scores, n);
+}
+
+async function strengths(courseId: string): Promise<Record<string, number>> {
+  const rows = must(await db().from("concept_scores").select("concept_key, strength").eq("course_id", courseId)) as { concept_key: string; strength: number }[];
+  return Object.fromEntries(rows.map((s) => [s.concept_key, Number(s.strength)]));
 }
 
 /** The learning path of a course (study.roadmap), or null when there is none or it does not check out. */

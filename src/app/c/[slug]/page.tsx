@@ -120,6 +120,19 @@ export default async function CoursePage({ params }: { params: Promise<{ slug: s
         </Link>
       </div>
 
+      {!student && counts.mcq > 0 && (
+        <Link href={`/c/${course.slug}/topics`} className={`${card} lift rise mt-3 flex items-center gap-3 p-4 active:bg-accent-soft`}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xl text-white" style={{ background: "var(--c-concept)" }} aria-hidden>
+            ▦
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-lg font-bold text-accent">שאלות לפי נושא</span>
+            <span className="block text-[13px] text-muted">בוחרים נושאים וסוג שאלות, או תערובת מאוזנת מכולם</span>
+          </span>
+          <span className="text-muted">‹</span>
+        </Link>
+      )}
+
       <div className={weak.length ? `${card} mt-3 p-4` : "hidden"}>
         {weak.length > 0 && (
           <div>

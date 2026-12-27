@@ -4,7 +4,7 @@ import { SetupNeeded } from "@/components/SetupNeeded";
 import { TestRunner } from "@/components/TestRunner";
 import { StudentReviewTest } from "@/components/StudentProgress";
 import { studentCourse } from "@/lib/mode";
-import { conceptTitles, getRoadmap, getSession, reviewPool, reviewQuestions, sessionQuestions } from "@/lib/server/study";
+import { conceptTitles, getRoadmap, getSession, reviewPool, reviewQuestions, sessionQuestions, topicQuestions } from "@/lib/server/study";
 import { openCourse } from "@/lib/server/courseAccess";
 import type { Question } from "@/lib/quiz";
 import { conceptUnits } from "@/lib/roadmap";
@@ -12,11 +12,13 @@ import { kindLabel } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
-/** /c/[slug]/test = a review test (10 questions); ?s=<session id> = that session's test. */
-export default async function TestPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ s?: string }> }) {
+/** /c/[slug]/test = a review test (10 questions); ?s=<session id> = that session's test;
+ *  ?t=all or ?t=<session ids>&k=<all|mcq|match>&n=<count> = questions by topic (owner's app). */
+export default async function TestPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ s?: string; t?: string; k?: string; n?: string }> }) {
   const { slug } = await params;
-  const { s } = await searchParams;
+  const { s, t, k, n } = await searchParams;
   const student = !!studentCourse();
+  const byTopic = !student && !s && t ? { ids: t === "all" ? [] : t.split(","), kind: (k === "mcq" || k === "match" ? k : "all") as "all" | "mcq" | "match", n: Math.min(Math.max(Number(n) || 10, 1), 60) } : null;
   let data;
   try {
     const course = await openCourse(slug);
@@ -26,7 +28,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
     // Student mode: the review test is picked on the phone (its own weak topics), so send the whole pool.
     const pool = !session && student ? await reviewPool(course.id) : null;
     const [questions, concepts] = await Promise.all([
-      pool ? ([] as Question[]) : session ? sessionQuestions(session.session.id) : reviewQuestions(course.id),
+      pool ? ([] as Question[]) : session ? sessionQuestions(session.session.id) : byTopic ? topicQuestions(course.id, byTopic.ids, byTopic.kind, byTopic.n) : reviewQuestions(course.id),
       conceptTitles(course.id),
     ]);
     // A review test mixes units, so each question says which unit it is from.
@@ -42,10 +44,11 @@ export default async function TestPage({ params, searchParams }: { params: Promi
     );
   }
   const { course, session, questions, concepts, pool, units } = data;
-  const title = session ? `מבחן: ${kindLabel(session.session.kind)} ${session.session.number}` : `מבחן חזרה: ${course.name_he}`;
+  const title = session ? `מבחן: ${kindLabel(session.session.kind)} ${session.session.number}` : byTopic ? "שאלות לפי נושא" : `מבחן חזרה: ${course.name_he}`;
+  const topicHref = byTopic ? `/c/${course.slug}/test?t=${encodeURIComponent(t!)}&k=${byTopic.kind}&n=${byTopic.n}` : null;
   return (
     <main>
-      <TopBar back={session ? `/s/${session.session.id}` : `/c/${course.slug}`} title={title} />
+      <TopBar back={session ? `/s/${session.session.id}` : byTopic ? `/c/${course.slug}/topics` : `/c/${course.slug}`} title={title} />
       {pool ? (
         <StudentReviewTest slug={course.slug} title={title} questions={pool.questions} newest={pool.newest} concepts={concepts} units={units} />
       ) : (
@@ -56,7 +59,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
         title={title}
         questions={questions}
         concepts={concepts}
-        againHref={session ? `/c/${course.slug}/test?s=${session.session.id}` : `/c/${course.slug}/test`}
+        againHref={topicHref ? topicHref : session ? `/c/${course.slug}/test?s=${session.session.id}` : `/c/${course.slug}/test`}
       />
       )}
     </main>
