@@ -1,4 +1,5 @@
 // All reads and writes of the study schema. The AI writes most data; the app mostly reads.
+import { findVisuals, topicColor, type Topic, type VisualBlock } from "@/lib/topics";
 import "server-only";
 import { checkRoadmap, type Roadmap } from "@/lib/roadmap";
 import { db, must } from "./db";
@@ -188,8 +189,8 @@ export async function saveSheetVersion(courseId: string, baseVersion: number, co
 
 
 const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md, pairs, calc";
-// The hint column exists only in the owner's database (migration 022), so the student app must not ask for it.
-const questionCols = () => (studentCourse() ? QUESTION_COLS : `${QUESTION_COLS}, hint_md`);
+// The hint and visual columns exist only in the owner's database (migrations 022 and 023), so the student app must not ask for them.
+const questionCols = () => (studentCourse() ? QUESTION_COLS : `${QUESTION_COLS}, hint_md, visual`);
 
 export async function sessionQuestions(sessionId: string): Promise<Question[]> {
   return must(
@@ -217,7 +218,7 @@ export async function reviewPool(courseId: string): Promise<{ questions: Questio
   return { questions: must(questions) as unknown as Question[], newest };
 }
 
-export type TopicCard = { id: string; title: string; number: number; mcq: number; match: number; total: number; strength: number | null };
+export type TopicCard = { id: string; title: string; number: number; color: string; mcq: number; match: number; total: number; strength: number | null };
 
 /** The topics of a course (its sessions) for the "questions by topic" screen. */
 export async function topicCards(courseId: string): Promise<TopicCard[]> {
@@ -228,13 +229,14 @@ export async function topicCards(courseId: string): Promise<TopicCard[]> {
   ]);
   const qs = must(questions) as Pick<Question, "session_id" | "concept_key" | "kind">[];
   return (must(sessions) as { id: string; number: number; title: string }[])
-    .map((s) => {
+    .map((s, i) => {
       const mine = qs.filter((q) => q.session_id === s.id && isClosed(q));
       const tested = [...new Set(mine.map((q) => q.concept_key))].filter((k): k is string => !!k && k in scores);
       return {
         id: s.id,
         title: s.title,
         number: s.number,
+        color: topicColor(i),
         mcq: mine.filter((q) => q.kind !== "match").length,
         match: mine.filter((q) => q.kind === "match").length,
         total: mine.length,
@@ -242,6 +244,18 @@ export async function topicCards(courseId: string): Promise<TopicCard[]> {
       };
     })
     .filter((t) => t.total > 0);
+}
+
+/** The name and colour of every topic (session) of a course, by session id; same colours as topicCards. */
+export async function courseTopics(courseId: string): Promise<Record<string, Topic>> {
+  const rows = must(await db().from("sessions").select("id, kind, number, title").eq("course_id", courseId).order("kind").order("number")) as { id: string; title: string }[];
+  return Object.fromEntries(rows.map((s, i) => [s.id, { title: s.title, color: topicColor(i) }]));
+}
+
+/** The drawings and interactive blocks these questions point at, from the newest sheet. */
+export async function questionVisuals(courseId: string, questions: Question[]): Promise<Record<string, VisualBlock>> {
+  if (!questions.some((q) => q.visual)) return {};
+  return findVisuals((await latestSheet(courseId))?.content ?? null, questions.map((q) => q.visual));
 }
 
 /** A test on chosen topics (session ids; empty = all of them), optionally of one kind of question. */

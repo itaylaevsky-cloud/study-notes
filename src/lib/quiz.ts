@@ -1,6 +1,8 @@
 // Test logic with no server or browser parts (tested in tests/quiz.test.ts): which questions a review
 // test gets, and shuffling the answers of a multiple-choice question.
 
+import type { VisualRef } from "./topics";
+
 export type Question = {
   id: string;
   session_id: string | null;
@@ -20,6 +22,8 @@ export type Question = {
   calc?: boolean;
   /** A short reminder and a tip, shown only when asked for, before answering (owner's app, migration 022). */
   hint_md?: string | null;
+  /** A drawing or interactive block of the sheet, offered after answering (owner's app, migration 023). */
+  visual?: VisualRef | null;
 };
 
 export type MatchPair = { item: string; target: string };

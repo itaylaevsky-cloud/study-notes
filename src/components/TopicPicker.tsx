@@ -63,7 +63,7 @@ export function TopicPicker({ slug, topics }: { slug: string; topics: TopicCard[
               >
                 <span
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[16px] font-bold text-white"
-                  style={{ background: on ? "var(--accent)" : "var(--c-formula)", color: on ? "var(--on-accent)" : "#fff" }}
+                  style={{ background: on ? "var(--accent)" : t.color, color: on ? "var(--on-accent)" : "#fff" }}
                 >
                   {on ? "✓" : t.number}
                 </span>

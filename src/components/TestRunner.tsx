@@ -16,6 +16,9 @@ import { MatchQuestion } from "./MatchQuestion";
 import { syncStreak } from "@/lib/streakPush";
 import { playAnswer } from "@/lib/sound";
 import type { Roadmap } from "@/lib/roadmap";
+import { QuestionVisual } from "./QuestionVisual";
+import { TopicTag } from "./TopicTag";
+import { visualKey, type Topic, type VisualBlock } from "@/lib/topics";
 import { syncCloud } from "@/lib/cloudSync";
 
 type Concepts = Record<string, { title: string; topic: string }>;
@@ -40,6 +43,8 @@ export function TestRunner({
   lesson,
   skipCalc = false,
   units,
+  topics,
+  visuals,
 }: {
   slug: string;
   kind: "session" | "review";
@@ -55,7 +60,13 @@ export function TestRunner({
   skipCalc?: boolean;
   /** Tests that mix units: the unit title of each concept, shown above the question (roadmap.ts conceptUnits). */
   units?: Record<string, string>;
+  /** Owner's app, tests that mix topics: name and colour by session id, shown above the question. */
+  topics?: Record<string, Topic>;
+  /** Owner's app: drawings and interactive blocks by visualKey, offered with the explanation. */
+  visuals?: Record<string, VisualBlock>;
 }) {
+  const topicOf = (qq: Question) => (qq.session_id ? topics?.[qq.session_id] : undefined);
+  const visualOf = (qq: Question) => (qq.visual ? visuals?.[visualKey(qq.visual)] : undefined);
   // Seeded by the question ids, so the server render and the phone agree (no hydration mismatch).
   // The review test already picks and orders questions randomly on the server, so this still varies.
   const orders = useMemo(() => {
@@ -146,7 +157,7 @@ export function TestRunner({
           <div className="mt-1 text-[15px]">
             {answers.filter((a) => a.correct).length} מתוך {answers.length} נכונות
           </div>
-          <div className="mt-3 flex gap-1" aria-hidden>
+          <div className="mt-3 flex max-w-full flex-wrap justify-center gap-1" aria-hidden>
             {slots.map((a, k) => (
               <span key={k} className="h-2 w-5 rounded-full" style={{ background: a === "skip" ? "var(--line)" : a.correct ? GOOD : BAD }} />
             ))}
@@ -168,9 +179,16 @@ export function TestRunner({
             <h2 className="text-lg font-bold text-accent">מה לחזור עליו ({wrong.length})</h2>
             {wrong.map((qq) => {
               const c = qq.concept_key ? concepts[qq.concept_key] : undefined;
+              const t = topicOf(qq);
+              const v = visualOf(qq);
               return (
-                <details key={qq.id} className={`${card} p-4`}>
+                <details key={qq.id} className={`${card} p-4`} style={t ? { borderInlineStart: `4px solid ${t.color}` } : undefined}>
                   <summary className="font-medium">
+                    {t && (
+                      <span className="mb-2 block">
+                        <TopicTag topic={t} />
+                      </span>
+                    )}
                     <Md>{qq.question_md}</Md>
                   </summary>
                   <div className="mt-3 space-y-2 border-t border-line pt-3">
@@ -201,6 +219,7 @@ export function TestRunner({
                     ) : null}
                     {qq.kind === "open" && qq.answer_md ? <Md>{qq.answer_md}</Md> : null}
                     {qq.explanation_md ? <Md className="text-[15px]">{qq.explanation_md}</Md> : null}
+                    {v && <QuestionVisual block={v} />}
                     {c && (
                       <Link href={`/c/${slug}/sheet?q=${encodeURIComponent(c.title)}`} className="inline-block text-[14px] text-accent underline">
                         בדף הסיכום: <MdInline>{c.title}</MdInline>
@@ -231,6 +250,8 @@ export function TestRunner({
   const isLast = i === questions.length - 1;
   const order = orders[i];
   const unit = q.concept_key ? units?.[q.concept_key] : undefined;
+  const topic = topicOf(q);
+  const visual = visualOf(q);
 
   return (
     <div className="space-y-4">
@@ -261,6 +282,12 @@ export function TestRunner({
         </p>
       )}
 
+      {topic && (
+        <div className="!mb-2">
+          <TopicTag topic={topic} />
+        </div>
+      )}
+
       {q.calc && (
         <div key={`c${i}`} className="rise flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2 text-[14px] font-medium text-accent">
           <span aria-hidden>✏️</span>
@@ -268,7 +295,7 @@ export function TestRunner({
         </div>
       )}
 
-      <div key={`q${i}`} className={`${card} rise p-4`}>
+      <div key={`q${i}`} className={`${card} rise p-4`} style={topic ? { borderInlineStart: `4px solid ${topic.color}` } : undefined}>
         <Md>{q.question_md}</Md>
       </div>
 
@@ -375,6 +402,8 @@ export function TestRunner({
           )}
         </div>
       )}
+
+      {answered && visual && <QuestionVisual key={`v${i}`} block={visual} />}
 
       {!answered && skipCalc && canSkip(q, questions.length, skippedCount) && (
         <button type="button" className="w-full text-center text-[14px] text-muted underline" onClick={skip}>
