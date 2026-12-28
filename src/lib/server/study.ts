@@ -203,10 +203,23 @@ const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, diffi
 // The hint, visual and orders columns exist only in the owner's database (migrations 022, 023, 025), so the student app must not ask for them.
 const questionCols = () => (studentCourse() ? QUESTION_COLS : `${QUESTION_COLS}, hint_md, visual, orders`);
 
-export async function sessionQuestions(sessionId: string): Promise<Question[]> {
-  return must(
-    await db().from("questions").select(questionCols()).eq("session_id", sessionId).eq("in_session_test", true).order("created_at"),
-  ) as unknown as Question[];
+/**
+ * A session's test. Student app: its fixed session-test questions. Owner's app: 10 drawn from every question of
+ * the session (bank included), weak concepts, questions never seen and questions last answered wrong first,
+ * so "again" gives a new mix.
+ */
+export async function sessionQuestions(sessionId: string, courseId?: string, n = 10): Promise<Question[]> {
+  if (studentCourse() || !courseId) {
+    return must(
+      await db().from("questions").select(questionCols()).eq("session_id", sessionId).eq("in_session_test", true).order("created_at"),
+    ) as unknown as Question[];
+  }
+  const [rows, strength, history] = await Promise.all([
+    db().from("questions").select(questionCols()).eq("session_id", sessionId),
+    strengths(courseId),
+    questionHistory(courseId),
+  ]);
+  return pickTopics(must(rows) as unknown as Question[], strength, n, Math.random, history);
 }
 
 /** A review test: 10 questions, mostly from the 2 newest sessions, more of the weak concepts. */
