@@ -13,6 +13,7 @@ import { saveAttempt, saveLesson, type LessonOutcome } from "@/lib/localProgress
 import { dayOf } from "@/lib/roadmap";
 import { LessonDone } from "./LessonDone";
 import { MatchQuestion } from "./MatchQuestion";
+import { OrderQuestion } from "./OrderQuestion";
 import { syncStreak } from "@/lib/streakPush";
 import { playAnswer } from "@/lib/sound";
 import type { Roadmap } from "@/lib/roadmap";
@@ -26,7 +27,7 @@ type Concepts = Record<string, { title: string; topic: string }>;
 const GOOD = "var(--good)";
 const BAD = "var(--c-important)";
 const LETTERS = ["א", "ב", "ג", "ד", "ה", "ו"];
-const KIND_LABEL: Record<Question["kind"], string> = { mcq: "אמריקאית", tf: "נכון או לא נכון", match: "התאמה", open: "פתוחה" };
+const KIND_LABEL: Record<Question["kind"], string> = { mcq: "אמריקאית", tf: "נכון או לא נכון", match: "התאמה", open: "פתוחה", order: "סידור" };
 
 function verdict(p: number): string {
   return p >= 90 ? "מצוין!" : p >= 70 ? "יפה מאוד" : p >= 50 ? "בדרך הנכונה" : "שווה לחזור על החומר";
@@ -217,6 +218,7 @@ export function TestRunner({
                         ))}
                       </ul>
                     ) : null}
+                    {qq.kind === "order" && qq.options && qq.orders?.length ? <OrderAnswer options={qq.options} orders={qq.orders} /> : null}
                     {qq.kind === "open" && qq.answer_md ? <Md>{qq.answer_md}</Md> : null}
                     {qq.explanation_md ? <Md className="text-[15px]">{qq.explanation_md}</Md> : null}
                     {v && <QuestionVisual block={v} />}
@@ -322,6 +324,19 @@ export function TestRunner({
             </div>
           )}
         </div>
+      ) : q.kind === "order" && q.options && q.orders?.length ? (
+        <div className="space-y-2">
+          <OrderQuestion key={`r${i}`} id={q.id} options={q.options} orders={q.orders} onAnswer={answer} />
+          {answered && (
+            <div className={`${card} rise p-4`} style={{ borderInlineStart: `4px solid ${right ? GOOD : BAD}` }}>
+              <div className="mb-1 font-bold" style={{ color: right ? GOOD : BAD }}>
+                {right ? "נכון! הסדר מדויק" : "לא בדיוק"}
+              </div>
+              {!right && <OrderAnswer options={q.options} orders={q.orders} />}
+              {q.explanation_md && <Md className="text-[15px]">{q.explanation_md}</Md>}
+            </div>
+          )}
+        </div>
       ) : (q.kind === "mcq" || q.kind === "tf") && q.options && q.correct_index !== null ? (
         <div key={`o${i}`} className={q.kind === "tf" ? "rise grid grid-cols-2 gap-2" : "rise space-y-2"}>
           {order.map((orig, pos) => {
@@ -416,6 +431,28 @@ export function TestRunner({
           {isLast ? "לתוצאות" : "לשאלה הבאה"}
         </button>
       )}
+    </div>
+  );
+}
+
+/** The right order(s) of an order question, numbered. */
+function OrderAnswer({ options, orders }: { options: string[]; orders: number[][] }) {
+  return (
+    <div className="space-y-2 text-[15px]">
+      {orders.map((o, k) => (
+        <div key={k}>
+          <span className="font-semibold" style={{ color: GOOD }}>
+            {orders.length > 1 ? `סדר נכון ${k + 1}:` : "הסדר הנכון:"}
+          </span>
+          <ol className="ms-5 list-decimal">
+            {o.map((x) => (
+              <li key={x}>
+                <MdInline>{options[x]}</MdInline>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ))}
     </div>
   );
 }

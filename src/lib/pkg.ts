@@ -149,10 +149,15 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
         }
       }
       if (!str(q.explanation_md)) warnings.push(`שאלה ${n}: אין הסבר`);
+    } else if (q.kind === "order") {
+      mcq++;
+      const err = orderProblem(q.options, q.orders);
+      if (err) errors.push(`שאלה ${n}: ${err}`);
+      if (!str(q.explanation_md)) warnings.push(`שאלה ${n}: אין הסבר`);
     } else if (q.kind === "open") {
       open++;
       if (!str(q.answer_md)) errors.push(`שאלה ${n}: לשאלה פתוחה חסר answer_md`);
-    } else errors.push(`שאלה ${n}: kind חייב להיות mcq, tf, match או open`);
+    } else errors.push(`שאלה ${n}: kind חייב להיות mcq, tf, match, order או open`);
   });
   if (questions.length === 0) warnings.push("אין שאלות בחבילה");
   else if (mcq / questions.length < 0.6) warnings.push("פחות מ-60% מהשאלות אמריקאיות (הכללים מבקשים כ-80%)");
@@ -181,4 +186,20 @@ export function checkPackage(raw: unknown, currentRulesVersion: number): PkgChec
       rulesVersion: Number(pkg.rules_version),
     },
   };
+}
+
+/**
+ * Checks an order question: `options` = the bank (3 to 10 cards, wrong ones allowed), `orders` = 1 to 6
+ * accepted orders, each 2 to 8 distinct indices into the bank, all of the same length. Null when fine.
+ */
+export function orderProblem(options: unknown, orders: unknown): string | null {
+  if (!Array.isArray(options) || options.length < 3 || options.length > 10 || !options.every(str)) return "לשאלת סידור צריכים להיות 3 עד 10 כרטיסים (options)";
+  if (new Set(options.map((o) => String(o).trim())).size !== options.length) return "יש כרטיס שמופיע פעמיים בשאלת הסידור";
+  if (!Array.isArray(orders) || orders.length < 1 || orders.length > 6) return "לשאלת סידור צריכים להיות 1 עד 6 סדרים נכונים (orders)";
+  const len = Array.isArray(orders[0]) ? orders[0].length : 0;
+  for (const o of orders) {
+    if (!Array.isArray(o) || o.length !== len || len < 2 || len > 8) return "כל סדר נכון צריך 2 עד 8 שלבים, וכל הסדרים באותו אורך";
+    if (!o.every((x) => Number.isInteger(x) && x >= 0 && x < options.length) || new Set(o).size !== o.length) return "כל סדר נכון הוא מספרי כרטיסים שונים מתוך options";
+  }
+  return null;
 }

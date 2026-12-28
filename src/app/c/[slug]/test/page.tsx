@@ -18,7 +18,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
   const { slug } = await params;
   const { s, t, k, n } = await searchParams;
   const student = !!studentCourse();
-  const byTopic = !student && !s && t ? { ids: t === "all" ? [] : t.split(","), kind: (k === "mcq" || k === "match" ? k : "all") as "all" | "mcq" | "match", n: Math.min(Math.max(Number(n) || 10, 1), 60) } : null;
+  const byTopic = !student && !s && t ? { ids: t === "all" ? [] : t.split(","), kind: (k === "mcq" || k === "match" || k === "order" ? k : "all") as "all" | "mcq" | "match" | "order", n: Math.min(Math.max(Number(n) || 10, 1), 60) } : null;
   let data;
   try {
     const course = await openCourse(slug);
