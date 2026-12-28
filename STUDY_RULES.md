@@ -161,12 +161,22 @@ the `mcq` in the 80%):
   different; targets may repeat (several items can go to the same target, e.g. "both"), with at least 2
   different targets. The app shuffles both sides, and the answer counts only when every wire is right.
   Keep items short (one formula or one line) and targets shorter (a theorem's name).
+- `order` (put in order; owner's app only, never in the student app): `options` is a bank of 3 to 10
+  short cards, `orders` lists every accepted order as indices into `options` (1 to 6 orders, each 2 to 8
+  distinct indices, all of the same length = the number of slots). The student taps cards into numbered
+  slots, top to bottom. Add 1 to 3 wrong cards that a student could mistake for a step (a stage that is not
+  on the signal path, a step from another method), and list every order that is really right (both sides of
+  a differential pair, two DC branches that can be solved in either order). The explanation says why each
+  wrong card does not belong.
 
 ```json
 { "kind": "tf", "concept_key": "...", "difficulty": 2, "in_session_test": true,
   "question_md": "...", "options": ["כן", "לא"], "correct_index": 1, "explanation_md": "..." }
 { "kind": "match", "concept_key": "...", "difficulty": 2, "in_session_test": true,
   "question_md": "...", "pairs": [{ "item": "...", "target": "..." }, { "item": "...", "target": "..." }, { "item": "...", "target": "..." }],
+  "explanation_md": "..." }
+{ "kind": "order", "concept_key": "...", "difficulty": 2, "in_session_test": true,
+  "question_md": "...", "options": ["...", "...", "...", "...", "..."], "orders": [[0, 2, 3], [1, 2, 3]],
   "explanation_md": "..." }
 ```
 

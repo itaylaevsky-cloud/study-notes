@@ -8,11 +8,12 @@ import { MdInline } from "./Md";
 import { btn, card } from "./ui";
 import type { TopicCard } from "@/lib/server/study";
 
-type Kind = "all" | "mcq" | "match";
+type Kind = "all" | "mcq" | "match" | "order";
 const KINDS: [Kind, string][] = [
   ["all", "הכול"],
   ["mcq", "אמריקאיות"],
   ["match", "מתיחת קו"],
+  ["order", "סידור"],
 ];
 const COUNTS = [5, 10, 20, 40];
 
@@ -72,7 +73,7 @@ export function TopicPicker({ slug, topics }: { slug: string; topics: TopicCard[
                     <MdInline>{t.title}</MdInline>
                   </span>
                   <span className="block text-[13px] text-muted">
-                    {t.mcq} אמריקאיות{t.match ? ` · ${t.match} מתיחת קו` : ""}
+                    {t.mcq} אמריקאיות{t.match ? ` · ${t.match} מתיחת קו` : ""}{t.order ? ` · ${t.order} סידור` : ""}
                     {p === null ? " · עוד לא נבחנת" : ` · שליטה ${p}%`}
                   </span>
                   {p !== null && (

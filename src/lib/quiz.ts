@@ -7,8 +7,11 @@ export type Question = {
   id: string;
   session_id: string | null;
   concept_key: string | null;
-  /** mcq: 4 options; tf: true/false, 2 options in a fixed order; match: pairs to connect; open: show the answer. */
-  kind: "mcq" | "open" | "tf" | "match";
+  /**
+   * mcq: 4 options; tf: true/false, 2 options in a fixed order; match: pairs to connect; open: show the answer;
+   * order: put cards from a bank (`options`, some may be wrong) into numbered slots in the right order (`orders`).
+   */
+  kind: "mcq" | "open" | "tf" | "match" | "order";
   in_session_test: boolean;
   difficulty: number;
   question_md: string;
@@ -24,13 +27,68 @@ export type Question = {
   hint_md?: string | null;
   /** A drawing or interactive block of the sheet, offered after answering (owner's app, migration 023). */
   visual?: VisualRef | null;
+  /**
+   * order only (owner's app, migration 025): every accepted order, as indices into `options`. All of the same
+   * length (= the number of slots). More than one when several orders are right (e.g. either side of a pair).
+   */
+  orders?: number[][] | null;
 };
 
 export type MatchPair = { item: string; target: string };
 
 /** Questions the app grades by itself (everything but open questions). */
 export function isClosed(q: Pick<Question, "kind">): boolean {
-  return q.kind === "mcq" || q.kind === "tf" || q.kind === "match";
+  return q.kind === "mcq" || q.kind === "tf" || q.kind === "match" || q.kind === "order";
+}
+
+/** The number of slots of an order question (0 when it has no accepted order). */
+export function orderSlots(orders: number[][] | null | undefined): number {
+  return orders?.[0]?.length ?? 0;
+}
+
+/** An order answer is right when it equals one of the accepted orders exactly. */
+export function orderCorrect(orders: number[][] | null | undefined, answer: (number | null)[]): boolean {
+  return !!orders?.length && orders.some((o) => o.length === answer.length && o.every((x, i) => answer[i] === x));
+}
+
+/** The accepted order closest to an answer (most slots in the same place), to mark each slot right or wrong. */
+export function closestOrder(orders: number[][], answer: (number | null)[]): number[] {
+  let best = orders[0];
+  let hits = -1;
+  for (const o of orders) {
+    const h = o.filter((x, i) => answer[i] === x).length;
+    if (h > hits) [best, hits] = [o, h];
+  }
+  return best;
+}
+
+/**
+ * What the student did with each question before (owner's app, from the saved tests): how many times it was
+ * answered and whether the last answer was wrong. Missing = never seen.
+ */
+export type QuestionHistory = Record<string, { seen: number; lastWrong: boolean }>;
+
+/** Weight of a question in a random test: never seen x2, last answered wrong x2.5, otherwise x1. */
+export function historyWeight(id: string, history: QuestionHistory | undefined): number {
+  const h = history?.[id];
+  if (!history) return 1;
+  if (!h) return 2;
+  return h.lastWrong ? 2.5 : 1;
+}
+
+/** Fold saved tests (newest first) into a history. */
+export function buildHistory(tests: { answers: { question_id?: string; correct?: boolean }[] | null }[]): QuestionHistory {
+  const out: QuestionHistory = {};
+  for (const t of tests) {
+    for (const a of t.answers ?? []) {
+      if (!a?.question_id) continue;
+      const h = out[a.question_id];
+      if (h) h.seen += 1;
+      // Newest first: the first time a question shows up is its last answer.
+      else out[a.question_id] = { seen: 1, lastWrong: a.correct === false };
+    }
+  }
+  return out;
 }
 
 /**
@@ -77,6 +135,7 @@ export function pickReview(
   recentSessions: string[],
   n = 10,
   rand: () => number = Math.random,
+  history?: QuestionHistory,
 ): Question[] {
   questions = questions.filter((q) => !isJumpOnly(q));
   const recentSet = new Set(recentSessions);
@@ -88,7 +147,7 @@ export function pickReview(
     wantOld = Math.min(older.length, n - recent.length);
     wantRecent = recent.length;
   }
-  const picked = [...weightedSample(recent, wantRecent, strength, rand), ...weightedSample(older, wantOld, strength, rand)];
+  const picked = [...weightedSample(recent, wantRecent, strength, rand, history), ...weightedSample(older, wantOld, strength, rand, history)];
   return shuffle(picked, rand);
 }
 
@@ -96,7 +155,13 @@ export function pickReview(
  * A test by topic (a topic is one session): the questions are shared evenly between the chosen topics,
  * and inside each topic weak concepts are more likely.
  */
-export function pickTopics(questions: Question[], strength: Record<string, number>, n: number, rand: () => number = Math.random): Question[] {
+export function pickTopics(
+  questions: Question[],
+  strength: Record<string, number>,
+  n: number,
+  rand: () => number = Math.random,
+  history?: QuestionHistory,
+): Question[] {
   const groups = new Map<string, Question[]>();
   for (const q of questions) {
     if (isJumpOnly(q)) continue;
@@ -104,7 +169,7 @@ export function pickTopics(questions: Question[], strength: Record<string, numbe
     groups.set(k, [...(groups.get(k) ?? []), q]);
   }
   // Each topic in the order it would be asked; then one from each topic in turn.
-  const queues = shuffle([...groups.values()], rand).map((g) => weightedSample(g, g.length, strength, rand));
+  const queues = shuffle([...groups.values()], rand).map((g) => weightedSample(g, g.length, strength, rand, history));
   const out: Question[] = [];
   for (let round = 0; out.length < n && queues.some((g) => g.length > round); round++) {
     for (const g of queues) if (out.length < n && g.length > round) out.push(g[round]);
@@ -112,12 +177,15 @@ export function pickTopics(questions: Question[], strength: Record<string, numbe
   return shuffle(out, rand);
 }
 
-/** Pick k without repeats; weight 1 + 2 x (1 - strength), so a weak concept is up to 3 times as likely. */
-function weightedSample(pool: Question[], k: number, strength: Record<string, number>, rand: () => number): Question[] {
+/**
+ * Pick k without repeats; weight 1 + 2 x (1 - strength), so a weak concept is up to 3 times as likely,
+ * times historyWeight when the history is known (questions never seen or last answered wrong come up more).
+ */
+function weightedSample(pool: Question[], k: number, strength: Record<string, number>, rand: () => number, history?: QuestionHistory): Question[] {
   const left = [...pool];
   const out: Question[] = [];
   while (out.length < k && left.length) {
-    const w = left.map((q) => 1 + 2 * (1 - (q.concept_key && q.concept_key in strength ? strength[q.concept_key] : 0.5)));
+    const w = left.map((q) => (1 + 2 * (1 - (q.concept_key && q.concept_key in strength ? strength[q.concept_key] : 0.5))) * historyWeight(q.id, history));
     let r = rand() * w.reduce((a, b) => a + b, 0);
     let i = 0;
     while (i < left.length - 1 && (r -= w[i]) > 0) i++;

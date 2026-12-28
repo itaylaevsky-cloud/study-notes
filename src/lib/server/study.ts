@@ -6,7 +6,7 @@ import { db, must } from "./db";
 import { currentGuest, type Guest } from "./guests";
 import type { Concept, Course, Session, Sheet } from "../types";
 import { studentCourse } from "../mode";
-import { isClosed, mastery, pickReview, pickTopics, WEAK, type Answer, type Question } from "../quiz";
+import { buildHistory, isClosed, mastery, pickReview, pickTopics, WEAK, type Answer, type Question, type QuestionHistory } from "../quiz";
 
 export type CourseCard = Course & {
   sessions: number;
@@ -200,8 +200,8 @@ export async function saveSheetVersion(courseId: string, baseVersion: number, co
 
 
 const QUESTION_COLS = "id, session_id, concept_key, kind, in_session_test, difficulty, question_md, options, correct_index, answer_md, explanation_md, pairs, calc";
-// The hint and visual columns exist only in the owner's database (migrations 022 and 023), so the student app must not ask for them.
-const questionCols = () => (studentCourse() ? QUESTION_COLS : `${QUESTION_COLS}, hint_md, visual`);
+// The hint, visual and orders columns exist only in the owner's database (migrations 022, 023, 025), so the student app must not ask for them.
+const questionCols = () => (studentCourse() ? QUESTION_COLS : `${QUESTION_COLS}, hint_md, visual, orders`);
 
 export async function sessionQuestions(sessionId: string): Promise<Question[]> {
   return must(
@@ -211,8 +211,8 @@ export async function sessionQuestions(sessionId: string): Promise<Question[]> {
 
 /** A review test: 10 questions, mostly from the 2 newest sessions, more of the weak concepts. */
 export async function reviewQuestions(courseId: string, n = 10): Promise<Question[]> {
-  const [pool, strength] = await Promise.all([reviewPool(courseId), strengths(courseId)]);
-  return pickReview(pool.questions, strength, pool.newest, n);
+  const [pool, strength, history] = await Promise.all([reviewPool(courseId), strengths(courseId), questionHistory(courseId)]);
+  return pickReview(pool.questions, strength, pool.newest, n, Math.random, history);
 }
 
 /** Every question of the course and the ids of its 2 newest sessions (student mode picks on the phone). */
@@ -228,7 +228,7 @@ export async function reviewPool(courseId: string): Promise<{ questions: Questio
   return { questions: must(questions) as unknown as Question[], newest };
 }
 
-export type TopicCard = { id: string; title: string; number: number; color: string; mcq: number; match: number; total: number; strength: number | null };
+export type TopicCard = { id: string; title: string; number: number; color: string; mcq: number; match: number; order: number; total: number; strength: number | null };
 
 /** The topics of a course (its sessions) for the "questions by topic" screen. */
 export async function topicCards(courseId: string): Promise<TopicCard[]> {
@@ -247,8 +247,9 @@ export async function topicCards(courseId: string): Promise<TopicCard[]> {
         title: s.title,
         number: s.number,
         color: topicColor(i),
-        mcq: mine.filter((q) => q.kind !== "match").length,
+        mcq: mine.filter((q) => q.kind === "mcq" || q.kind === "tf").length,
         match: mine.filter((q) => q.kind === "match").length,
+        order: mine.filter((q) => q.kind === "order").length,
         total: mine.length,
         strength: tested.length ? tested.reduce((a, k) => a + scores[k], 0) / tested.length : null,
       };
@@ -269,15 +270,26 @@ export async function questionVisuals(courseId: string, questions: Question[]): 
 }
 
 /** A test on chosen topics (session ids; empty = all of them), optionally of one kind of question. */
-export async function topicQuestions(courseId: string, sessionIds: string[], kind: "all" | "mcq" | "match", n: number): Promise<Question[]> {
-  const [pool, scores] = await Promise.all([reviewPool(courseId), strengths(courseId)]);
+export async function topicQuestions(courseId: string, sessionIds: string[], kind: "all" | "mcq" | "match" | "order", n: number): Promise<Question[]> {
+  const [pool, scores, history] = await Promise.all([reviewPool(courseId), strengths(courseId), questionHistory(courseId)]);
   const chosen = pool.questions.filter(
     (q) =>
       isClosed(q) &&
       (!sessionIds.length || (q.session_id !== null && sessionIds.includes(q.session_id))) &&
-      (kind === "all" || (kind === "match") === (q.kind === "match")),
+      (kind === "all" || (kind === "mcq" ? q.kind === "mcq" || q.kind === "tf" : q.kind === kind)),
   );
-  return pickTopics(chosen, scores, n);
+  return pickTopics(chosen, scores, n, Math.random, history);
+}
+
+/**
+ * What was answered in this course's saved tests (the last 300), so random tests prefer questions never seen
+ * and questions last answered wrong. Guests' tests keep no answers, so a guest gets no history (plain weights).
+ */
+async function questionHistory(courseId: string): Promise<QuestionHistory | undefined> {
+  if (await currentGuest()) return undefined;
+  const { data, error } = await db().from("attempts").select("answers").eq("course_id", courseId).order("taken_at", { ascending: false }).limit(300);
+  if (error || !data) return undefined;
+  return buildHistory(data as { answers: { question_id?: string; correct?: boolean }[] | null }[]);
 }
 
 async function strengths(courseId: string): Promise<Record<string, number>> {
