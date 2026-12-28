@@ -28,7 +28,7 @@ export default async function TestPage({ params, searchParams }: { params: Promi
     // Student mode: the review test is picked on the phone (its own weak topics), so send the whole pool.
     const pool = !session && student ? await reviewPool(course.id) : null;
     const [questions, concepts] = await Promise.all([
-      pool ? ([] as Question[]) : session ? sessionQuestions(session.session.id) : byTopic ? topicQuestions(course.id, byTopic.ids, byTopic.kind, byTopic.n) : reviewQuestions(course.id),
+      pool ? ([] as Question[]) : session ? sessionQuestions(session.session.id, course.id) : byTopic ? topicQuestions(course.id, byTopic.ids, byTopic.kind, byTopic.n) : reviewQuestions(course.id),
       conceptTitles(course.id),
     ]);
     // A review test mixes units, so each question says which unit it is from.
