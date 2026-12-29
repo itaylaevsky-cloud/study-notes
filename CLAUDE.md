@@ -150,6 +150,7 @@ npm run build
 24. Open question with a clock: hidden until bought, 40 minutes to send (30 advised for solving), XP back when nothing was sent (code done).
 
 25. Leagues in two parts: XP Sunday to Wednesday, then the streak keeps the league (code done, starts 3 Jan 2027).
+26. Unit 13, inversion theorem and duality (done, live since 29 Dec 2026).
 
 ## Environment variables
 

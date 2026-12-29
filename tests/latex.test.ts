@@ -19,6 +19,12 @@ test("$$ math becomes LaTeX math", () => {
   assert.match(md2tex("$$\nE = mc^2\n$$"), /\\\[\nE = mc\^2\n\\\]/);
 });
 
+test("the indicator symbol \\mathbb{1} becomes a bold 1 (the PDF font has no blackboard digits)", () => {
+  assert.equal(inline2tex("$$\\mathbb{1}_{[-1,1]}$$"), "$\\mathbf{1}_{[-1,1]}$");
+  assert.match(md2tex("$$\nf=\\mathbb{1}\n$$"), /f=\\mathbf\{1\}/);
+  assert.equal(inline2tex("$$\\mathbb{R}$$"), "$\\mathbb{R}$");
+});
+
 test("code blocks are verbatim inside an English environment", () => {
   const t = md2tex("```systemverilog\nalways_ff @(posedge clk) q <= d;\n```");
   assert.match(t, /\\begin\{otherlanguage\}\{english\}\n\\begin\{verbatim\}\nalways_ff @\(posedge clk\) q <= d;\n\\end\{verbatim\}/);

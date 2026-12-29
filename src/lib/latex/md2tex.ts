@@ -48,6 +48,11 @@ function text(s: string): string {
     .join("");
 }
 
+/** The AMS blackboard font has no digits: \mathbb{1} (indicator function) prints a wrong symbol, so use a bold 1. */
+function mathTex(s: string): string {
+  return s.replace(/\\mathbb\s*(?:\{\s*1\s*\}|1)/g, "\\mathbf{1}");
+}
+
 function inline(n: PhrasingContent): string {
   switch (n.type) {
     case "text":
@@ -61,7 +66,7 @@ function inline(n: PhrasingContent): string {
     case "inlineCode":
       return code(n.value);
     case "inlineMath":
-      return `$${n.value}$`;
+      return `$${mathTex(n.value)}$`;
     case "link":
       return phrasing(n.children);
     case "break":
@@ -115,7 +120,7 @@ function block(n: RootContent): string {
       // Verbatim keeps the code exactly; the english environment keeps it left-to-right.
       return ["\\begin{otherlanguage}{english}", "\\begin{verbatim}", n.value.replace(/\t/g, "  "), "\\end{verbatim}", "\\end{otherlanguage}"].join("\n");
     case "math":
-      return `\\[\n${n.value}\n\\]`;
+      return `\\[\n${mathTex(n.value)}\n\\]`;
     case "blockquote":
       return blocks(n.children);
     case "thematicBreak":
