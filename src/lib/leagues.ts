@@ -1,6 +1,7 @@
-// Student app leagues: Riemann (bronze) -> Lebesgue (silver) -> Fourier (gold). Weekly XP, weeks
-// start on Sunday (Israel time). At the end of each week the top 5 of a league move up and the
-// bottom 5 move down. From SPLIT_WEEKS on, a week has two parts: XP counts Sunday to Wednesday, and then
+// Student app leagues: Riemann (bronze) -> Lebesgue (silver) -> Fourier (gold). The score is the league
+// XP of all weeks together (it never restarts); weeks start on Sunday (Israel time). At the end of each
+// week the top 5 of a league by that total move up and the bottom 5 move down. The winner of the week
+// is whoever earned the most XP in that week alone. From SPLIT_WEEKS on, a week has two parts: XP counts Sunday to Wednesday, and then
 // the streak must be kept (practice on Thursday and Friday) or the member drops one league.
 // Pure functions (tests in tests/leagues.test.ts).
 
@@ -108,6 +109,20 @@ export function weekXp(xpDays: Record<string, number> | undefined, today: string
   return sum;
 }
 
+export type WeekRow = { email: string; week_start: string; xp: number };
+/** From the saved weeks: every member's total up to and including `week`, and that week's part of it.
+ *  Weeks before the leagues opened do not count. */
+export function sumWeeks(rows: WeekRow[], week: string): { total: Map<string, number>; week: Map<string, number> } {
+  const out = { total: new Map<string, number>(), week: new Map<string, number>() };
+  const add = (m: Map<string, number>, r: WeekRow) => m.set(r.email, (m.get(r.email) ?? 0) + r.xp);
+  for (const r of rows) {
+    if (r.week_start < LEAGUES_OPEN || r.week_start > week) continue;
+    add(out.total, r);
+    if (r.week_start === week) add(out.week, r);
+  }
+  return out;
+}
+
 /** Nickname as typed: 2 to 16 letters (any language), digits, spaces, _ - . ; null if not allowed. */
 export function cleanNickname(v: unknown): string | null {
   if (typeof v !== "string") return null;
@@ -122,7 +137,7 @@ export const nicknameKey = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 
 export type Member = { email: string; league: LeagueId };
 
-/** End of a week: new league for every member that moves (email -> new league), from that week's XP.
+/** End of a week: new league for every member that moves (email -> new league), from the total XP so far.
  *  In each league, the top 5 (`placesUp`) with any XP move up (not from Fourier). Of the rest, the bottom 5 move
  *  down (not from Riemann); in a league of 10 or fewer only those with no XP at all move down. */
 export function settleWeek(members: Member[], xp: Map<string, number>, week: string): Map<string, LeagueId> {
@@ -144,11 +159,11 @@ export function settleWeek(members: Member[], xp: Map<string, number>, week: str
   return moves;
 }
 
-/** One row of a league board; `wins` = the league of each week this member came first, oldest first. */
-export type BoardRow = { nickname: string; xp: number; me: boolean; wins?: LeagueId[] };
+/** One row of a league board; `xp` = total of all weeks, `week` = this week's part of it, `wins` = the league of each week this member came first, oldest first. */
+export type BoardRow = { nickname: string; xp: number; week: number; me: boolean; wins?: LeagueId[] };
 
 /** Sorted board with ranks and the zone of each place (up / down / stay) for this league.
- *  While nobody in the league has XP yet (the start of a week) nobody is marked up or down. */
+ *  While nobody in the league has XP yet nobody is marked up or down. */
 export function zones(rows: BoardRow[], league: LeagueId, week: string): (BoardRow & { rank: number; zone: "up" | "down" | "stay" })[] {
   const sorted = [...rows].sort((a, b) => b.xp - a.xp || a.nickname.localeCompare(b.nickname, "he"));
   const n = sorted.length;

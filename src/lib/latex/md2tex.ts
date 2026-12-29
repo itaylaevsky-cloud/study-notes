@@ -48,9 +48,9 @@ function text(s: string): string {
     .join("");
 }
 
-/** The AMS blackboard font has no digits: \mathbb{1} (indicator function) prints a wrong symbol, so use a bold 1. */
+/** Itay writes the indicator function as \chi. The AMS blackboard font also has no digits, so \mathbb{1} would print a wrong symbol. */
 function mathTex(s: string): string {
-  return s.replace(/\\mathbb\s*(?:\{\s*1\s*\}|1)/g, "\\mathbf{1}");
+  return s.replace(/\\mathbb\s*(?:\{\s*1\s*\}|1)/g, "{\\chi}");
 }
 
 function inline(n: PhrasingContent): string {

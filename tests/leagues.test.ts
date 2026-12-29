@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanNickname, daysLeft, dueSettles, guardWeek, keptStreak, moveNotice, phase, settleStreak, leaguesOpen, nicknameKey, settleWeek, weekStart, weekWinners, weekXp, winnersText, zones, type Member } from "../src/lib/leagues";
+import { cleanNickname, daysLeft, dueSettles, guardWeek, keptStreak, moveNotice, phase, settleStreak, leaguesOpen, nicknameKey, settleWeek, sumWeeks, weekStart, weekWinners, weekXp, winnersText, zones, type Member } from "../src/lib/leagues";
 import { applyLesson, EMPTY } from "../src/lib/localProgress";
 
 test("weeks start on Sunday; weekly XP counts only this week", () => {
@@ -53,7 +53,7 @@ test("first league week only: 8 more places move up from Riemann", () => {
   const up = (week: string) => [...settleWeek(members, xp, week)].filter(([, l]) => l === 2).map(([e]) => e).sort();
   assert.deepEqual(up("2026-12-20"), members.slice(0, 13).map((m) => m.email));
   assert.deepEqual(up("2026-12-27"), members.slice(0, 5).map((m) => m.email));
-  const rows = members.map((m) => ({ nickname: m.email, xp: xp.get(m.email)!, me: false }));
+  const rows = members.map((m) => ({ nickname: m.email, xp: xp.get(m.email)!, week: 0, me: false }));
   assert.equal(zones(rows, 1, "2026-12-20").filter((r) => r.zone === "up").length, 13);
   assert.equal(settleWeek(members.slice(14), xp, "2026-12-20").size, 1); // still only those with XP
   assert.equal(settleWeek([{ email: "m00", league: 3 }], xp, "2026-12-20").size, 0);
@@ -61,9 +61,9 @@ test("first league week only: 8 more places move up from Riemann", () => {
 
 test("board zones", () => {
   const rows = [
-    { nickname: "a", xp: 30, me: false },
-    { nickname: "b", xp: 0, me: true },
-    { nickname: "c", xp: 10, me: false },
+    { nickname: "a", xp: 30, week: 0, me: false },
+    { nickname: "b", xp: 0, week: 0, me: true },
+    { nickname: "c", xp: 10, week: 0, me: false },
   ];
   const z = zones(rows, 2, "2026-12-27");
   assert.deepEqual(z.map((r) => [r.nickname, r.rank, r.zone]), [["a", 1, "up"], ["c", 2, "up"], ["b", 3, "down"]]);
@@ -71,7 +71,7 @@ test("board zones", () => {
 });
 
 test("nobody is marked up or down until someone in the league has XP", () => {
-  const rows = Array.from({ length: 12 }, (_, i) => ({ nickname: `n${i}`, xp: 0, me: i === 0 }));
+  const rows = Array.from({ length: 12 }, (_, i) => ({ nickname: `n${i}`, xp: 0, week: 0, me: i === 0 }));
   for (const league of [1, 2, 3] as const)
     for (const size of [5, 12]) assert.ok(zones(rows.slice(0, size), league, "2026-12-27").every((r) => r.zone === "stay"));
   const started = rows.slice(0, 5).map((r, i) => ({ ...r, xp: i === 4 ? 15 : 0 }));
@@ -142,4 +142,20 @@ test("one winner per league, only with XP, ties by email", () => {
   assert.equal(w.has(2), false);
   assert.deepEqual(w.get(3), { email: "d@x", xp: 7 });
   assert.equal(winnersText([{ league: 1, nickname: "גאוס", xp: 40 }, { league: 3, nickname: "פרסבל", xp: 7 }]), "🥇 ליגת פורייה: פרסבל, עם \u20667\u00a0XP\u2069\n🥉 ליגת רימן: גאוס, עם \u206640\u00a0XP\u2069");
+});
+
+test("the score adds up from week to week; the winner is of that week alone", () => {
+  const row = (email: string, week_start: string, xp: number) => ({ email, week_start, xp });
+  const rows = [row("a", "2026-12-13", 999), row("a", "2026-12-20", 300), row("a", "2026-12-20", 20), row("b", "2026-12-20", 50), row("b", "2026-12-27", 100), row("c", "2026-12-27", 10), row("c", "2027-01-03", 500)];
+  const s = sumWeeks(rows, "2026-12-27");
+  assert.deepEqual([...s.total], [["a", 320], ["b", 150], ["c", 10]]); // before the opening and later weeks do not count
+  assert.deepEqual([...s.week], [["b", 100], ["c", 10]]);
+  const members: Member[] = [..."abc"].map((email) => ({ email, league: 2 }));
+  assert.equal(weekWinners(members, s.week).get(2)?.email, "b");
+  // Eleven in the league: the total decides who moves up and down, not this week's XP.
+  const more: Member[] = Array.from({ length: 11 }, (_, i) => ({ email: `m${String(i).padStart(2, "0")}`, league: 2 }));
+  const t = sumWeeks(more.flatMap((m, i) => [row(m.email, "2026-12-20", 1000 - i * 50), row(m.email, "2026-12-27", i)]), "2026-12-27");
+  const moves = settleWeek(more, t.total, "2026-12-27");
+  assert.deepEqual([...moves].filter(([, l]) => l === 3).map(([e]) => e), ["m00", "m01", "m02", "m03", "m04"]);
+  assert.equal(moves.get("m10"), 1);
 });

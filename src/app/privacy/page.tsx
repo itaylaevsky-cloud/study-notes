@@ -46,7 +46,7 @@ export default function PrivacyPage() {
           <li>סיכום התקדמות מכל מכשיר: אילו שלבים עברתם וכמה כוכבים, נקודות XP, הימים שבהם תרגלתם, ואם הפעלתם למידה רגועה. <b>התשובות עצמן לא נשמרות בשרת.</b></li>
           <li>עותק של ההתקדמות בחשבון שלכם, כדי שתמשיכו מאותו מקום בכל טלפון: גם חוזק כל נושא (הנושאים החלשים) והציון של כל בוחן. רק המערכת משתמשת בו, והמתרגל לא רואה אותו.</li>
           <li>ביקורות ששלחתם בעצמכם מתוך ההגדרות.</li>
-          <li>אם הצטרפתם לליגות: הכינוי שבחרתם, הליגה וה-XP השבועי. <b>אלה גלויים לסטודנטים אחרים בליגה שלכם</b>, אבל רק עם הכינוי, בלי שם או מייל.</li>
+          <li>אם הצטרפתם לליגות: הכינוי שבחרתם, הליגה וה-XP שלכם בליגה (המצטבר והשבועי). <b>אלה גלויים לסטודנטים אחרים בליגה שלכם</b>, אבל רק עם הכינוי, בלי שם או מייל.</li>
           <li>אם הפעלתם תזכורת ערב: כתובת ההתראות של הטלפון (מקושרת לחשבון, כדי שהצוות יוכל לשלוח לכם הודעה), יום התרגול האחרון ואורך הסטריק.</li>
           <li>הודעות שהצוות שלח לכם, ואילו מהן קראתם.</li>
         </ul>
@@ -76,7 +76,7 @@ export default function PrivacyPage() {
         <p className="mt-1.5 text-[14px] leading-relaxed">
           A practice app for students of one course, run by the teaching assistant Itay Laevsky (not an official Tel Aviv University service). Google sign-in gives us only your
           email and name, used to check you are enrolled. You can also sign in with a one-time code sent to your university email from the Gmail account of the teaching assistant; the server keeps only a keyed hash of the code and when it was sent. The server keeps your email, name, sign-in times, when the app was last open, a progress summary per device (stages passed, stars, XP, practice days, calm mode),
-          feedback you send, staff messages and which you read, and, if you turn on reminders, your push subscription (linked to your account so staff can message you). If you join the leagues, your nickname, league and weekly XP are shown to other students in your league (nickname only). Answers, notes and highlights stay on your phone. Only the teaching assistant sees this data; it
+          feedback you send, staff messages and which you read, and, if you turn on reminders, your push subscription (linked to your account so staff can message you). If you join the leagues, your nickname, league and league XP (total and weekly) are shown to other students in your league (nickname only). Answers, notes and highlights stay on your phone. Only the teaching assistant sees this data; it
           is not sold or shared. Hosting: Supabase (EU) and Vercel. To delete your data, email {CONTACT}. Data is deleted at the end of the semester.
         </p>
       </section>
