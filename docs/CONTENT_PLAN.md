@@ -32,6 +32,7 @@ Use the bank questions as they are (they are the exam style), and write the theo
 | 10 | טורי סינוסים וקוסינוסים | (live now) | done, copied to staging |
 | 11 | דעיכת מקדמים (המשפט הראשון והשני) | 2.4 (smooth function decay) + the coefficient decay section | in staging (part 4), session 11, on the map between units 8 and 9 |
 | 12 | התמרת פורייה: ההגדרה | 3.1-3.2 (definition, known transforms, f(ax+b), modulation, Riemann-Lebesgue, continuity; no derivative rules) | in staging, session 12, last on the map (after unit 10) |
+| 13 | ההתמרה ההפוכה ודואליות | 3.2 (derivative rules), 3.3 (inversion theorem, duality) | live since 29 Dec 2026, session 13, last on the map (after unit 12) |
 
 Itay's split may not match the tex sections one to one (units 3 and 5 both take from 1.5). Follow the
 unit titles above; when a theorem could sit in two units, put it where the title names it.
@@ -129,6 +130,7 @@ or proofs; give guidance when a trick is needed (for example which vectors to pl
 Heavy calculation questions get `difficulty: 4` and appear only in jump tests. Gram-Schmidt is no longer in
 the course and was removed from unit 4.
 
+The indicator function is always written `\chi`, as in `\chi_{[-1,1]}`, never `\mathbb{1}` (Itay, 29.12).
 Every question must stand alone (Itay, 22.12): review tests mix units, so name the theorem and say what it
 states, define every symbol (whose coefficients are c_n?), and never write "theorem 1" or "the same series".
 The two coefficient decay theorems are "משפט הדעיכה" (theorem 1 above) and "משפט החלקות" (theorem 2).

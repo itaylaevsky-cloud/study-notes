@@ -151,6 +151,7 @@ npm run build
 
 25. Leagues in two parts: XP Sunday to Wednesday, then the streak keeps the league (code done, starts 3 Jan 2027).
 26. Leagues score adds up from week to week (code done).
+27. Unit 13, inversion theorem and duality (done, live since 29 Dec 2026).
 
 ## Environment variables
 
