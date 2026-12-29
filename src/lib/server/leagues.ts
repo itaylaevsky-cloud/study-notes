@@ -4,7 +4,7 @@
 import "server-only";
 import { db, must } from "./db";
 import { israelDay } from "../streakReminder";
-import { addDays, daysLeft, dueSettles, LEAGUES_OPEN, leaguesOpen, moveNotice, nicknameKey, phase, placesUp, settleStreak, settleWeek, SPLIT_WEEKS, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member } from "../leagues";
+import { addDays, daysLeft, dueSettles, LEAGUES_OPEN, leaguesOpen, moveNotice, nicknameKey, phase, placesUp, settleStreak, settleWeek, SPLIT_WEEKS, sumWeeks, weekStart, weekWinners, winnersText, zones, type BoardRow, type LeagueId, type Member, type WeekRow } from "../leagues";
 import { sendMessage } from "./messages";
 import { studentCourse } from "../mode";
 import { cleanPurchases, streakDays } from "../shop";
@@ -16,11 +16,18 @@ export async function saveWeekXp(email: string, device: string, week: string, xp
   must(await db().from("week_xp").upsert({ email, device, week_start: week, xp, updated_at: new Date().toISOString() }, { onConflict: "email,device,week_start" }));
 }
 
-async function xpOfWeek(week: string): Promise<Map<string, number>> {
-  const rows = must(await db().from("week_xp").select("email, xp").eq("week_start", week).limit(20000)) as { email: string; xp: number }[];
-  const out = new Map<string, number>();
-  for (const r of rows) out.set(r.email, (out.get(r.email) ?? 0) + r.xp);
-  return out;
+/** Total league XP up to `week`, and that week's own XP. Read page by page: the table grows every week,
+ *  and Supabase cuts a single answer at 1,000 rows without saying so. */
+async function leagueXp(week: string): Promise<ReturnType<typeof sumWeeks>> {
+  const PAGE = 1000;
+  const rows: WeekRow[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const page = must(
+      await db().from("week_xp").select("email, week_start, xp").gte("week_start", LEAGUES_OPEN).lte("week_start", week).order("week_start").order("email").order("device").range(from, from + PAGE - 1),
+    ) as WeekRow[];
+    rows.push(...page);
+    if (page.length < PAGE) return sumWeeks(rows, week);
+  }
 }
 
 /** Emails in calm learning mode (the latest report of any of their devices says so). */
@@ -67,13 +74,13 @@ export async function ensureSettled(today = israelDay(new Date())): Promise<void
     const calm = await calmEmails();
     const all = must(await db().from("league_members").select("email, nickname, league, last_move, last_move_week").limit(10000)) as FullMember[];
     const members = all.filter((m) => !calm.has(m.email));
-    const xp = s.kind === "xp" ? await xpOfWeek(s.week) : null;
+    const xp = s.kind === "xp" ? await leagueXp(s.week) : null;
     const days = s.kind === "streak" ? await streakDaysOf(members.filter((m) => m.league > 1).map((m) => m.email)) : null;
     // The lock: only the request whose insert lands settles it.
     const claimed = must(await db().from("league_settled").upsert({ week_start: s.key }, { onConflict: "week_start", ignoreDuplicates: true }).select("week_start")) as unknown[];
     if (!claimed.length) return;
-    if (xp) await announceWinners(s.week, members, xp);
-    await applyMoves(members, xp ? settleWeek(members, xp, s.week) : settleStreak(members, days!, s.week), s.key);
+    if (xp) await announceWinners(s.week, members, xp.week);
+    await applyMoves(members, xp ? settleWeek(members, xp.total, s.week) : settleStreak(members, days!, s.week), s.key);
   }
 }
 
@@ -97,7 +104,7 @@ async function announceWinners(week: string, members: (Member & { nickname: stri
   if (!rows.length) return;
   const next =
     week >= SPLIT_WEEKS
-      ? "עכשיו שומרים על הליגה: מתרגלים בחמישי ובשישי. ביום ראשון מתחילה תחרות חדשה 💪"
+      ? "עכשיו שומרים על הליגה: מתרגלים בחמישי ובשישי. ביום ראשון ממשיכים לצבור 💪"
       : addDays(week, 7) >= SPLIT_WEEKS
         ? "מהיום כללים חדשים: ה-XP נספר מראשון עד רביעי, ובחמישי ובשישי מתרגלים כדי לא לרדת ליגה 💪"
         : "שבוע חדש התחיל, בהצלחה לכולם 💪";
@@ -126,7 +133,9 @@ export type LeagueView = {
   /** "streak": the ranking is closed (Thursday to Saturday). */
   phase: "xp" | "streak";
   days_left: number;
+  /** Total league XP of all weeks, and this week's part of it. */
   my_xp: number;
+  my_week: number;
   places_up: number;
   board: ReturnType<typeof zones>;
   counts: Record<LeagueId, number>;
@@ -144,7 +153,7 @@ export async function leagueView(email: string, staffLeague?: LeagueId): Promise
   // Staff who chose to join play like everyone else.
   const [membersRes, xp, calm] = await Promise.all([
     db().from("league_members").select("email, nickname, league, last_move, last_move_week").limit(10000),
-    xpOfWeek(week),
+    leagueXp(week),
     calmEmails(),
   ]);
   const members = (must(membersRes) as { email: string; nickname: string; league: LeagueId; last_move: number; last_move_week: string | null }[]).filter((m) => !calm.has(m.email));
@@ -153,7 +162,7 @@ export async function leagueView(email: string, staffLeague?: LeagueId): Promise
   const inLeague = members.filter((m) => m.league === league);
   const closed = phase(today) === "streak";
   const wins = await winsByEmail(inLeague.map((m) => m.email));
-  const rows: BoardRow[] = inLeague.map((m) => ({ nickname: m.nickname, xp: xp.get(m.email) ?? 0, me: m.email === email, wins: wins.get(m.email) ?? [] }));
+  const rows: BoardRow[] = inLeague.map((m) => ({ nickname: m.nickname, xp: xp.total.get(m.email) ?? 0, week: xp.week.get(m.email) ?? 0, me: m.email === email, wins: wins.get(m.email) ?? [] }));
   const counts = { 1: 0, 2: 0, 3: 0 } as Record<LeagueId, number>;
   for (const m of members) counts[m.league]++;
   return {
@@ -161,7 +170,8 @@ export async function leagueView(email: string, staffLeague?: LeagueId): Promise
     league,
     phase: phase(today),
     days_left: daysLeft(today),
-    my_xp: xp.get(email) ?? 0,
+    my_xp: xp.total.get(email) ?? 0,
+    my_week: xp.week.get(email) ?? 0,
     places_up: placesUp(league, week),
     // Once the ranking is closed the moves are already made: nobody is marked up or down.
     board: zones(rows, league, week).map((r) => (closed ? { ...r, zone: "stay" as const } : r)),
