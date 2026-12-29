@@ -13,6 +13,7 @@ import { buildStats, isStaffRole, mergeProgress, type DeviceReport, type Role, t
 import { israelDay } from "../streakReminder";
 import { conceptTitles, getCourse, getRoadmap } from "./study";
 import { leagueMembers } from "./leagues";
+import { weekStart } from "../leagues";
 
 export type Viewer = { email: string | null; name: string; staff: boolean; role: Role | null; password: boolean };
 
@@ -44,10 +45,11 @@ export async function saveProgress(email: string, device: string, r: ProgressRep
   must(await db().from("student_progress").upsert({ email, device, ...r, updated_at: new Date().toISOString() }, { onConflict: "email,device" }));
 }
 
-/** Removes one device's progress and week XP rows of one student (now part of the cloud record). */
+/** Removes one device's progress and this week's XP row of one student (now part of the cloud record). Rows
+ *  of earlier weeks stay: the cloud device only reports the current week, and the league adds up all weeks. */
 export async function dropDevice(email: string, device: string): Promise<void> {
   must(await db().from("student_progress").delete().eq("email", email).eq("device", device));
-  must(await db().from("week_xp").delete().eq("email", email).eq("device", device));
+  must(await db().from("week_xp").delete().eq("email", email).eq("device", device).gte("week_start", weekStart(israelDay(new Date()))));
 }
 
 /** The app is open on a signed-in phone (for "active now" on the staff screen). */

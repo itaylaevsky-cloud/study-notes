@@ -1,12 +1,15 @@
 // Student app: POST { course, owner, data } -> merges this phone's progress record into the cloud copy
 // of the signed-in email and returns { data, owner }. When the phone's record was last synced with
 // another account (owner differs), nothing is merged and the phone gets this account's record with
-// replace: true. An open question whose time ran out is refunded here. Signed out: { skipped: true }. Only the student course and the staff preview course.
+// replace: true. The week's league XP is saved from the merged record too. An open question whose time ran out is refunded here. Signed out: { skipped: true }. Only the student course and the staff preview course.
 import { previewCourse, studentCourse } from "@/lib/mode";
 import { viewer } from "@/lib/server/staff";
 import { cleanProgress } from "@/lib/cloudProgress";
 import { loadCloud, mergeCloud, ownerTag } from "@/lib/server/cloud";
 import { settleExpired } from "@/lib/server/openQuestions";
+import { saveWeekXp } from "@/lib/server/leagues";
+import { weekStart, weekXp } from "@/lib/leagues";
+import { israelDay } from "@/lib/streakReminder";
 import type { Progress } from "@/lib/localProgress";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +37,14 @@ export async function POST(request: Request) {
       });
     if (typeof body?.owner === "string" && body.owner && body.owner !== owner)
       return Response.json({ data: await settled(await loadCloud(email, course)), owner, replace: true });
-    return Response.json({ data: await settled(await mergeCloud(email, course, data)), owner });
+    const merged = await mergeCloud(email, course, data);
+    // The phone reports its league XP only from the map and the leagues tab. Someone who closes the app
+    // right after a lesson would lose that XP when the week ends, so it is saved here as well (same row).
+    const today = israelDay(new Date());
+    const xp = weekXp(merged.xpDays, today);
+    if (course === student && xp > 0)
+      await saveWeekXp(email, "cloud-sync", weekStart(today), Math.min(100_000, xp)).catch((e) => console.error("week xp", e));
+    return Response.json({ data: await settled(merged), owner });
   } catch (e) {
     console.error("cloud progress", e);
     return Response.json({ error: "שגיאה בשרת" }, { status: 500 });
