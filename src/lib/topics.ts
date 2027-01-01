@@ -7,9 +7,9 @@ export type Topic = { title: string; color: string };
 
 // Mid-light tones that read as a dot, a frame or a light tint on both a white and a dark page.
 // The order keeps neighbouring topics far apart in hue.
-const COLORS = ["#3b7dd8", "#e07b1f", "#2f9e64", "#c2489b", "#0f9aa8", "#d1493f", "#7a5bd0", "#a88a12", "#4f8f2f", "#d9577a", "#5a6fdc", "#b0643a", "#23a08a", "#9a4fc0"];
+const COLORS = ["#3b7dd8", "#e07b1f", "#2f9e64", "#c2489b", "#0f9aa8", "#d1493f", "#7a5bd0", "#a88a12", "#4f8f2f", "#d9577a", "#5a6fdc", "#b0643a", "#23a08a", "#9a4fc0", "#6b8299", "#1f93c9", "#94705c", "#7fa02a"];
 
-/** The colour of a topic by its place in the course (repeats after 14 topics). */
+/** The colour of a topic by its place in the course (repeats after 18 topics). */
 export function topicColor(index: number): string {
   return COLORS[((index % COLORS.length) + COLORS.length) % COLORS.length];
 }
