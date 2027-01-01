@@ -29,7 +29,7 @@ test("a visual that left the sheet, or a course with no sheet, gives nothing", (
   assert.deepEqual(findVisuals(null, [{ figure_id: "f1" }]), {});
 });
 
-test("14 topics in a row all get different colours, and then they repeat", () => {
-  assert.equal(new Set(Array.from({ length: 14 }, (_, i) => topicColor(i))).size, 14);
-  assert.equal(topicColor(14), topicColor(0));
+test("18 topics in a row all get different colours, and then they repeat", () => {
+  assert.equal(new Set(Array.from({ length: 18 }, (_, i) => topicColor(i))).size, 18);
+  assert.equal(topicColor(18), topicColor(0));
 });
